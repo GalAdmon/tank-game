@@ -7,6 +7,7 @@ import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, airDust, windWisps, makeBlobShadow } from "./effects.js";
 import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
 import { Weapons } from "./weapons.js";
+import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -31,7 +32,7 @@ const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
 sky.intensity = 0.6;
 sky.diffuse = new Color3(1.0, 0.96, 0.88);
 sky.groundColor = new Color3(0.62, 0.55, 0.45);
-const sun = new DirectionalLight("sun", new Vector3(-0.7, -0.5, -0.5).normalize(), scene);
+const sun = new DirectionalLight("sun", sunDirection(), scene); // winter afternoon at Shizafon, see lighting.js
 sun.intensity = 1.9;
 sun.diffuse = new Color3(1.0, 0.93, 0.80);
 
@@ -113,7 +114,7 @@ addEventListener("pointercancel", touchEnd);
 // ---------- tank ----------
 const loadbar = document.getElementById("loadbar");
 const tank = await Tank.load(scene, (p) => (loadbar.style.width = `${Math.round(p * 100)}%`));
-const blobShadow = makeBlobShadow(scene, tank);
+
 
 // the details that make it a real IDF Merkava 4
 await repaint(tank, scene);
@@ -122,6 +123,11 @@ const flaps = new MudFlaps(scene, tank);
 turretMarkings(scene, tank);
 towCables(scene, tank);
 const antennas = new Antennas(scene, tank);
+
+// ---------- light, shadows and dust on the tank ----------
+const shadowGen = tankShadows(scene, sun, tank, terrain.mesh);
+const dusty = dustyTank(scene, tank);
+dustShadows(scene, terrain, sun);
 
 // ---------- weapons ----------
 const rock = { x: 0, v: 0 }; // the whole tank rocks back when the main gun fires
@@ -254,6 +260,8 @@ scene.onBeforeRenderObservable.add(() => {
   wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
   kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
+
+  dusty.update(dt, state.speed);
 
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }

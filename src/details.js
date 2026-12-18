@@ -52,7 +52,7 @@ async function recolour(tex, scene) {
     // a film of fine powder everywhere, heavier in patches
     const x = p % w, y = (p / w) | 0;
     const n = (Math.sin(x * 0.045 + y * 0.013) + Math.sin(y * 0.052 - x * 0.021) + Math.sin((x + y) * 0.11)) / 3;
-    const dust = 0.10 + 0.07 * n;
+    const dust = 0.03 + 0.03 * n; // the main dust layer is added in the material (lighting.js)
     out[i] = r + (SAND[0] - r) * dust; out[i + 1] = g + (SAND[1] - g) * dust; out[i + 2] = b + (SAND[2] - b) * dust;
     out[i + 3] = px[i + 3];
   }
