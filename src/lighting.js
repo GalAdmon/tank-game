@@ -1,7 +1,7 @@
 // Sun, shadows and dust on the tank.
 //
-// The sun: Shizafon is at about 29.9°N. On a winter afternoon (about 14:30) the sun stands about 30° up,
-// in the south-west. In this world +Z is north and +X is east. Hazy dusty air makes shadows soft and
+// The sun: Shizafon is at about 29.9°N. On a summer afternoon (about 15:30 in July) the sun stands about
+// 50° up, in the west-south-west. (Gal asked for a Middle East summer sky.) In this world +Z is north and +X is east. Hazy dusty air makes shadows soft and
 // not very dark, because the bright sky fills them in.
 import { Q } from "./quality.js";
 import {
@@ -9,7 +9,7 @@ import {
   DynamicTexture, Mesh, Quaternion,
 } from "@babylonjs/core";
 
-const SUN_ELEVATION = 30, SUN_AZIMUTH = 215; // degrees; azimuth clockwise from north
+const SUN_ELEVATION = 50, SUN_AZIMUTH = 255; // degrees; azimuth clockwise from north
 
 export function sunDirection() {
   const el = (SUN_ELEVATION * Math.PI) / 180, az = (SUN_AZIMUTH * Math.PI) / 180;
@@ -23,10 +23,10 @@ export function tankShadows(scene, sun, tank, ground) {
   const sg = new ShadowGenerator(2048, sun);
   // soft shadows that get blurrier further from the object, like under a hazy sun
   sg.useContactHardeningShadow = true;
-  sg.contactHardeningLightSizeUVRatio = 0.06;
+  sg.contactHardeningLightSizeUVRatio = 0.025; // summer sun through light haze: crisp near the tank, softer further out
   sg.filteringQuality = ShadowGenerator.QUALITY_HIGH;
   sg.bias = 0.0015; sg.normalBias = 0.02;
-  sg.setDarkness(0.2);                            // the dusty sky fills shadows in
+  sg.setDarkness(0.12);                           // clear summer sky: shadows fairly dark, a little filled in by sky and sand
   sg.transparencyShadow = true;
   const casters = tank.root.getChildMeshes(false).filter((m) => m.getTotalVertices() > 0 && !/blobShadow|crater|treadMark/.test(m.name));
   for (const m of casters) { sg.addShadowCaster(m, false); m.receiveShadows = true; }

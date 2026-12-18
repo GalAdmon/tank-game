@@ -1,10 +1,11 @@
 import {
   Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight,
-  UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial,
+  UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial, DynamicTexture,
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
-import { TrackDust, TrackMarks, airDust, windWisps, makeBlobShadow } from "./effects.js";
+import { TrackDust, TrackMarks, windWisps, makeBlobShadow } from "./effects.js";
+import { AirDust } from "./airdust.js";
 import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
 import { Weapons } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
@@ -24,7 +25,7 @@ const DUST = new Color3(0.80, 0.74, 0.63);
 scene.clearColor = new Color4(DUST.r, DUST.g, DUST.b, 1);
 scene.fogMode = Scene.FOGMODE_EXP2;
 scene.fogColor = DUST;
-scene.fogDensity = 0.009;
+scene.fogDensity = 0.0065; // thinner even haze: the floating dust banks (airdust.js) add the rest, in layers
 scene.ambientColor = new Color3(0.3, 0.28, 0.25);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
@@ -32,24 +33,44 @@ ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
 ip.exposure = 1.1;
 ip.contrast = 1.05;
 
-// soft hazy light: strong sky fill, a sun dimmed by the dust
+// summer light: strong sun, a bright sky that fills the shadows, warm bounce from the sand
 const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-sky.intensity = 0.6;
-sky.diffuse = new Color3(1.0, 0.96, 0.88);
-sky.groundColor = new Color3(0.62, 0.55, 0.45);
-const sun = new DirectionalLight("sun", sunDirection(), scene); // winter afternoon at Shizafon, see lighting.js
-sun.intensity = 1.9;
-sun.diffuse = new Color3(1.0, 0.93, 0.80);
+sky.intensity = 0.38;
+sky.diffuse = new Color3(0.93, 0.95, 1.0);
+sky.groundColor = new Color3(0.66, 0.58, 0.47);
+const sun = new DirectionalLight("sun", sunDirection(), scene); // summer afternoon at Shizafon, see lighting.js
+sun.intensity = 2.6;
+sun.diffuse = new Color3(1.0, 0.96, 0.88);
 
-// a big dome that is fully swallowed by the fog, so sky and far ground blend with no horizon line
-const skyDome = MeshBuilder.CreateSphere("skyDome", { diameter: 700, segments: 16, sideOrientation: Mesh.BACKSIDE }, scene);
+// Sky: clear Middle East summer blue overhead, paling to a dusty band low down. The band has exactly
+// the colour of the haze, so far ground and sky melt together and there is no horizon line.
+// The dome moves with the camera, so the band always sits at eye level.
+const skyTex = new DynamicTexture("skyGradient", { width: 4, height: 256 }, scene, false);
+{
+  const ctx = skyTex.getContext(), img = ctx.createImageData(4, 256);
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const dust = [DUST.r, DUST.g, DUST.b], haze = [0.70, 0.76, 0.82], blue = [0.36, 0.55, 0.82], deep = [0.26, 0.45, 0.77];
+  for (let y = 0; y < 256; y++) {
+    const e = Math.sin((0.5 - y / 255) * Math.PI); // row 0 = straight up
+    let c;
+    if (e < 0.05) c = dust;                                                       // dust hides the horizon
+    else if (e < 0.30) c = mix(dust, haze, Math.pow((e - 0.05) / 0.25, 0.8));     // thinning with height
+    else if (e < 0.60) c = mix(haze, blue, (e - 0.30) / 0.30);
+    else c = mix(blue, deep, (e - 0.60) / 0.40);
+    for (let x = 0; x < 4; x++) { const i = (y * 4 + x) * 4; img.data[i] = c[0] * 255; img.data[i + 1] = c[1] * 255; img.data[i + 2] = c[2] * 255; img.data[i + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0); skyTex.update(false);
+}
+const skyDome = MeshBuilder.CreateSphere("skyDome", { diameter: 700, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
 const skyMat = new StandardMaterial("skyMat", scene);
 skyMat.disableLighting = true;
-skyMat.emissiveColor = DUST;
+skyMat.emissiveTexture = skyTex;
+skyMat.fogEnabled = false;
 skyMat.backFaceCulling = false;
 skyDome.material = skyMat;
 skyDome.isPickable = false;
-skyDome.infiniteDistance = false;
+skyDome.infiniteDistance = true;
+skyDome.applyFog = false;
 
 // ---------- camera ----------
 const camera = new UniversalCamera("cam", new Vector3(0, 6, -14), scene);
@@ -165,7 +186,7 @@ const aimMark = document.getElementById("aim"), gunStatus = document.getElementB
 
 const dust = new TrackDust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
-airDust(scene, camera);
+const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
 const wispCentre = new Vector3(0, 0, 0);
 windWisps(scene, wispCentre);
 
