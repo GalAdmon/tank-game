@@ -1,9 +1,10 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Tank game</title>
+  <meta name="claude:search" content="A 3D tank driving game in the browser. You drive a Merkava tank across an endless pale powder-sand desert with dust clouds and track marks. Keyboard and mouse on a computer, thumb controls on a phone." />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: -apple-system, system-ui, sans-serif; }
     #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
@@ -23,6 +24,14 @@
     #speed small { font-size: 13px; font-weight: 500; margin-left: 4px; }
     #hint { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); color: #3d3427; font-size: 14px;
       background: rgba(235, 225, 205, .6); padding: 6px 14px; border-radius: 8px; pointer-events: none; transition: opacity .4s; }
+    #joy { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%;
+      background: rgba(235, 225, 205, .35); border: 2px solid rgba(61, 52, 39, .35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+    #joyKnob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(61, 52, 39, .45); transform: translate(-50%,-50%); }
+    #touchHelp { display: none; }
+    body.touch #hud, body.touch #hint { display: none; }
+    body.touch #touchHelp { display: block; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); color: #3d3427;
+      font-size: 13px; background: rgba(235, 225, 205, .6); padding: 5px 12px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -35,6 +44,8 @@
     <b>Mouse</b> look around and aim the turret<br />
     <b>Scroll</b> zoom the camera in and out
   </div>
+  <div id="joy"><i id="joyKnob"></i></div>
+  <div id="touchHelp">Left thumb: drive · Right thumb: look and aim</div>
   <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
   <script type="module" src="/src/main.js"></script>
 </body>

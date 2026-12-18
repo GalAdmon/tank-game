@@ -27,29 +27,32 @@ export function rawHeight(x, z) {
   return 1.4 * vnoise(x / 80, z / 80, 1) + 0.5 * vnoise(x / 26, z / 26, 2) + 0.12 * vnoise(x / 7, z / 7, 3);
 }
 
-// ---------- sand texture (tileable) ----------
+// ---------- "poodra": fine powder sand (tileable textures) ----------
+// tileable value noise on a 0..1 square
+function tnoise(u, v, period, seed) {
+  const x = u * period, z = v * period;
+  const xi = Math.floor(x), zi = Math.floor(z);
+  const fx = smooth(x - xi), fz = smooth(z - zi);
+  const w = (k) => ((k % period) + period) % period;
+  const a = hash(w(xi), w(zi), seed), b = hash(w(xi + 1), w(zi), seed), c = hash(w(xi), w(zi + 1), seed), d = hash(w(xi + 1), w(zi + 1), seed);
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+
+const SAND = [224, 211, 186]; // pale beige-grey, like the powder at Shizafon
+
+// Close-up colour: almost flat, powdery. Only very soft, low-contrast variation, no grainy speckle.
 function makeSandTexture(scene) {
-  const S = 1024;
+  const S = 512;
   const tex = new DynamicTexture("sand", { width: S, height: S }, scene, true);
   const ctx = tex.getContext();
   const img = ctx.createImageData(S, S);
-  const P = 16; // tile period for the soft blotches
-  const tnoise = (u, v, period, seed) => {
-    const x = u * period, z = v * period;
-    const xi = Math.floor(x), zi = Math.floor(z);
-    const fx = smooth(x - xi), fz = smooth(z - zi);
-    const w = (k) => ((k % period) + period) % period;
-    const a = hash(w(xi), w(zi), seed), b = hash(w(xi + 1), w(zi), seed), c = hash(w(xi), w(zi + 1), seed), d = hash(w(xi + 1), w(zi + 1), seed);
-    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
-  };
   for (let y = 0; y < S; y++) {
     for (let x = 0; x < S; x++) {
       const u = x / S, v = y / S;
-      const blot = tnoise(u, v, P, 7) * 0.6 + tnoise(u, v, P * 4, 8) * 0.4;
-      const grain = hash(x, y, 9);
-      const k = 0.86 + blot * 0.12 + (grain - 0.5) * 0.10;
+      const soft = tnoise(u, v, 6, 7) * 0.5 + tnoise(u, v, 24, 8) * 0.3 + tnoise(u, v, 96, 9) * 0.2;
+      const k = 0.955 + soft * 0.06;
       const i = (y * S + x) * 4;
-      img.data[i] = 214 * k; img.data[i + 1] = 196 * k; img.data[i + 2] = 166 * k; img.data[i + 3] = 255;
+      img.data[i] = SAND[0] * k; img.data[i + 1] = SAND[1] * k; img.data[i + 2] = SAND[2] * k; img.data[i + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -57,6 +60,83 @@ function makeSandTexture(scene) {
   tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
   tex.anisotropicFilteringLevel = 8;
   return tex;
+}
+
+// Big-scale relief: old tank ruts criss-crossing the training ground (soft troughs with
+// pushed-up powder on both sides), plus soft lumps. Returns a shade map and a bump (normal) map.
+const RUT_TILE = 72; // metres covered by one tile
+function makeRutMaps(scene) {
+  const S = 1024, px = S / RUT_TILE;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = S;
+  const c = cv.getContext("2d");
+  c.fillStyle = "rgb(128,128,128)";
+  c.fillRect(0, 0, S, S);
+  let seed = 3;
+  const rnd = () => hash(seed++, 77, 5);
+  // each old path: two parallel ruts, 3 m apart, gently curving; drawn 9 times so the tile wraps
+  const paths = [];
+  for (let n = 0; n < 9; n++) {
+    const x0 = rnd() * S, y0 = rnd() * S, ang = rnd() * Math.PI, len = (0.5 + rnd()) * S;
+    const bend = (rnd() - 0.5) * 0.9;
+    const pts = [];
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const a = ang + bend * (t - 0.5) * 2;
+      const prev = pts.length ? pts[pts.length - 1] : [x0, y0, a];
+      pts.push(pts.length ? [prev[0] + Math.cos(a) * len * 0.05, prev[1] + Math.sin(a) * len * 0.05, a] : [x0, y0, a]);
+    }
+    paths.push({ pts, age: 0.35 + rnd() * 0.65 }); // older paths are softer
+  }
+  const strokeAll = (width, color, blur, off) => {
+    c.filter = `blur(${blur}px)`;
+    c.lineCap = "round"; c.lineJoin = "round";
+    for (const { pts, age } of paths) {
+      c.strokeStyle = color(age); c.lineWidth = width;
+      for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
+        for (const side of [-1, 1]) {
+          c.beginPath();
+          pts.forEach(([x, y, a], i) => {
+            const sx = x + ox - Math.sin(a) * side * off * px, sy = y + oy + Math.cos(a) * side * off * px;
+            i ? c.lineTo(sx, sy) : c.moveTo(sx, sy);
+          });
+          c.stroke();
+        }
+      }
+    }
+  };
+  strokeAll(1.4 * px, (a) => `rgba(170,170,170,${0.5 * a})`, 0.35 * px, 1.5); // pushed-up powder (berms)
+  strokeAll(0.75 * px, (a) => `rgba(70,70,70,${0.55 * a})`, 0.3 * px, 1.5);  // the troughs
+  c.filter = "none";
+  const data = c.getImageData(0, 0, S, S).data;
+  const H = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S;
+    const lumps = tnoise(u, v, 18, 21) * 0.6 + tnoise(u, v, 60, 22) * 0.4; // soft wind-shaped lumps
+    H[y * S + x] = (data[(y * S + x) * 4] - 128) / 128 + (lumps - 0.5) * 0.5;
+  }
+  const at = (x, y) => H[((y + S) % S) * S + ((x + S) % S)];
+
+  const shade = new DynamicTexture("sandShade", { width: S, height: S }, scene, true);
+  const normal = new DynamicTexture("sandBump", { width: S, height: S }, scene, true);
+  const si = shade.getContext().createImageData(S, S), ni = normal.getContext().createImageData(S, S);
+  const strength = 3.2;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4, h = at(x, y);
+    // troughs are packed and a bit darker; berms a bit lighter
+    const k = Math.max(0, Math.min(255, 238 + h * 42));
+    si.data[i] = si.data[i + 1] = si.data[i + 2] = k; si.data[i + 3] = 255;
+    const dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength;
+    const inv = 1 / Math.hypot(dx, dy, 1);
+    ni.data[i] = (-dx * inv * 0.5 + 0.5) * 255; ni.data[i + 1] = (-dy * inv * 0.5 + 0.5) * 255; ni.data[i + 2] = (inv * 0.5 + 0.5) * 255; ni.data[i + 3] = 255;
+  }
+  shade.getContext().putImageData(si, 0, 0); shade.update();
+  normal.getContext().putImageData(ni, 0, 0); normal.update();
+  for (const t of [shade, normal]) {
+    t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
+    t.uScale = t.vScale = 7 / RUT_TILE; // ground uvs are in units of 7 m
+    t.anisotropicFilteringLevel = 8;
+  }
+  return { shade, normal };
 }
 
 export class Terrain {
@@ -87,6 +167,10 @@ export class Terrain {
 
     const mat = new StandardMaterial("sandMat", scene);
     mat.diffuseTexture = makeSandTexture(scene);
+    const ruts = makeRutMaps(scene);
+    mat.ambientTexture = ruts.shade; // darkens the ruts
+    mat.bumpTexture = ruts.normal;   // soft relief that catches the low sun
+    mat.bumpTexture.level = 1.0;
     mat.specularColor = new Color3(0, 0, 0);
     mat.backFaceCulling = false;
     this.mesh.material = mat;
@@ -126,7 +210,7 @@ export class Terrain {
         N[v * 3] = -dx * inv; N[v * 3 + 1] = inv; N[v * 3 + 2] = -dz * inv;
         U[v * 2] = x / 7; U[v * 2 + 1] = z / 7;
         // gentle tone patches over the land; hollows a touch darker
-        const tone = 0.95 + 0.05 * vnoise(x / 45, z / 45, 11) + 0.02 * y;
+        const tone = 0.97 + 0.03 * vnoise(x / 60, z / 60, 11) + 0.012 * y;
         C[v * 4] = tone; C[v * 4 + 1] = tone * 0.995; C[v * 4 + 2] = tone * 0.985; C[v * 4 + 3] = 1;
       }
     }

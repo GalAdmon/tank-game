@@ -1,8 +1,17 @@
 // Loads the Merkava model and wires up its moving parts:
 // 20 spinning wheels, two scrolling tracks, a turning turret and a gun that tilts.
 // Coordinates are the model's own (scene is right-handed): front = +Z, left = +X, up = +Y.
-import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer } from "@babylonjs/core";
+import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+
+// unpack the compressed model with our own copy of the decoder (no internet needed)
+const base = new URL("draco/", document.baseURI).href;
+// some hosted pages don't allow WebAssembly; then use the plain-JavaScript decoder instead
+let wasmOk = false;
+try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); wasmOk = true; } catch {}
+DracoDecoder.DefaultConfiguration = wasmOk
+  ? { wasmUrl: base + "draco_wasm_wrapper_gltf.js", wasmBinaryUrl: base + "draco_decoder_gltf.wasm", fallbackUrl: base + "draco_decoder_gltf.js" }
+  : { fallbackUrl: base + "draco_decoder_gltf.js" };
 
 const TURRET_MIN_Y = 1.7;                        // parts that start above this height ride on the turret
 const TURRET_PIVOT = new Vector3(0, 1.75, -0.9);  // centre of the turret ring
@@ -20,7 +29,7 @@ export class Tank {
 
   async _load(scene, onProgress) {
     this.root = new TransformNode("tank", scene);
-    const res = await SceneLoader.ImportMeshAsync("", "/", "tank-web.glb", scene, (e) => {
+    const res = await SceneLoader.ImportMeshAsync("", "./", "tank-web.glb", scene, (e) => {
       if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
     });
     const modelRoot = res.meshes[0];

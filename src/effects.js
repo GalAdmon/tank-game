@@ -31,7 +31,7 @@ export class TrackDust {
       const em = new TransformNode(left ? "dustL" : "dustR", scene);
       em.parent = tank.root;
       em.position.set(left ? 1.5 : -1.5, 0.25, -3.6);
-      const ps = new ParticleSystem(left ? "dustL" : "dustR", 1500, scene);
+      const ps = new ParticleSystem(left ? "dustL" : "dustR", 2600, scene);
       ps.particleTexture = tex;
       ps.emitter = Vector3.Zero(); // set every frame from em
       ps.minEmitBox = new Vector3(-0.35, 0, -0.3);
@@ -39,17 +39,19 @@ export class TrackDust {
       ps.color1 = new Color4(0.86, 0.79, 0.66, 0.55);
       ps.color2 = new Color4(0.78, 0.70, 0.57, 0.45);
       ps.colorDead = new Color4(0.85, 0.79, 0.68, 0);
-      ps.addColorGradient(0, new Color4(0.84, 0.77, 0.64, 0.0));
-      ps.addColorGradient(0.08, new Color4(0.84, 0.77, 0.64, 0.5));
-      ps.addColorGradient(0.5, new Color4(0.86, 0.80, 0.68, 0.28));
-      ps.addColorGradient(1, new Color4(0.88, 0.82, 0.72, 0.0));
-      ps.addSizeGradient(0, 0.6);
-      ps.addSizeGradient(1, 4.2);
-      ps.minLifeTime = 1.6; ps.maxLifeTime = 3.6;
+      // powder dust: thick, pale and creamy, billows up and hangs in the air for a long time
+      ps.addColorGradient(0, new Color4(0.90, 0.85, 0.75, 0.0));
+      ps.addColorGradient(0.06, new Color4(0.90, 0.85, 0.75, 0.36));
+      ps.addColorGradient(0.45, new Color4(0.91, 0.87, 0.78, 0.2));
+      ps.addColorGradient(1, new Color4(0.92, 0.88, 0.80, 0.0));
+      ps.addSizeGradient(0, 0.8);
+      ps.addSizeGradient(0.4, 3.6);
+      ps.addSizeGradient(1, 5.5);
+      ps.minLifeTime = 2.5; ps.maxLifeTime = 5.5;
       ps.minEmitPower = 0.3; ps.maxEmitPower = 1.2;
-      ps.direction1 = new Vector3(-0.6, 0.7, -0.4);
-      ps.direction2 = new Vector3(0.6, 1.4, 0.4);
-      ps.gravity = new Vector3(0.25, -0.15, 0.1); // light breeze, dust slowly settles
+      ps.direction1 = new Vector3(-0.8, 0.35, -0.5);
+      ps.direction2 = new Vector3(0.8, 0.8, 0.5);
+      ps.gravity = new Vector3(1.6, -0.02, 0.55); // breeze carries it off, very fine dust barely settles
       ps.minAngularSpeed = -0.6; ps.maxAngularSpeed = 0.6;
       ps.minInitialRotation = 0; ps.maxInitialRotation = Math.PI * 2;
       ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
@@ -66,7 +68,7 @@ export class TrackDust {
       const v = Math.abs(s.left ? speedLeft : speedRight);
       s.em.computeWorldMatrix(true);
       s.ps.emitter = s.em.getAbsolutePosition().clone();
-      s.ps.emitRate = v < 0.15 ? 0 : 10 + v * 16;
+      s.ps.emitRate = v < 0.15 ? 0 : 10 + v * 13;
       s.ps.minEmitPower = 0.3 + v * 0.05;
       s.ps.maxEmitPower = 1.0 + v * 0.12;
     }
@@ -83,7 +85,7 @@ export function airDust(scene, camera) {
   ps.color1 = new Color4(0.9, 0.84, 0.74, 0.10);
   ps.color2 = new Color4(0.85, 0.78, 0.66, 0.07);
   ps.colorDead = new Color4(0.9, 0.84, 0.74, 0);
-  ps.minSize = 3; ps.maxSize = 9;
+  ps.minSize = 3; ps.maxSize = 7;
   ps.minLifeTime = 6; ps.maxLifeTime = 12;
   ps.emitRate = 50;
   ps.direction1 = new Vector3(1.2, -0.05, 0.4);
@@ -91,6 +93,30 @@ export function airDust(scene, camera) {
   ps.minEmitPower = 0.6; ps.maxEmitPower = 1.2;
   ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
   ps.preWarmCycles = 200;
+  ps.start();
+  return ps;
+}
+
+// Powder blown low over the ground by the wind, in thin drifting sheets.
+export function windWisps(scene, centre) {
+  const ps = new ParticleSystem("windWisps", 500, scene);
+  ps.particleTexture = softPuffTexture(scene);
+  ps.emitter = centre; // a point on the ground near the tank, kept up to date by the game
+  ps.minEmitBox = new Vector3(-45, 0, -45);
+  ps.maxEmitBox = new Vector3(45, 0.6, 45);
+  ps.addColorGradient(0, new Color4(0.93, 0.89, 0.80, 0));
+  ps.addColorGradient(0.3, new Color4(0.93, 0.89, 0.80, 0.16));
+  ps.addColorGradient(1, new Color4(0.93, 0.89, 0.80, 0));
+  ps.minScaleX = 2.5; ps.maxScaleX = 4; ps.minScaleY = 0.5; ps.maxScaleY = 0.8; // long and low
+  ps.minSize = 1.5; ps.maxSize = 3.5;
+  ps.minLifeTime = 3; ps.maxLifeTime = 6;
+  ps.emitRate = 45;
+  ps.direction1 = new Vector3(4, 0, 1.4);
+  ps.direction2 = new Vector3(6, 0.15, 2.2);
+  ps.minEmitPower = 1; ps.maxEmitPower = 1.6;
+  ps.billboardMode = ParticleSystem.BILLBOARDMODE_Y;
+  ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+  ps.preWarmCycles = 150;
   ps.start();
   return ps;
 }
@@ -104,14 +130,16 @@ export class TrackMarks {
     const ctx = tex.getContext();
     ctx.clearRect(0, 0, 64, 64);
     const g = ctx.createLinearGradient(0, 0, 64, 0); // soft edges across the track
-    g.addColorStop(0, "rgba(110,90,62,0)");
-    g.addColorStop(0.15, "rgba(110,90,62,0.22)");
-    g.addColorStop(0.85, "rgba(110,90,62,0.22)");
-    g.addColorStop(1, "rgba(110,90,62,0)");
+    g.addColorStop(0, "rgba(255,250,235,0)");
+    g.addColorStop(0.06, "rgba(255,250,235,0.35)"); // powder pushed up at the edges
+    g.addColorStop(0.16, "rgba(120,100,72,0.30)");  // the pressed-down track
+    g.addColorStop(0.84, "rgba(120,100,72,0.30)");
+    g.addColorStop(0.94, "rgba(255,250,235,0.35)");
+    g.addColorStop(1, "rgba(255,250,235,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 64, 64);
-    ctx.fillStyle = "rgba(80,64,42,0.18)";
-    for (let y = 0; y < 64; y += 32) ctx.fillRect(8, y, 48, 12); // tread bars
+    ctx.fillStyle = "rgba(85,68,45,0.30)";
+    for (let y = 0; y < 64; y += 16) ctx.fillRect(9, y, 46, 6); // tread bars printed in the powder
     tex.update();
     tex.hasAlpha = true;
     tex.wrapV = Texture.WRAP_ADDRESSMODE;

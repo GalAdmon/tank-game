@@ -4,7 +4,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
-import { TrackDust, TrackMarks, airDust, makeBlobShadow } from "./effects.js";
+import { TrackDust, TrackMarks, airDust, windWisps, makeBlobShadow } from "./effects.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -16,7 +16,7 @@ const DUST = new Color3(0.80, 0.74, 0.63);
 scene.clearColor = new Color4(DUST.r, DUST.g, DUST.b, 1);
 scene.fogMode = Scene.FOGMODE_EXP2;
 scene.fogColor = DUST;
-scene.fogDensity = 0.016;
+scene.fogDensity = 0.013;
 scene.ambientColor = new Color3(0.3, 0.28, 0.25);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
@@ -26,11 +26,11 @@ ip.contrast = 1.05;
 
 // soft hazy light: strong sky fill, a sun dimmed by the dust
 const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-sky.intensity = 0.7;
+sky.intensity = 0.6;
 sky.diffuse = new Color3(1.0, 0.96, 0.88);
 sky.groundColor = new Color3(0.62, 0.55, 0.45);
-const sun = new DirectionalLight("sun", new Vector3(-0.6, -0.75, -0.45).normalize(), scene);
-sun.intensity = 1.5;
+const sun = new DirectionalLight("sun", new Vector3(-0.7, -0.5, -0.5).normalize(), scene);
+sun.intensity = 1.9;
 sun.diffuse = new Color3(1.0, 0.93, 0.80);
 
 // a big dome that is fully swallowed by the fog, so sky and far ground blend with no horizon line
@@ -71,6 +71,43 @@ addEventListener("mousemove", (e) => {
 });
 addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY * 0.01, 7, 30); }, { passive: true });
 
+// ---------- touch (phone): left thumb drives, right thumb looks ----------
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
+const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
+const JOY_R = 55;
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  document.body.classList.add("touch");
+  if (e.clientX < innerWidth / 2 && touch.joyId === null) {
+    touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY;
+    joyBase.style.left = `${e.clientX}px`; joyBase.style.top = `${e.clientY}px`; joyBase.style.opacity = 1;
+    joyKnob.style.transform = "translate(-50%,-50%)";
+  } else if (touch.lookId === null) {
+    touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY;
+  }
+});
+addEventListener("pointermove", (e) => {
+  if (e.pointerId === touch.joyId) {
+    let dx = e.clientX - touch.jx, dy = e.clientY - touch.jy;
+    const d = Math.hypot(dx, dy);
+    if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
+    touch.throttle = dead(-dy / JOY_R); touch.steer = dead(-dx / JOY_R);
+  } else if (e.pointerId === touch.lookId) {
+    view.yaw -= (e.clientX - touch.lx) * 0.006;
+    view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004, -0.05, 1.2);
+    touch.lx = e.clientX; touch.ly = e.clientY;
+  }
+});
+const touchEnd = (e) => {
+  if (e.pointerId === touch.joyId) { touch.joyId = null; touch.throttle = touch.steer = 0; joyBase.style.opacity = 0; }
+  if (e.pointerId === touch.lookId) touch.lookId = null;
+};
+addEventListener("pointerup", touchEnd);
+addEventListener("pointercancel", touchEnd);
+
 // ---------- tank ----------
 const loadbar = document.getElementById("loadbar");
 const tank = await Tank.load(scene, (p) => (loadbar.style.width = `${Math.round(p * 100)}%`));
@@ -79,6 +116,8 @@ const blobShadow = makeBlobShadow(scene, tank);
 const dust = new TrackDust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
 airDust(scene, camera);
+const wispCentre = new Vector3(0, 0, 0);
+windWisps(scene, wispCentre);
 
 // ---------- driving ----------
 const MAX_FWD = 16;     // m/s (~58 km/h)
@@ -104,11 +143,11 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 1 / 20);
 
   // throttle and steering
-  const throttle = (down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0);
-  const steer = (down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0);
+  const throttle = Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
+  const steer = Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer, -1, 1);
   const prevSpeed = state.speed;
-  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD, ACCEL * dt);
-  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, -MAX_REV, ACCEL * 0.7 * dt);
+  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * throttle, ACCEL * dt);
+  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * throttle, ACCEL * 0.7 * dt);
   else state.speed = approach(state.speed, 0, DRAG * dt);
   // turning is slower at high speed; steering reverses naturally when backing up like a real tank's hull
   const turnTarget = steer * TURN_RATE * (1 - 0.45 * Math.min(1, Math.abs(state.speed) / MAX_FWD));
@@ -165,6 +204,7 @@ scene.onBeforeRenderObservable.add(() => {
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
   skyDome.position.copyFrom(camera.position);
+  wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
   kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
 });
@@ -177,4 +217,4 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys };
+window.__game = { scene, tank, state, terrain, view, keys, touch };
