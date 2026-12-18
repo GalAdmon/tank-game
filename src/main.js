@@ -1,10 +1,12 @@
 import {
   Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight,
-  UniversalCamera, Quaternion, Scalar, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial,
+  UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial,
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, airDust, windWisps, makeBlobShadow } from "./effects.js";
+import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
+import { Weapons } from "./weapons.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -16,7 +18,7 @@ const DUST = new Color3(0.80, 0.74, 0.63);
 scene.clearColor = new Color4(DUST.r, DUST.g, DUST.b, 1);
 scene.fogMode = Scene.FOGMODE_EXP2;
 scene.fogColor = DUST;
-scene.fogDensity = 0.013;
+scene.fogDensity = 0.009;
 scene.ambientColor = new Color3(0.3, 0.28, 0.25);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
@@ -113,6 +115,40 @@ const loadbar = document.getElementById("loadbar");
 const tank = await Tank.load(scene, (p) => (loadbar.style.width = `${Math.round(p * 100)}%`));
 const blobShadow = makeBlobShadow(scene, tank);
 
+// the details that make it a real IDF Merkava 4
+await repaint(tank, scene);
+const chains = new Chains(scene, tank);
+const flaps = new MudFlaps(scene, tank);
+turretMarkings(scene, tank);
+towCables(scene, tank);
+const antennas = new Antennas(scene, tank);
+
+// ---------- weapons ----------
+const rock = { x: 0, v: 0 }; // the whole tank rocks back when the main gun fires
+const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; });
+const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
+let mouseMg = false, touchMg = false;
+addEventListener("keydown", (e) => {
+  if (e.code === "Space") weapons.fire();
+  if (e.code === "KeyG") weapons.fireSmoke();
+});
+canvas.addEventListener("mousedown", (e) => {
+  if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
+  if (e.button === 0) weapons.fire();
+  if (e.button === 2) mouseMg = true;
+});
+addEventListener("mouseup", (e) => { if (e.button === 2) mouseMg = false; });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+const press = (el, down, up) => {
+  el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add("on"); down(); });
+  const end = () => { el.classList.remove("on"); up?.(); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("pointerleave", end);
+};
+press(fireBtn, () => weapons.fire());
+press(mgBtn, () => (touchMg = true), () => (touchMg = false));
+press(smokeBtn, () => weapons.fireSmoke());
+const aimMark = document.getElementById("aim"), gunStatus = document.getElementById("gunStatus");
+
 const dust = new TrackDust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
 airDust(scene, camera);
@@ -140,7 +176,7 @@ function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function approach(v, target, rate) { return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate); }
 
 scene.onBeforeRenderObservable.add(() => {
-  const dt = Math.min(engine.getDeltaTime() / 1000, 1 / 20);
+  const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
   const throttle = Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
@@ -175,7 +211,7 @@ scene.onBeforeRenderObservable.add(() => {
   state.lean += (Scalar.Clamp(-acc * 0.006, -0.04, 0.04) - state.lean) * (1 - Math.exp(-dt * 4));
 
   tank.root.position.set(state.pos.x, state.y, state.pos.z);
-  tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean, state.roll);
+  tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean + rock.x * Math.cos(state.turretYaw), state.roll - rock.x * Math.sin(state.turretYaw));
 
   // wheels and tracks
   const vL = state.speed - state.turn * HALF_TRACK; // left track is on the inside of a left turn
@@ -187,17 +223,28 @@ scene.onBeforeRenderObservable.add(() => {
 
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
-  const diff = wrapAngle(wantYaw - state.turretYaw);
+  const diff = window.__game?.freezeTurret ? 0 : wrapAngle(wantYaw - state.turretYaw);
   state.turretYaw = wrapAngle(state.turretYaw + Scalar.Clamp(diff, -TURRET_SPEED * dt, TURRET_SPEED * dt));
-  const wantGun = Scalar.Clamp(0.22 - view.pitch * 0.8, -0.08, 0.3);
-  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * dt);
+  // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
+  const hullTilt = state.pitch * Math.cos(state.turretYaw) - state.roll * Math.sin(state.turretYaw);
+  const wantGun = Scalar.Clamp(0.06 - view.pitch * 0.35 + hullTilt, -0.12, 0.35); // Merkava 4: about -7° to +20°
+  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * 2 * dt);
+  const prevTurret = tank.turretYaw;
   tank.setAim(state.turretYaw, state.gunPitch);
+
+  // chains, flaps and antennas swing with what the tank does
+  const sideAcc = state.speed * state.turn;
+  const spin = dt > 0 ? wrapAngle(state.turretYaw - prevTurret) / dt : 0;
+  chains.update(dt, acc, sideAcc, spin, state.turretYaw);
+  flaps.update(dt, state.speed, acc);
+  antennas.update(dt, Scalar.Clamp(acc, -8, 8), sideAcc);
 
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
   const back = new Vector3(-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch));
   const camPos = target.add(back.scale(view.dist));
   camPos.y = Math.max(camPos.y, terrain.heightAt(camPos.x, camPos.z) + 0.8);
+  if (weapons.shake > 0) camPos.addInPlace(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).scale(weapons.shake * 0.6));
   camera.position.copyFrom(camPos);
   camera.setTarget(target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4)));
 
@@ -207,6 +254,22 @@ scene.onBeforeRenderObservable.add(() => {
   wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
   kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
+
+  // weapons and the rocking they cause
+  for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
+  weapons.update(dt, down("KeyF") || mouseMg || touchMg);
+  const hit = weapons.predictImpact();
+  if (hit) {
+    const sp = Vector3.Project(hit, Matrix.IdentityReadOnly, scene.getTransformMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+    const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
+    aimMark.style.transform = `translate(${sp.x * k}px, ${sp.y * k}px)`;
+    aimMark.style.opacity = sp.z > 0 && sp.z < 1 ? 1 : 0;
+    aimMark.dataset.dist = Math.round(Vector3.Distance(hit, tank.root.position));
+  } else aimMark.style.opacity = 0;
+  const w = weapons;
+  gunStatus.innerHTML = `<b>120</b> ${w.ready === 0 ? (w.stowed > 0 ? `refilling magazine ${Math.ceil(w.refill)}s` : "empty") : w.reload > 0 ? `loading ${w.reload.toFixed(1)}s` : "READY"} · ${w.ready}+${w.stowed}` +
+    `<br><b>MG</b> ${w.mgAmmo} · <b>Smoke</b> ${w.smoke}` + (aimMark.dataset.dist ? `<br><b>Range</b> ${aimMark.dataset.dist} m` : "");
+  fireBtn.classList.toggle("wait", !w.canFire());
 });
 
 const kmh = document.getElementById("kmh");
@@ -217,4 +280,4 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys, touch };
+window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, BJS: { Ray, Vector3 }, weapons };

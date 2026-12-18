@@ -32,6 +32,19 @@
     body.touch #hud, body.touch #hint { display: none; }
     body.touch #touchHelp { display: block; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); color: #3d3427;
       font-size: 13px; background: rgba(235, 225, 205, .6); padding: 5px 12px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+    #aim { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid rgba(255,250,235,.9);
+      border-radius: 50%; box-shadow: 0 0 0 1px rgba(40,30,20,.4); pointer-events: none; opacity: 0; }
+    #aim::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fffaf0; border-radius: 50%; }
+    #gunStatus { position: fixed; right: 20px; bottom: 58px; color: #3d3427; font-size: 13px; line-height: 1.5; text-align: right;
+      background: rgba(235, 225, 205, .55); padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+    #btns { display: none; }
+    body.touch #btns { display: flex; position: fixed; right: 18px; bottom: 120px; flex-direction: column; align-items: flex-end; gap: 12px; }
+    body.touch #gunStatus { bottom: auto; top: 44px; }
+    #btns button { border: 2px solid rgba(61,52,39,.5); background: rgba(235,225,205,.55); color: #3d3427; font: 600 14px -apple-system, system-ui, sans-serif;
+      border-radius: 50%; width: 64px; height: 64px; touch-action: none; -webkit-user-select: none; user-select: none; }
+    #btns #btnFire { width: 86px; height: 86px; font-size: 16px; background: rgba(200,80,40,.55); color: #fff; }
+    #btns #btnFire.wait { background: rgba(120,110,95,.45); }
+    #btns button.on { transform: scale(.94); filter: brightness(1.2); }
   </style>
 </head>
 <body>
@@ -42,10 +55,16 @@
     <b>W / S</b> drive forward / back<br />
     <b>A / D</b> turn (also on the spot)<br />
     <b>Mouse</b> look around and aim the turret<br />
-    <b>Scroll</b> zoom the camera in and out
+    <b>Scroll</b> zoom the camera in and out<br />
+    <b>Click / Space</b> fire the 120 mm gun<br />
+    <b>Right mouse / F</b> (hold) coaxial machine gun<br />
+    <b>G</b> smoke grenades
   </div>
   <div id="joy"><i id="joyKnob"></i></div>
-  <div id="touchHelp">Left thumb: drive · Right thumb: look and aim</div>
+  <div id="touchHelp">Left thumb: drive · Right thumb: look and aim · Buttons: fire</div>
+  <div id="aim"></div>
+  <div id="gunStatus"></div>
+  <div id="btns"><button id="btnSmoke">Smoke</button><button id="btnMg">MG</button><button id="btnFire">FIRE</button></div>
   <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
   <script type="module" src="/src/main.js"></script>
 </body>

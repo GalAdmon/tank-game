@@ -4,7 +4,7 @@
 import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "@babylonjs/core";
 
 const CELL = 2;          // metres between grid points
-const CELLS = 170;       // grid points per side -> 340 m of ground, far past the dust wall
+const CELLS = 240;       // grid points per side -> 480 m of ground, far past the dust wall
 const RECENTER = 16;     // re-centre after the tank moves this far
 
 // ---------- noise ----------

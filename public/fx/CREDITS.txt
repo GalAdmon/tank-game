@@ -1,0 +1,5 @@
+# Effect textures
+
+`Smoke_SpriteSheet_8x8.png`, `FlashParticle.png`, `Flare.png` come from the Babylon.js asset library
+(https://github.com/BabylonJS/Assets, particles/textures/explosion), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). © Babylon.js contributors. Used unchanged.

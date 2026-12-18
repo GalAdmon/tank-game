@@ -1,0 +1,384 @@
+// Things that make the tank look like a real IDF Merkava 4 in service:
+// Sinai-grey paint with desert dust, the "ball and chain" curtain under the turret bustle,
+// rubber mud flaps with the tank's Hebrew marking, chevron markings on the turret,
+// tow cables on the side skirts and antennas bent over and tied down with rope.
+// Coordinates are the model's (front = +Z, left = +X, up = +Y), in metres.
+import {
+  Vector3, Color3, Color4, Quaternion, Matrix, Axis, MeshBuilder, StandardMaterial, PBRMaterial,
+  DynamicTexture, RawTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
+} from "@babylonjs/core";
+
+const SINAI = [126, 124, 106];  // IDF "Sinai grey": a grey with a khaki-green cast
+const SAND = [224, 211, 186];
+
+// ---------------------------------------------------------------- paint and dust
+// Repaint the model's olive green as Sinai grey, keeping all of its detail, and dust it with powder.
+export async function repaint(tank, scene) {
+  const done = new Map();
+  const mats = new Set(tank.allMeshes.map((m) => m.material).filter((m) => m && m.albedoTexture));
+  for (const mat of mats) {
+    if (/track/.test(mat.name)) continue; // tracks keep their own scrolling textures
+    const tex = mat.albedoTexture;
+    if (!done.has(tex)) done.set(tex, recolour(tex, scene));
+    const out = await done.get(tex);
+    if (out) mat.albedoTexture = out;
+  }
+}
+
+async function recolour(tex, scene) {
+  await new Promise((r) => (tex.isReady() ? r() : tex.onLoadObservable.addOnce(r)));
+  const { width: w, height: h } = tex.getSize();
+  let px;
+  try { px = new Uint8Array((await tex.readPixels()).buffer); } catch { return null; }
+  if (!px || px.length < w * h * 4) return null;
+  // how bright the model's green paint is, so Sinai grey ends up as bright as the real thing
+  const lums = [];
+  for (let i = 0; i < px.length; i += 4 * 7) {
+    const r = px[i], g = px[i + 1], b = px[i + 2];
+    if (g >= r * 0.92 && g > b * 1.05) lums.push(0.3 * r + 0.59 * g + 0.11 * b);
+  }
+  if (lums.length < 50) return null; // not a painted part
+  lums.sort((a, b) => a - b);
+  const ref = lums[lums.length >> 1] || 80;
+  const out = new Uint8Array(px.length);
+  for (let i = 0, p = 0; i < px.length; i += 4, p++) {
+    let r = px[i], g = px[i + 1], b = px[i + 2];
+    const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+    const green = g >= r * 0.92 && g > b * 1.05;
+    if (green) {
+      const k = Math.min(1.6, lum / ref);
+      r = SINAI[0] * k; g = SINAI[1] * k; b = SINAI[2] * k;
+    }
+    // a film of fine powder everywhere, heavier in patches
+    const x = p % w, y = (p / w) | 0;
+    const n = (Math.sin(x * 0.045 + y * 0.013) + Math.sin(y * 0.052 - x * 0.021) + Math.sin((x + y) * 0.11)) / 3;
+    const dust = 0.10 + 0.07 * n;
+    out[i] = r + (SAND[0] - r) * dust; out[i + 1] = g + (SAND[1] - g) * dust; out[i + 2] = b + (SAND[2] - b) * dust;
+    out[i + 3] = px[i + 3];
+  }
+  const t = RawTexture.CreateRGBATexture(out, w, h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
+  t.wrapU = tex.wrapU; t.wrapV = tex.wrapV;
+  t.coordinatesIndex = tex.coordinatesIndex;
+  t.uScale = tex.uScale; t.vScale = tex.vScale; t.uOffset = tex.uOffset; t.vOffset = tex.vOffset;
+  return t;
+}
+
+// ---------------------------------------------------------------- small helpers
+function mat(scene, name, rgb, rough = 0.85, metal = 0) {
+  const m = new PBRMaterial(name, scene);
+  m.albedoColor = new Color3(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255);
+  m.roughness = rough; m.metallic = metal;
+  return m;
+}
+const spring = (s, target, dt, k = 40, damp = 6) => {
+  const n = Math.ceil(dt / 0.01), h = dt / n; // small steps keep it stable on slow frames
+  for (let i = 0; i < n; i++) { s.v += ((target - s.x) * k - s.v * damp) * h; s.x += s.v * h; }
+};
+
+// ---------------------------------------------------------------- ball-and-chain curtain
+// Chains with steel balls hanging all round the turret bustle; they swing as the tank moves.
+const CHAIN_TOP_Y = 2.0, LINKS = 4, LINK = 0.048;
+
+export class Chains {
+  constructor(scene, tank) {
+    this.turret = tank.turret;
+    // find the lower edge of the turret's rear basket by feeling for it with rays from outside,
+    // all the way round the back, then hang a chain every few centimetres just outside it
+    const turretMeshes = tank.turret.getChildMeshes().filter((m) => m.getTotalVertices() > 0);
+    tank.turret.computeWorldMatrix(true);
+    const toLocal = tank.turret.getWorldMatrix().clone().invert();
+    const centre = new Vector3(0, CHAIN_TOP_Y, -2.7);
+    const ring = [];
+    for (let a = -110; a <= 110; a += 1.5) {
+      const r = (a * Math.PI) / 180;
+      const dir = new Vector3(Math.sin(r), 0, -Math.cos(r)); // pointing out from the centre, round the back
+      const hit = scene.pickWithRay(new Ray(centre.add(dir.scale(4)), dir.scale(-1), 4), (m) => turretMeshes.includes(m));
+      if (hit?.hit) ring.push(hit.pickedPoint.add(dir.scale(0.035)));
+    }
+    const pts = [];
+    let last = null;
+    for (const p of ring) {
+      if (last && Vector3.Distance(last, p) < 0.075) continue;
+      pts.push(Vector3.TransformCoordinates(p, toLocal));
+      last = p;
+    }
+    const steel = mat(scene, "chainSteel", [70, 66, 58], 0.55, 0.7);
+    const ballMat = mat(scene, "ballSteel", [92, 86, 72], 0.6, 0.6);
+    this.link = MeshBuilder.CreateTorus("chainLink", { diameter: LINK, thickness: 0.011, tessellation: 8 }, scene);
+    this.link.scaling.set(0.75, 1, 1.4);
+    this.link.bakeCurrentTransformIntoVertices();
+    this.link.material = steel;
+    this.ball = MeshBuilder.CreateSphere("chainBall", { diameter: 0.075, segments: 6 }, scene);
+    this.ball.material = ballMat;
+    for (const m of [this.link, this.ball]) { m.parent = this.turret; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; }
+    this.chains = pts.map((p, i) => ({
+      top: p, len: LINKS + (i % 2), // slightly different lengths, like the real thing
+      ax: { x: 0, v: 0 }, az: { x: 0, v: 0 },
+    }));
+    const nLinks = this.chains.reduce((s, c) => s + c.len, 0);
+    this.linkBuf = new Float32Array(nLinks * 16);
+    this.ballBuf = new Float32Array(this.chains.length * 16);
+    this.link.thinInstanceSetBuffer("matrix", this.linkBuf, 16, false);
+    this.ball.thinInstanceSetBuffer("matrix", this.ballBuf, 16, false);
+    this._m = new Matrix(); this._q = new Quaternion();
+    this.update(1 / 60, 0, 0, 0);
+  }
+
+  // accel: tank's forward acceleration (m/s²), side: sideways (m/s²), spin: turret turn speed (rad/s)
+  update(dt, accel, side, spin, turretYaw = 0) {
+    // forces in turret coordinates: the chains lag behind what the tank does
+    const c = Math.cos(turretYaw), s = Math.sin(turretYaw);
+    const fz = -(accel * c + side * s), fx = -(-accel * s + side * c);
+    let li = 0;
+    this.chains.forEach((ch, idx) => {
+      const out = Math.atan2(ch.top.x, ch.top.z + 1.5); // swinging out from turret spin
+      const jig = Math.sin(performance.now() * 0.011 + idx * 1.7) * 0.02; // rattle on the move
+      spring(ch.ax, Math.max(-0.9, Math.min(0.9, fz * 0.06 + spin * 0.25 * Math.cos(out))) + jig * Math.min(1, Math.abs(accel) + 0.3), dt, 30, 3);
+      spring(ch.az, Math.max(-0.9, Math.min(0.9, -fx * 0.06 - spin * 0.25 * Math.sin(out))), dt, 30, 3);
+      Quaternion.RotationYawPitchRollToRef(0, ch.ax.x, ch.az.x, this._q);
+      const down = Vector3.TransformNormal(new Vector3(0, -1, 0), Matrix.FromQuaternionToRef(this._q, this._m));
+      for (let k = 0; k < ch.len; k++) {
+        const p = ch.top.add(down.scale((k + 0.5) * LINK * 0.82));
+        const twist = Quaternion.RotationAxis(Axis.Y, (k % 2) * Math.PI / 2);
+        Matrix.ComposeToRef(Vector3.OneReadOnly, this._q.multiply(twist), p, this._m);
+        this._m.copyToArray(this.linkBuf, li++ * 16);
+      }
+      const end = ch.top.add(down.scale(ch.len * LINK * 0.82 + 0.04));
+      Matrix.ComposeToRef(Vector3.OneReadOnly, Quaternion.Identity(), end, this._m);
+      this._m.copyToArray(this.ballBuf, idx * 16);
+    });
+    this.link.thinInstanceBufferUpdated("matrix");
+    this.ball.thinInstanceBufferUpdated("matrix");
+  }
+}
+
+// ---------------------------------------------------------------- mud flaps with the tank's marking
+const MARK = "2ג"; // platoon 2, company Gimel
+function flapTexture(scene, text) {
+  const W = 128, H = 192;
+  const t = new DynamicTexture("flapTex", { width: W, height: H }, scene, true);
+  const c = t.getContext();
+  c.fillStyle = "#26231f"; c.fillRect(0, 0, W, H);
+  // rubber texture: faint ribs and dust settled at the bottom
+  for (let y = 0; y < H; y += 6) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 12 ? 0 : 0.02)})`; c.fillRect(0, y, W, 2); }
+  const g = c.createLinearGradient(0, H * 0.35, 0, H);
+  g.addColorStop(0, "rgba(214,200,172,0)"); g.addColorStop(1, "rgba(214,200,172,0.55)");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (text) {
+    c.fillStyle = "#e9e2cf";
+    c.font = "bold 64px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+    c.textAlign = "center"; c.textBaseline = "middle";
+    c.direction = "rtl";
+    c.fillText(text, W / 2, H * 0.42);
+  }
+  t.update(true);
+  return t;
+}
+
+export class MudFlaps {
+  constructor(scene, tank) {
+    const rubber = new StandardMaterial("flapMat", scene);
+    rubber.diffuseTexture = flapTexture(scene, MARK);
+    rubber.specularColor = new Color3(0.05, 0.05, 0.05);
+    rubber.backFaceCulling = false;
+    const plain = new StandardMaterial("flapPlain", scene);
+    plain.diffuseTexture = flapTexture(scene, "");
+    plain.specularColor = new Color3(0.05, 0.05, 0.05);
+    plain.backFaceCulling = false;
+    this.flaps = [];
+    // [x, top y, z, facing]: in front of and behind each track, hanging from the track guards
+    const spots = [
+      [1.52, 1.36, 4.0, 1], [-1.52, 1.36, 4.0, 1],
+      [1.52, 1.38, -3.75, -1], [-1.52, 1.38, -3.75, -1],
+    ];
+    for (const [x, y, z, face] of spots) {
+      const hinge = new TransformNode("flapHinge", scene);
+      hinge.parent = tank.root;
+      hinge.position.set(x, y, z);
+      // double-sided, so the marking reads the right way round from both sides
+      const p = MeshBuilder.CreatePlane("flap", { width: 0.58, height: 0.82, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      p.parent = hinge;
+      p.position.y = -0.41;
+      // the plane faces -Z; front flaps face forward, rear flaps backward. Text reads from outside.
+      p.rotation.y = face > 0 ? Math.PI : 0;
+      p.material = face > 0 && x > 0 ? plain : rubber; // marking on front-right and both rear flaps
+      if (face > 0 && x < 0) p.material = rubber;
+      p.isPickable = false;
+      this.flaps.push({ hinge, face, s: { x: 0, v: 0 } });
+    }
+  }
+
+  // speed m/s, accel m/s²
+  update(dt, speed, accel) {
+    for (const f of this.flaps) {
+      // wind pushes flaps back at speed; braking swings them forward
+      const target = (-speed * 0.022 - accel * 0.03) * (f.face > 0 ? 1 : 1);
+      spring(f.s, Math.max(-0.7, Math.min(0.6, target)) + Math.sin(performance.now() * 0.013 + f.hinge.position.x * 3) * 0.015 * Math.min(1, Math.abs(speed) / 3), dt, 25, 4);
+      f.hinge.rotation.x = f.s.x;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- chevron and markings on the turret sides
+// Painted with decals so they follow the slopes of the armour.
+export function turretMarkings(scene, tank) {
+  const t = new DynamicTexture("chevron", { width: 256, height: 256 }, scene, true);
+  const c = t.getContext();
+  c.clearRect(0, 0, 256, 256);
+  c.strokeStyle = "rgba(236,232,220,0.92)";
+  c.lineWidth = 26; c.lineJoin = "miter";
+  c.beginPath(); c.moveTo(40, 190); c.lineTo(128, 70); c.lineTo(216, 190); c.stroke(); // inverted V
+  t.hasAlpha = true; t.update(true);
+  const m = new StandardMaterial("chevronMat", scene);
+  m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true;
+  m.zOffset = -4; m.specularColor = new Color3(0, 0, 0);
+
+  const letter = new DynamicTexture("letter", { width: 256, height: 256 }, scene, true);
+  const lc = letter.getContext();
+  lc.clearRect(0, 0, 256, 256);
+  lc.fillStyle = "rgba(236,232,220,0.92)";
+  lc.font = "bold 200px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+  lc.textAlign = "center"; lc.textBaseline = "middle";
+  lc.fillText("ג", 128, 140);
+  letter.hasAlpha = true; letter.update(true);
+  const lm = m.clone("letterMat"); lm.diffuseTexture = letter;
+
+  const turretMeshes = tank.turret.getChildMeshes().filter((x) => x.getTotalVertices() > 0);
+  tank.root.computeWorldMatrix(true);
+  const wm = tank.root.getWorldMatrix();
+  const place = (local, dirLocal, size, material) => {
+    const origin = Vector3.TransformCoordinates(local, wm);
+    const dir = Vector3.TransformNormal(dirLocal, wm).normalize();
+    const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => turretMeshes.includes(mm));
+    if (!hit?.hit) return;
+    const d = MeshBuilder.CreateDecal("marking", hit.pickedMesh, {
+      position: hit.pickedPoint, normal: hit.getNormal(true), size: new Vector3(size, size, 0.6), angle: 0,
+    });
+    d.material = material;
+    d.isPickable = false;
+    d.setParent(tank.turret);
+  };
+  for (const sx of [1, -1]) {
+    place(new Vector3(sx * 3.5, 2.5, -1.0), new Vector3(-sx, 0, 0), 0.75, m);    // chevron on the side
+    place(new Vector3(sx * 3.5, 2.5, -2.35), new Vector3(-sx, 0, 0), 0.5, lm);   // company letter behind it
+  }
+}
+
+// ---------------------------------------------------------------- tow cables on the side skirts
+export function towCables(scene, tank) {
+  const tex = new DynamicTexture("cableTex", { width: 64, height: 64 }, scene, true);
+  const c = tex.getContext();
+  c.fillStyle = "#8a867a"; c.fillRect(0, 0, 64, 64);
+  c.strokeStyle = "#5e5a50"; c.lineWidth = 5;
+  for (let i = -64; i < 128; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); } // braid
+  tex.update(true);
+  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
+  const m = new StandardMaterial("cableMat", scene);
+  m.diffuseTexture = tex; m.specularColor = new Color3(0.15, 0.14, 0.12);
+  tex.uScale = 40; tex.vScale = 1;
+  const clampMat = mat(scene, "clampMat", [60, 58, 50], 0.7, 0.4);
+
+  for (const sx of [1, -1]) {
+    const x = sx * 2.07;
+    // a long loop: along the top of the skirt, round the eye at the front, back along lower down
+    const path = [];
+    const zA = -2.9, zB = 3.0, yHi = 1.42, yLo = 1.26;
+    for (let z = zA; z <= zB; z += 0.25) path.push(new Vector3(x, yHi + Math.sin((z - zA) * 0.9) * 0.005, z));
+    for (let a = 0; a <= Math.PI; a += Math.PI / 8) path.push(new Vector3(x + sx * 0.01, (yHi + yLo) / 2 + Math.cos(a) * (yHi - yLo) / 2, zB + Math.sin(a) * 0.09));
+    for (let z = zB; z >= zA; z -= 0.25) path.push(new Vector3(x + sx * 0.012, yLo, z));
+    for (let a = 0; a <= Math.PI; a += Math.PI / 8) path.push(new Vector3(x, (yHi + yLo) / 2 - Math.cos(a) * (yHi - yLo) / 2, zA - Math.sin(a) * 0.09));
+    const tube = MeshBuilder.CreateTube("towCable", { path, radius: 0.028, tessellation: 8, cap: Mesh.NO_CAP }, scene);
+    tube.material = m; tube.parent = tank.root; tube.isPickable = false;
+    for (const z of [-2.0, 0.0, 2.0]) { // clamps holding it on the skirt
+      const b = MeshBuilder.CreateBox("cableClamp", { width: 0.05, height: 0.24, depth: 0.08 }, scene);
+      b.position.set(x, (yHi + yLo) / 2, z); b.parent = tank.root; b.material = clampMat; b.isPickable = false;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- antennas bent over and tied down
+// [base, where the tip is tied down to] in hull coordinates. Bases come from the model.
+const ANTENNAS = [
+  [[-0.49, 2.87, -4.02], [-0.75, 2.69, -2.55]],
+  [[0.39, 2.87, -4.02], [0.65, 2.69, -2.55]],
+  [[-1.68, 2.76, -2.20], [-1.45, 2.74, -0.55]],
+  [[-1.11, 2.98, -3.11], [-0.95, 2.94, -1.40]],
+  [[-0.28, 2.98, -3.11], [-0.20, 2.99, -1.40]],
+  [[1.02, 2.98, -3.11], [0.90, 2.94, -1.40]],
+  [[1.72, 2.73, -1.91], [1.45, 2.74, -0.40]],
+];
+
+export class Antennas {
+  constructor(scene, tank) {
+    this.scene = scene;
+    const model = scene.getMeshByName("Object_44");
+    if (model) removeTallTriangles(model, 3.2); // drop the model's straight whips, keep the bases
+    const pivot = tank.turret.position;
+    this.parent = tank.turret;
+    this.whipMat = mat(scene, "whipMat", [40, 40, 38], 0.6, 0.3);
+    this.ropeMat = mat(scene, "ropeMat", [96, 92, 64], 0.95, 0);
+    this.items = ANTENNAS.map(([b, a], i) => {
+      const base = new Vector3(...b).subtract(pivot), anchor = new Vector3(...a).subtract(pivot);
+      const it = { base, anchor, sx: { x: 0, v: 0 }, sz: { x: 0, v: 0 }, phase: i * 1.3 };
+      it.path = this._whip(it); it.rope = this._rope(it);
+      it.whip = MeshBuilder.CreateTube("whip", { path: it.path, radius: 0.008, tessellation: 5, updatable: true }, scene);
+      it.cord = MeshBuilder.CreateTube("rope", { path: it.rope, radius: 0.01, tessellation: 4, updatable: true }, scene);
+      for (const [mm, mt] of [[it.whip, this.whipMat], [it.cord, this.ropeMat]]) {
+        mm.parent = this.parent; mm.material = mt; mm.isPickable = false; mm.alwaysSelectAsActiveMesh = true;
+      }
+      return it;
+    });
+  }
+
+  // a whip 2 m long, rising from its base and arching over towards the anchor; sway bends the arc
+  _whip(it) {
+    const pts = [];
+    const tip = it.anchor.add(new Vector3(0, 0.35, 0)).add(new Vector3(it.sx.x, 0, it.sz.x).scale(0.6));
+    const up = it.base.add(new Vector3(0, 0.95, 0)).add(tip.subtract(it.base).scale(0.2)).add(new Vector3(it.sx.x, 0, it.sz.x));
+    for (let k = 0; k <= 14; k++) {
+      const t = k / 14, u = 1 - t;
+      pts.push(it.base.scale(u * u).add(up.scale(2 * u * t)).add(tip.scale(t * t)));
+    }
+    return pts;
+  }
+  _rope(it) {
+    const a = it.path ? it.path[it.path.length - 1] : it.anchor.add(new Vector3(0, 0.35, 0));
+    const b = it.anchor, pts = [];
+    for (let k = 0; k <= 6; k++) {
+      const t = k / 6;
+      pts.push(Vector3.Lerp(a, b, t).add(new Vector3(0, -Math.sin(t * Math.PI) * 0.04, 0))); // slight sag
+    }
+    return pts;
+  }
+
+  update(dt, accel, side) {
+    for (const it of this.items) {
+      const shake = Math.sin(performance.now() * 0.009 + it.phase) * 0.03 * Math.min(1, Math.abs(accel) * 0.3 + 0.2);
+      spring(it.sz, Math.max(-0.35, Math.min(0.35, -accel * 0.03)) + shake, dt, 18, 2.2);
+      spring(it.sx, Math.max(-0.35, Math.min(0.35, -side * 0.03)), dt, 18, 2.2);
+      it.path = this._whip(it);
+      it.rope = this._rope(it);
+      MeshBuilder.CreateTube("whip", { path: it.path, radius: 0.008, instance: it.whip });
+      MeshBuilder.CreateTube("rope", { path: it.rope, radius: 0.01, instance: it.cord });
+    }
+  }
+}
+
+function removeTallTriangles(mesh, yMax) {
+  const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
+  const idx = mesh.getIndices();
+  if (!pos || !idx) return;
+  mesh.computeWorldMatrix(true);
+  const wm = mesh.getWorldMatrix(), tmp = new Vector3();
+  const wy = new Float32Array(pos.length / 3);
+  for (let v = 0; v < wy.length; v++) {
+    Vector3.TransformCoordinatesFromFloatsToRef(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], wm, tmp);
+    wy[v] = tmp.y;
+  }
+  const keep = [];
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (Math.max(wy[a], wy[b], wy[c]) <= yMax) keep.push(a, b, c);
+  }
+  mesh.setIndices(keep);
+}
