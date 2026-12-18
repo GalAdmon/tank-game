@@ -9,6 +9,7 @@ import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "
 import { Weapons } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
+import { setupMobile } from "./mobile.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
@@ -83,6 +84,8 @@ if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch"
 const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
 const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
 const JOY_R = 55;
+if (document.body.classList.contains("touch")) setupMobile(touch);
+const tiltSteering = () => touch.tilt?.on && touch.tilt.live;
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   document.body.classList.add("touch");
@@ -101,7 +104,7 @@ addEventListener("pointermove", (e) => {
     if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
     joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
     const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
-    touch.throttle = dead(-dy / JOY_R); touch.steer = dead(-dx / JOY_R);
+    touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
     view.yaw -= (e.clientX - touch.lx) * 0.006;
     view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004, -0.05, 1.2);
@@ -191,7 +194,7 @@ scene.onBeforeRenderObservable.add(() => {
 
   // throttle and steering
   const throttle = Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
-  const steer = Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer, -1, 1);
+  const steer = Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
   if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * throttle, ACCEL * dt);
   else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * throttle, ACCEL * 0.7 * dt);
