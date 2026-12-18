@@ -190,30 +190,59 @@ export class Terrain {
     const hc = h(i, j + 1); return ha + (hc - ha) * fz + (hd - hc) * fx;
   }
 
+  // The re-centre is spread over a few frames (the tank is still far from the edge), so it never
+  // makes one frame slow enough to feel as a stutter on a phone.
   update(cx, cz, force = false) {
+    if (this.job && !force) { if (this.job.next().done) this.job = null; return; }
     if (!force && Math.abs(cx - this.centerX) < RECENTER && Math.abs(cz - this.centerZ) < RECENTER) return;
     this.centerX = cx; this.centerZ = cz;
     const half = (CELLS * CELL) / 2;
     const ox = Math.round((cx - half) / CELL) * CELL;
     const oz = Math.round((cz - half) / CELL) * CELL;
+    this.job = this._rebuild(ox, oz);
+    if (force) { for (const _ of this.job); this.job = null; }
+    else this.job.next();
+  }
+
+  *_rebuild(ox, oz) {
     const n = this.n, P = this.positions, N = this.normals, U = this.uvs, C = this.colors;
-    const e = 0.5;
+    // heights and tone once per point (plus a one-point border), then normals from the neighbours.
+    // After a re-centre most points are the same as before, just shifted: copy those, and only
+    // work out the new strip at the edge. This keeps the re-centre from causing a stutter on phones.
+    const m = n + 2, H = new Float32Array(m * m), T = new Float32Array(m * m);
+    const oldH = this.heights, oldT = this.tones;
+    const si = this.ox === undefined ? null : (ox - this.ox) / CELL, sj = this.ox === undefined ? null : (oz - this.oz) / CELL;
+    for (let j = 0; j < m; j++) {
+      for (let i = 0; i < m; i++) {
+        const k = j * m + i;
+        if (si !== null) {
+          const pi = i + si, pj = j + sj;
+          if (pi >= 0 && pi < m && pj >= 0 && pj < m) { H[k] = oldH[pj * m + pi]; T[k] = oldT[pj * m + pi]; continue; }
+        }
+        const x = ox + (i - 1) * CELL, z = oz + (j - 1) * CELL;
+        H[k] = rawHeight(x, z);
+        T[k] = 0.97 + 0.03 * vnoise(x / 60, z / 60, 11); // gentle tone patches over the land
+      }
+    }
+    this.heights = H; this.tones = T; this.ox = ox; this.oz = oz;
+    yield;
     for (let j = 0; j < n; j++) {
+      if (j && j % 80 === 0) yield;
       for (let i = 0; i < n; i++) {
         const x = ox + i * CELL, z = oz + j * CELL;
-        const v = j * n + i;
-        const y = rawHeight(x, z);
+        const v = j * n + i, k = (j + 1) * m + (i + 1);
+        const y = H[k];
         P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
-        const dx = (rawHeight(x + e, z) - rawHeight(x - e, z)) / (2 * e);
-        const dz = (rawHeight(x, z + e) - rawHeight(x, z - e)) / (2 * e);
+        const dx = (H[k + 1] - H[k - 1]) / (2 * CELL);
+        const dz = (H[k + m] - H[k - m]) / (2 * CELL);
         const inv = 1 / Math.hypot(dx, 1, dz);
         N[v * 3] = -dx * inv; N[v * 3 + 1] = inv; N[v * 3 + 2] = -dz * inv;
         U[v * 2] = x / 7; U[v * 2 + 1] = z / 7;
-        // gentle tone patches over the land; hollows a touch darker
-        const tone = 0.97 + 0.03 * vnoise(x / 60, z / 60, 11) + 0.012 * y;
+        const tone = T[k] + 0.012 * y; // hollows a touch darker
         C[v * 4] = tone; C[v * 4 + 1] = tone * 0.995; C[v * 4 + 2] = tone * 0.985; C[v * 4 + 3] = 1;
       }
     }
+    yield; // upload everything together in the last step, so the ground never shows half old, half new
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, P);
     this.mesh.updateVerticesData(VertexBuffer.NormalKind, N);
     this.mesh.updateVerticesData(VertexBuffer.UVKind, U);

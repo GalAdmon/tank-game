@@ -352,10 +352,16 @@ export class Antennas {
   }
 
   update(dt, accel, side) {
-    for (const it of this.items) {
+    this.turn = (this.turn || 0) + 1;
+    for (const [i, it] of this.items.entries()) {
       const shake = Math.sin(performance.now() * 0.009 + it.phase) * 0.03 * Math.min(1, Math.abs(accel) * 0.3 + 0.2);
       spring(it.sz, Math.max(-0.35, Math.min(0.35, -accel * 0.03)) + shake, dt, 18, 2.2);
       spring(it.sx, Math.max(-0.35, Math.min(0.35, -side * 0.03)), dt, 18, 2.2);
+      // rebuilding the bent tubes is the costly part: skip it while the whip has barely moved
+      const moved = Math.abs(it.sx.x - (it.lx ?? 9)) + Math.abs(it.sz.x - (it.lz ?? 9));
+      // and spread the rebuilds: each whip is redrawn every third update at most
+      if (moved < 0.006 || (this.turn + i) % 3) continue;
+      it.lx = it.sx.x; it.lz = it.sz.x;
       it.path = this._whip(it);
       it.rope = this._rope(it);
       MeshBuilder.CreateTube("whip", { path: it.path, radius: 0.008, instance: it.whip });

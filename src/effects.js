@@ -1,4 +1,5 @@
 // Dust kicked up by the tracks, drifting dust in the air, and track marks left in the sand.
+import { Q } from "./quality.js";
 import {
   ParticleSystem, DynamicTexture, Texture, Vector3, Color4, Color3, Mesh, MeshBuilder,
   StandardMaterial, Matrix, Quaternion, TransformNode,
@@ -68,7 +69,7 @@ export class TrackDust {
       const v = Math.abs(s.left ? speedLeft : speedRight);
       s.em.computeWorldMatrix(true);
       s.ps.emitter = s.em.getAbsolutePosition().clone();
-      s.ps.emitRate = v < 0.15 ? 0 : 10 + v * 13;
+      s.ps.emitRate = v < 0.15 ? 0 : (10 + v * 13) * Q.particles;
       s.ps.minEmitPower = 0.3 + v * 0.05;
       s.ps.maxEmitPower = 1.0 + v * 0.12;
     }
@@ -88,6 +89,8 @@ export function airDust(scene, camera) {
   ps.minSize = 3; ps.maxSize = 7;
   ps.minLifeTime = 6; ps.maxLifeTime = 12;
   ps.emitRate = 50;
+  const set = (q) => { ps.emitRate = q.airDust ? 50 * q.particles : 0; };
+  set(Q); ps.onBeforeDrawParticlesObservable.add(() => { if (ps._q !== Q.name) { ps._q = Q.name; set(Q); } });
   ps.direction1 = new Vector3(1.2, -0.05, 0.4);
   ps.direction2 = new Vector3(2.0, 0.15, 0.8);
   ps.minEmitPower = 0.6; ps.maxEmitPower = 1.2;
@@ -111,6 +114,7 @@ export function windWisps(scene, centre) {
   ps.minSize = 1.5; ps.maxSize = 3.5;
   ps.minLifeTime = 3; ps.maxLifeTime = 6;
   ps.emitRate = 45;
+  ps.onBeforeDrawParticlesObservable.add(() => { ps.emitRate = 45 * Q.particles; });
   ps.direction1 = new Vector3(4, 0, 1.4);
   ps.direction2 = new Vector3(6, 0.15, 2.2);
   ps.minEmitPower = 1; ps.maxEmitPower = 1.6;

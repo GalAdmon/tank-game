@@ -3,6 +3,7 @@
 // The sun: Shizafon is at about 29.9°N. On a winter afternoon (about 14:30) the sun stands about 30° up,
 // in the south-west. In this world +Z is north and +X is east. Hazy dusty air makes shadows soft and
 // not very dark, because the bright sky fills them in.
+import { Q } from "./quality.js";
 import {
   Vector3, Color3, Color4, ShadowGenerator, MaterialPluginBase, Matrix, MeshBuilder, StandardMaterial,
   DynamicTexture, Mesh, Quaternion,
@@ -145,6 +146,8 @@ export function dustShadows(scene, terrain, sun) {
   const m = new Matrix(), scale = new Vector3(), pos = new Vector3();
   const yaw = Quaternion.RotationAxis(Vector3.Up(), Math.atan2(sun.direction.x, sun.direction.z));
   scene.onBeforeRenderObservable.add(() => {
+    mesh.setEnabled(Q.dustShadows);
+    if (!Q.dustShadows) return;
     const d = sun.direction;
     let n = 0;
     for (const ps of scene.particleSystems) {

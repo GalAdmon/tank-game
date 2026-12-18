@@ -9,11 +9,14 @@ import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "
 import { Weapons } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
+import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
 const scene = new Scene(engine);
 scene.useRightHandedSystem = true;
+scene.skipPointerMovePicking = true; // nothing in the game is picked with the pointer
+const quality = new Quality(engine, scene);
 
 // ---------- the dusty air ----------
 const DUST = new Color3(0.80, 0.74, 0.63);
@@ -127,6 +130,7 @@ const antennas = new Antennas(scene, tank);
 
 // ---------- light, shadows and dust on the tank ----------
 const shadowGen = tankShadows(scene, sun, tank, terrain.mesh);
+quality.onChange(applyShadowQuality(shadowGen));
 const dusty = dustyTank(scene, tank);
 dustShadows(scene, terrain, sun);
 
@@ -244,7 +248,7 @@ scene.onBeforeRenderObservable.add(() => {
   const spin = dt > 0 ? wrapAngle(state.turretYaw - prevTurret) / dt : 0;
   chains.update(dt, acc, sideAcc, spin, state.turretYaw);
   flaps.update(dt, state.speed, acc);
-  antennas.update(dt, Scalar.Clamp(acc, -8, 8), sideAcc);
+  if (Q.frame % Q.detailEvery === 0) antennas.update(dt * Q.detailEvery, Scalar.Clamp(acc, -8, 8), sideAcc); // rebuilt less often on slower levels
 
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
@@ -289,5 +293,5 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, BJS: { Ray, Vector3 }, weapons };
+window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons };
 initSound(window.__game);
