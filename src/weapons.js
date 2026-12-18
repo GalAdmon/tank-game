@@ -179,6 +179,7 @@ export class Weapons {
     this.recoil = 1;
     this.shake = Math.max(this.shake, 0.35);
     this.onKick?.(1);
+    window.__game?.sound?.cannon();
     this._muzzleBlast(m, dir);
     if (this.ready === 0 && this.stowed > 0) this.refill = MAG_REFILL;
     return true;
@@ -282,12 +283,14 @@ export class Weapons {
     this.mgFlashTime = 0.04;
     this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
     this.mgAmmo--;
+    window.__game?.sound?.mg();
   }
 
   // ---------- smoke grenades ----------
   fireSmoke() {
     if (this.smoke <= 0 || this.smokeCooldown > 0) return false;
     this.smoke--; this.smokeCooldown = 3;
+    window.__game?.sound?.smoke(); // one salvo of six grenades
     const tm = this.tank.turret.getWorldMatrix();
     for (let i = 0; i < 6; i++) {
       const side = i < 3 ? 1 : -1, k = i % 3;
