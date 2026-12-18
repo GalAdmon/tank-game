@@ -7,6 +7,7 @@ import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, airDust, windWisps, makeBlobShadow } from "./effects.js";
 import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
 import { Weapons } from "./weapons.js";
+import { initSound } from "./sound.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -281,3 +282,4 @@ canvas.focus();
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
 window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, BJS: { Ray, Vector3 }, weapons };
+initSound(window.__game);
