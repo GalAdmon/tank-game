@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.DS_Store
+model-tools/node_modules/
+merkava_mk.4m.glb
