@@ -221,6 +221,7 @@ export class Weapons {
 
   _explode(p, big) {
     const s = this.scene;
+    window.__game?.sound?.impact(p, big);
     if (big) {
       // flash
       const f = this.flash.clone("impactFlash");
