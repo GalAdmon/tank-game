@@ -4,7 +4,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
-import { TrackDust, TrackMarks, windWisps, makeBlobShadow } from "./effects.js";
+import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow } from "./effects.js";
 import { AirDust } from "./airdust.js";
 import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
 import { Weapons } from "./weapons.js";
@@ -186,6 +186,7 @@ const aimMark = document.getElementById("aim"), gunStatus = document.getElementB
 
 const dust = new TrackDust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
+const spill = new PowderSpill(scene, tank);
 const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
 const wispCentre = new Vector3(0, 0, 0);
 windWisps(scene, wispCentre);
@@ -207,6 +208,7 @@ const state = {
   turretYaw: 0, gunPitch: 0,
 };
 
+const SINK = 0.07;
 function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function approach(v, target, rate) { return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate); }
 
@@ -245,7 +247,12 @@ scene.onBeforeRenderObservable.add(() => {
   const acc = (state.speed - prevSpeed) / Math.max(dt, 1e-4);
   state.lean += (Scalar.Clamp(-acc * 0.006, -0.04, 0.04) - state.lean) * (1 - Math.exp(-dt * 4));
 
-  tank.root.position.set(state.pos.x, state.y, state.pos.z);
+  // 65 tonnes on fine powder: the tracks sink in a few centimetres
+  tank.root.position.set(state.pos.x, state.y - SINK, state.pos.z);
+  { // the hull lurches along the gun when it fires (see Weapons: wind-up, then recoil)
+    const g = weapons._gunDir(), l = Math.hypot(g.x, g.z) || 1;
+    tank.root.position.x += (g.x / l) * weapons.hull.x; tank.root.position.z += (g.z / l) * weapons.hull.x;
+  }
   tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean + rock.x * Math.cos(state.turretYaw), state.roll - rock.x * Math.sin(state.turretYaw));
 
   // wheels and tracks
@@ -253,8 +260,9 @@ scene.onBeforeRenderObservable.add(() => {
   const vR = state.speed + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
+  spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
-  marks.update(tank, state.heading);
+  marks.update(tank, state.heading, state.turn, dt);
 
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);

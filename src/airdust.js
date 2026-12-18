@@ -26,6 +26,8 @@ uniform vec3 camPos, windOffset, box;
 uniform vec2 sizeRange;
 uniform float time, yBase;
 uniform vec4 fade;
+uniform vec3 shotStart, shotDir;
+uniform vec4 shot;
 uniform float stretch;
 varying vec2 vUv;
 varying float vAlpha, vSeed;
@@ -39,6 +41,23 @@ void main() {
   vec2 origin = camPos.xz - box.xz * 0.5;
   p.xz = origin + mod(p.xz - origin, box.xz);
   p.y = yBase + mod(p.y, box.y);
+  vec3 rel = p - shotStart;
+  float along = dot(rel, shotDir);
+  if (shot.y > 0.0 && along > 0.0 && along < shot.x) {
+    vec3 c = shotStart + shotDir * along;
+    vec3 rr = p - c;
+    float dd = length(rr);
+    float passAge = shot.y - along / shot.z;
+    float open = smoothstep(0.0, 0.06, passAge) * (1.0 - smoothstep(0.5, 3.5, passAge));
+    if (dd < shot.w && open > 0.0) {
+      float k = 1.0 - dd / shot.w;
+      float ang = k * 2.8 * open;
+      vec3 n = shotDir;
+      rr = rr * cos(ang) + cross(n, rr) * sin(ang) + n * dot(n, rr) * (1.0 - cos(ang));
+      rr = normalize(rr + vec3(1e-4)) * (dd + k * shot.w * 0.9 * open);
+      p = c + rr;
+    }
+  }
   float d = length(p - camPos);
   vAlpha = smoothstep(fade.x, fade.y, d) * (1.0 - smoothstep(fade.z, fade.w, d));
   float h = clamp((p.y - yBase) / box.y, 0.0, 1.0);
@@ -122,7 +141,7 @@ function layer(scene, name, count, opts) {
   const mat = new ShaderMaterial(name + "Mat", scene, { vertex: "airDust", fragment: "airDust" }, {
     attributes: ["seed", "corner"],
     uniforms: ["view", "projection", "camPos", "windOffset", "box", "sizeRange", "time", "yBase", "fade", "toSun", "baseColor",
-      "sunColor", "flash1", "flash2", "flashColor", "opacity", "glint", "fogDensity", "fogColor", "sheet", "stretch"],
+      "sunColor", "flash1", "flash2", "flashColor", "opacity", "glint", "fogDensity", "fogColor", "sheet", "stretch", "shotStart", "shotDir", "shot"],
     samplers: ["tex"], needAlphaBlending: true,
   });
   mat.backFaceCulling = false; mat.disableDepthWrite = true;
@@ -195,6 +214,12 @@ export class AirDust {
       m.setVector3("windOffset", this.wind);
       m.setFloat("time", t);
       m.setVector4("flash1", f1); m.setVector4("flash2", f2);
+      // the tunnel the last shell bored through the dust: x length so far, y age, z speed, w radius
+      const sh = w?.lastShot;
+      if (sh && sh.t < 5) {
+        m.setVector3("shotStart", sh.start); m.setVector3("shotDir", sh.dir);
+        m.setVector4("shot", new Vector4(Math.min(sh.len ?? 1e9, sh.t * 1150, 600), sh.t, 1150, l === this.veils ? 16 : 5));
+      } else m.setVector4("shot", new Vector4(0, 0, 1, 1));
     }
     if (this._q !== Q.name) { this._q = Q.name; this.applyQuality(Q); }
   }

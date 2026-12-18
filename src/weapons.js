@@ -7,6 +7,7 @@ import {
 } from "@babylonjs/core";
 
 const G = 9.81;
+const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
 const READY_ROUNDS = 10;      // rounds in the ready magazine
@@ -112,6 +113,8 @@ export class Weapons {
     this.impactLight = new PointLight("impactLight", Vector3.Zero(), scene);
     this.impactLight.diffuse = new Color3(1, 0.7, 0.35); this.impactLight.intensity = 0; this.impactLight.range = 50;
     this.flashTime = 0; this.mgFlashTime = 0;
+    this.hull = { x: 0, v: 0, target: 0 }; this.charge = null; this.lastShot = null;
+    this._makeRing(scene);
 
     // ---- tracers ----
     const tracerMat = new StandardMaterial("tracerMat", scene);
@@ -185,10 +188,28 @@ export class Weapons {
 
   // ---------- main gun ----------
   canFire() { return this.reload <= 0 && this.ready > 0; }
+  // Firing is staged like an anime action beat (Gal's direction: dramatised action):
+  //   1. wind-up, about a third of a second: the tank leans a touch forward and the dusty air round
+  //      the muzzle is sucked in towards it in streaks
+  //   2. release: flash, blast ring, the tank slams back on its suspension
+  //   3. the shell spirals out through the dust wall, opening a tunnel that slowly closes behind it
+  // (A real Merkava fires instantly, and its fin-stabilised round spins only slowly. Kept dramatic on purpose.)
   fire() {
-    if (!this.canFire()) return false;
+    if (!this.canFire() || this.charge) return false;
+    this.charge = { t: 0, dur: CHARGE };
+    this.hull.target = 0.06; // lean in
+    this._suckIn();
+    window.__game?.sound?.charge?.();
+    return true;
+  }
+
+  _release() {
+    this.charge = null;
     this.ready--; this.reload = RELOAD;
     const m = this._gunWorld(this.muzzle), dir = this._gunDir();
+    this.hull.target = 0; this.hull.v -= 2.6; // slammed back by the blast
+    this._ring(m.add(dir.scale(1.5)), dir);
+    this.lastShot = { start: m.clone(), dir: dir.clone(), t: 0 };
     this.projectiles.push({ p: m.clone(), v: dir.scale(SHELL_SPEED), life: 5, big: true });
     // flash, light, recoil, blast
     this.flashTime = 0.09;
@@ -214,6 +235,102 @@ export class Weapons {
     arr.set(list);
     mesh.thinInstanceCount = list.length / 16;
     mesh.thinInstanceBufferUpdated("matrix");
+  }
+
+  // Air drawn into the muzzle: streaks of dust from a few metres round, rushing in and vanishing at it.
+  _suckIn() {
+    const s = this.scene, m = this._gunWorld(this.muzzle);
+    const ps = new ParticleSystem("suckIn", 400, s);
+    keepTexture(ps);
+    ps.particleTexture = this.puff;
+    ps.emitter = m;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED; // drawn as streaks along their motion
+    ps.startPositionFunction = (wm, pos) => {
+      const r = 2.5 + Math.random() * 4, a = Math.random() * Math.PI * 2, b = Math.acos(Math.random() * 2 - 1);
+      pos.set(m.x + r * Math.sin(b) * Math.cos(a), m.y + r * Math.cos(b) * 0.6, m.z + r * Math.sin(b) * Math.sin(a));
+    };
+    ps.startDirectionFunction = (wm, dir, p) => { // arrive at the muzzle as the charge ends
+      const life = Math.max(0.05, CHARGE - (this.charge?.t || 0));
+      p.lifeTime = life;
+      dir.copyFrom(m.subtract(p.position).scaleInPlace(1 / life));
+    };
+    ps.minEmitPower = ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(0.95, 0.9, 0.8, 0)); ps.addColorGradient(0.3, new Color4(0.98, 0.94, 0.85, 0.7));
+    ps.addColorGradient(1, new Color4(1, 0.97, 0.9, 0.2));
+    ps.minSize = 0.06; ps.maxSize = 0.14; ps.minScaleY = 3; ps.maxScaleY = 6;
+    ps.minLifeTime = ps.maxLifeTime = CHARGE;
+    ps.emitRate = 700 * Q.particles; ps.targetStopDuration = CHARGE * 0.85; ps.disposeOnStop = true;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+  }
+
+  // The shell's wake: dust spun round its path in a corkscrew, thrown outwards.
+  _swirl(a, b, travel) {
+    if (!this.swirlPS) {
+      const ps = this.swirlPS = smokePS("shellSwirl", 1500, this.scene);
+      ps.emitter = new Vector3();
+      ps.addColorGradient(0, new Color4(1.0, 0.95, 0.85, 0)); ps.addColorGradient(0.08, new Color4(1.0, 0.95, 0.86, 0.45));
+      ps.addColorGradient(1, new Color4(0.95, 0.9, 0.8, 0));
+      ps.addSizeGradient(0, 0.6); ps.addSizeGradient(1, 4);
+      ps.minLifeTime = 1.2; ps.maxLifeTime = 2.6;
+      ps.minEmitPower = ps.maxEmitPower = 1;
+      ps.addDragGradient(0, 0.4); ps.addDragGradient(1, 0.95);
+      ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      ps.emitRate = 0;
+      ps.startPositionFunction = (wm, pos, p) => {
+        const sg = this._seg, t = Math.random();
+        const d = Vector3.Lerp(sg.a, sg.b, t), along = sg.travel - (1 - t) * sg.len;
+        const ang = along * 0.35; // one turn about every 18 m
+        const u = sg.u, v = sg.v, r = 0.5;
+        pos.copyFrom(d.add(u.scale(Math.cos(ang) * r)).add(v.scale(Math.sin(ang) * r)));
+        p._swirl = { u, v, ang };
+      };
+      ps.startDirectionFunction = (wm, dir, p) => { // round the path and outwards: the corkscrew opens up
+        const { u, v, ang } = p._swirl;
+        const out = u.scale(Math.cos(ang)).add(v.scale(Math.sin(ang)));
+        const tan = u.scale(-Math.sin(ang)).add(v.scale(Math.cos(ang)));
+        dir.copyFrom(out.scale(5).add(tan.scale(9)));
+      };
+      ps.start();
+    }
+    const dir = b.subtract(a), len = dir.length();
+    if (len < 1e-3) return;
+    dir.scaleInPlace(1 / len);
+    const u = Vector3.Cross(dir, Vector3.Up()).normalize(), v = Vector3.Cross(u, dir).normalize();
+    this._seg = { a, b, len, travel, u, v };
+    if (travel < 350) this.swirlPS.manualEmitCount = Math.round(Math.min(len, 40) * 4 * Q.particles);
+  }
+
+  // Anime-style blast ring: a bright disc-shaped ring bursting out round the muzzle, across the shot.
+  _makeRing(scene) {
+    const S = 128, tex = new DynamicTexture("ringTex", { width: S, height: S }, scene, false), c = tex.getContext();
+    const g = c.createRadialGradient(S / 2, S / 2, S * 0.28, S / 2, S / 2, S / 2);
+    g.addColorStop(0, "rgba(255,248,230,0)"); g.addColorStop(0.55, "rgba(255,246,225,0.9)"); g.addColorStop(0.75, "rgba(255,240,215,0.35)"); g.addColorStop(1, "rgba(255,240,215,0)");
+    c.fillStyle = g; c.fillRect(0, 0, S, S); tex.hasAlpha = true; tex.update();
+    this.rings = [0, 1].map((i) => {
+      const mat = new StandardMaterial("ringMat" + i, scene); // one each (own fade), sharing the texture
+      mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true; mat.disableLighting = true;
+      mat.emissiveColor = new Color3(1, 1, 1); mat.backFaceCulling = false; mat.disableDepthWrite = true;
+      const r = MeshBuilder.CreatePlane("blastRing" + i, { size: 1 }, scene);
+      r.material = mat; r.isPickable = false;
+      r.position.y = -1000; // parked out of sight when idle (kept "visible" so it is compiled before the first shot)
+      return r;
+    });
+  }
+  _ring(pos, dir) {
+    const s = this.scene;
+    this.rings.forEach((r, i) => {
+      r.position.copyFrom(pos.add(dir.scale(i * 2.5)));
+      r.lookAt(r.position.add(dir)); // face along the shot
+      let t = -i * 0.03;
+      const o = s.onBeforeRenderObservable.add(() => {
+        t += s.getEngine().getDeltaTime() / 1000;
+        const k = Math.max(0, t) / 0.32;
+        r.scaling.setAll(1 + Math.pow(k, 0.5) * (i ? 9 : 14));
+        r.material.alpha = Math.max(0, 1 - k) * (i ? 0.6 : 0.9);
+        if (k >= 1) { r.position.y = -1000; s.onBeforeRenderObservable.remove(o); }
+      });
+    });
   }
 
   // show a spare flash for a moment: it fades out over `fade` seconds, growing by `grow` per second
@@ -411,6 +528,13 @@ export class Weapons {
 
   // ---------- every frame ----------
   update(dt, mgHeld) {
+    if (this.charge && (this.charge.t += dt) >= this.charge.dur) this._release();
+    if (this.lastShot) this.lastShot.t += dt;
+    // the hull rides forward and back on its suspension (metres along the gun's direction)
+    for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) {
+      const h = this.hull, d = dt / n;
+      h.v += ((h.target - h.x) * 90 - h.v * 9) * d; h.x += h.v * d;
+    }
     // main gun reload and magazine refill
     if (this.reload > 0) this.reload = Math.max(0, this.reload - dt);
     if (this.refill > 0) {
@@ -460,8 +584,10 @@ export class Weapons {
         const hit = Vector3.Lerp(pr.p, next, Scalar.Clamp(t, 0, 1));
         hit.y = this.terrain.heightAt(hit.x, hit.z);
         this._explode(hit, pr.big);
+        if (pr.big && this.lastShot) this.lastShot.len = Vector3.Distance(this.lastShot.start, hit);
         continue;
       }
+      if (pr.big) this._swirl(pr.p, next, pr.travel = (pr.travel || 0) + Vector3.Distance(pr.p, next));
       pr.p = next;
       if (pr.life <= 0) continue;
       live.push(pr);

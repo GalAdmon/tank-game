@@ -127,14 +127,14 @@ export function dustShadows(scene, terrain, sun) {
   const c = tex.getContext();
   c.clearRect(0, 0, S, S);
   const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-  g.addColorStop(0, "rgba(60,48,32,0.9)"); g.addColorStop(0.5, "rgba(60,48,32,0.45)"); g.addColorStop(1, "rgba(60,48,32,0)");
+  g.addColorStop(0, "rgba(150,128,96,0.9)"); g.addColorStop(0.5, "rgba(150,128,96,0.45)"); g.addColorStop(1, "rgba(150,128,96,0)");
   c.fillStyle = g; c.fillRect(0, 0, S, S);
   tex.hasAlpha = true; tex.update();
   const mat = new StandardMaterial("dustShadowMat", scene);
   mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true;
   mat.disableLighting = true; mat.emissiveColor = new Color3(1, 1, 1);
   mat.zOffset = -1; mat.backFaceCulling = false;
-  mat.alpha = 0.16; // overlapping patches build up where the cloud is thick
+  mat.alpha = 0.1; // dust shadows are faint and warm, never dark blotches; overlapping patches build up where the cloud is thick
   const mesh = MeshBuilder.CreateGround("dustShadow", { width: 1, height: 1 }, scene);
   mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true;
   const MAX = 260;

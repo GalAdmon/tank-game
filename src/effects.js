@@ -165,13 +165,21 @@ export class TrackMarks {
     const hidden = Matrix.Translation(0, -1000, 0);
     for (let i = 0; i < this.max; i++) hidden.copyToArray(this.buf, i * 16);
     this.mesh.thinInstanceSetBuffer("matrix", this.buf, 16, false);
+    // per-mark colour; its alpha fades as wind-blown powder fills the mark back in (see _fade)
+    this.col = new Float32Array(4 * this.max).fill(1);
+    this.mesh.thinInstanceSetBuffer("color", this.col, 4, false);
+    this.born = new Float32Array(this.max).fill(-1e9);
+    this.clock = 0; this.fadeTimer = 0;
     this.next = 0;
     this.last = [null, null];
     this._m = new Matrix();
   }
 
-  // pos of each track's middle-bottom in world, heading in radians
-  update(tank, heading) {
+  // pos of each track's middle-bottom in world, heading in radians, turn rate in rad/s
+  update(tank, heading, turn = 0, dt = 1 / 60) {
+    this.clock += dt;
+    this.turn = turn;
+    if ((this.fadeTimer += dt) > 0.25) { this.fadeTimer = 0; this._fade(tank.root.position); }
     const sides = [1.52, -1.52];
     let changed = false;
     for (let s = 0; s < 2; s++) {
@@ -201,9 +209,30 @@ export class TrackMarks {
     const right = Vector3.Cross(up, fwd).normalize();
     const f2 = Vector3.Cross(right, up).normalize();
     const rot = Quaternion.RotationQuaternionFromAxis(right, up, f2);
-    Matrix.ComposeToRef(new Vector3(1, 1, len / 0.62), rot, new Vector3(p.x, y + 0.02, p.z), this._m);
+    // turning on the spot scrubs the track sideways: a wider, messier mark
+    const wide = 1 + Math.min(0.6, Math.abs(this.turn || 0) * 0.9);
+    Matrix.ComposeToRef(new Vector3(wide, 1, len / 0.62), rot, new Vector3(p.x, y + 0.02, p.z), this._m);
     this._m.copyToArray(this.buf, this.next * 16);
+    this.born[this.next] = this.clock;
+    this.col[this.next * 4 + 3] = 1;
     this.next = (this.next + 1) % this.max;
+  }
+
+  // The breeze keeps carrying powder, so marks fill back in: they fade over about a minute and a
+  // half (in reality it can take longer; shortened so the desert keeps feeling untouched and endless),
+  // and the further they are from the tank the fainter they get.
+  _fade(centre) {
+    const AGE = 90, NEAR = 25, FAR = 110;
+    for (let i = 0; i < this.max; i++) {
+      const age = this.clock - this.born[i];
+      if (age > AGE + 1) { this.col[i * 4 + 3] = 0; continue; }
+      const x = this.buf[i * 16 + 12] - centre.x, z = this.buf[i * 16 + 14] - centre.z;
+      const d = Math.sqrt(x * x + z * z);
+      const byAge = 1 - Math.min(1, age / AGE);
+      const byDist = 1 - Math.min(1, Math.max(0, (d - NEAR) / (FAR - NEAR)));
+      this.col[i * 4 + 3] = byAge * byAge * byDist; // fills in fast at first, the deepest part lingers
+    }
+    this.mesh.thinInstanceBufferUpdated("color");
   }
 }
 
@@ -232,4 +261,49 @@ export function makeBlobShadow(scene, tank) {
   m.position.set(0, 0.05, -0.1);
   m.isPickable = false;
   return m;
+}
+
+// Powder pushed aside by the tracks. A heavy tank presses its tracks a few centimetres into the
+// powder: the powder squeezes out sideways along the outer edge of each track as it rolls, and when
+// the tank turns (above all on the spot) the tracks slide sideways and bulldoze it in front of them.
+// Short, low, heavy spurts that fall back quickly, unlike the fine dust that floats away.
+export class PowderSpill {
+  constructor(scene, tank) {
+    const tex = softPuffTexture(scene);
+    this.sides = [];
+    for (const left of [true, false]) {
+      const sx = left ? 1 : -1;
+      const em = new Mesh(left ? "spillL" : "spillR", scene); // invisible: only its position counts
+      em.parent = tank.root;
+      em.position.set(sx * 1.78, 0.05, 0);
+      const ps = new ParticleSystem(em.name, 900, scene);
+      ps.particleTexture = tex;
+      ps.emitter = em; // box and directions follow the tank
+      ps.minEmitBox = new Vector3(-0.05, 0, -3.2); ps.maxEmitBox = new Vector3(0.1, 0.05, 3.2);
+      ps.direction1 = new Vector3(sx * 0.6, 0.5, -0.3); ps.direction2 = new Vector3(sx * 1.4, 1.1, 0.3);
+      ps.minEmitPower = 0.5; ps.maxEmitPower = 1.4;
+      ps.gravity = new Vector3(0, -6, 0);
+      ps.addColorGradient(0, new Color4(0.86, 0.80, 0.68, 0.0));
+      ps.addColorGradient(0.1, new Color4(0.86, 0.80, 0.68, 0.5));
+      ps.addColorGradient(1, new Color4(0.90, 0.85, 0.75, 0.0));
+      ps.addSizeGradient(0, 0.2); ps.addSizeGradient(1, 0.9);
+      ps.minLifeTime = 0.4; ps.maxLifeTime = 0.9;
+      ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      ps.emitRate = 0;
+      ps.start();
+      this.sides.push({ ps, sx, left });
+    }
+  }
+
+  // track speeds in m/s and the hull's turn rate in rad/s
+  update(vL, vR, turn) {
+    const slide = Math.abs(turn) * 3.5; // sideways scrubbing while turning
+    for (const s of this.sides) {
+      const v = Math.abs(s.left ? vL : vR);
+      // when turning, the outer side of the turn shoves powder outwards
+      const outer = Math.sign(turn) === (s.left ? -1 : 1) ? 1 : 0.4;
+      s.ps.emitRate = (v < 0.2 && slide < 0.15 ? 0 : v * 6 + slide * 40 * outer) * Q.particles;
+      s.ps.maxEmitPower = 1.2 + slide * 0.8;
+    }
+  }
 }
