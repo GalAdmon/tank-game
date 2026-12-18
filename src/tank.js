@@ -20,6 +20,21 @@ const GUN_PARTS = ["barrel", "barrel_2", "barrel_tip", "Object_4", "Object_5", "
 const SPLIT_PARTS = ["Object_20"];               // mixed hull+turret pieces, split by height
 const TRACK_UV_PER_M = 1.55;
 
+// download a text file, reporting progress (size known from the build: about 10.4 MB)
+async function fetchText(url, onProgress) {
+  const r = await fetch(url);
+  const total = +r.headers.get("content-length") || 10.4e6;
+  const reader = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    onProgress?.(Math.min(1, got / total));
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
+
 export class Tank {
   static async load(scene, onProgress) {
     const t = new Tank();
@@ -29,9 +44,15 @@ export class Tank {
 
   async _load(scene, onProgress) {
     this.root = new TransformNode("tank", scene);
-    const res = await SceneLoader.ImportMeshAsync("", "./", "tank-web.glb", scene, (e) => {
-      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
-    });
+    const progress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    let res;
+    if (import.meta.env.PROD) {
+      // the hosted (phone) build keeps the model as text, since the host only serves web file types
+      const b64 = await fetchText("tank-web.glb.txt", onProgress);
+      res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + b64, scene, null, ".glb");
+    } else {
+      res = await SceneLoader.ImportMeshAsync("", "./", "tank-web.glb", scene, progress);
+    }
     const modelRoot = res.meshes[0];
     modelRoot.parent = this.root;
     modelRoot.position.y = 0.03; // track bottoms sit on the ground
