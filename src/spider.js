@@ -316,6 +316,16 @@ export class CamelSpider {
     this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
     this.pose = { rear: 0, palpUp: 0, jawOpen: 0, bite: 0, crouch: 0 };
     this.bitesDone = 0; this.stepSound = 0; this.hissT = 0;
+    this.aggro = false; this.known = 0; this.lastSeen = new Vector3(); this.searchGoal = new Vector3();
+    // health bar, shown only while it is fighting
+    const bar = document.createElement("div");
+    bar.id = "spiderHp";
+    Object.assign(bar.style, { position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 14px)", left: "50%", transform: "translateX(-50%)", width: "min(260px, 40vw)", height: "8px",
+      background: "rgba(40,32,24,.45)", border: "1px solid rgba(255,240,220,.55)", borderRadius: "5px", overflow: "hidden", zIndex: 15, opacity: 0, transition: "opacity .4s", pointerEvents: "none" });
+    const fill = document.createElement("div");
+    Object.assign(fill.style, { height: "100%", width: "100%", background: "linear-gradient(#d9583b,#a8311c)", transition: "width .25s" });
+    bar.appendChild(fill); document.body.appendChild(bar);
+    this.hpBar = bar; this.hpFill = fill;
     this.setVisible(false);
   }
 
@@ -352,21 +362,56 @@ export class CamelSpider {
     }
     return best;
   }
+  // Damage (Gal): 100 hp, no healing. Shell direct hit 50, shell landing close 25, machine-gun round 1.
   onHit(p, big, v) {
     if (this.mode === "dying" || this.mode === "dead") return;
-    this.hp -= big ? 34 : 0.9;
-    this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     this.splat.emitter = p.clone(); this.splat.manualEmitCount = big ? 120 : 4;
-    const push = new Vector3(v.x, 0, v.z).normalize();
+    this._damage(big ? 50 : 1, big, p, v);
+  }
+  onBlast(p, v) {
+    if (!this.visible || this.mode === "dying" || this.mode === "dead" || this.mode === "wait") return;
+    const near = this._spheres().some((s) => Vector3.Distance(s.c, p) - s.r < 7);
+    if (near) this._damage(25, true, p, v);
+  }
+  _damage(n, big, p, v) {
+    this.hp = Math.max(0, this.hp - n);
+    this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
+    // a shot gives the tank away: it knows where the shot came from, even through smoke
+    this.aggro = true; this.known = 4; this.lastSeen.copyFrom(this.game.state.pos);
+    if (this.hp <= 0) { this._go("dying"); this.game.sound?.spider?.("die", p); return; }
     if (big) {
+      const push = new Vector3(v.x, 0, v.z).normalize();
       this.vel.addInPlace(push.scale(7));
-      if (this.hp > 0) this.game.sound?.spider?.("hurt", p); // the killing shot plays the death cry instead
+      this.game.sound?.spider?.("hurt", p);
       this._go("retreat");
-    } else if (Math.random() < 0.3) this.game.sound?.spider?.("tick", p);
-    if (this.hp <= 0) { this._go("dying"); this.game.sound?.spider?.("die", p); }
+    } else {
+      if (Math.random() < 0.3) this.game.sound?.spider?.("tick", p);
+      if (["approach", "examine", "wander", "search"].includes(this.mode)) this._go("hunt");
+    }
   }
 
-  _go(mode) { this.mode = mode; this.t = 0; if (mode === "grab") this.bitesDone = 0; }
+  // can it see the tank? White smoke blinds it until the cloud thins out
+  _canSee(tp, dist) {
+    if (this.known > 0) return true;
+    if (dist > 220) return false;
+    const w = this.game.weapons, now = performance.now() / 1000;
+    if (!w?.smokeClouds?.length) return true;
+    w.smokeClouds = w.smokeClouds.filter((c) => now - c.born < 42);
+    const eye = new Vector3(this.pos.x, 0, this.pos.z), d = new Vector3(tp.x - eye.x, 0, tp.z - eye.z);
+    const L = d.length() || 1; d.scaleInPlace(1 / L);
+    for (const c of w.smokeClouds) {
+      const a = now - c.born;
+      const r = a < 3 ? 14 * a / 3 : a < 25 ? 14 : 14 * (1 - (a - 25) / 17); // grows, hangs, then scatters
+      if (r <= 1) continue;
+      const cx = c.p.x + 1.6 * 0.35 * a, cz = c.p.z + 0.55 * 0.35 * a; // drifts with the breeze
+      const ox = cx - eye.x, oz = cz - eye.z, t = clamp(ox * d.x + oz * d.z, 0, L);
+      const px = eye.x + d.x * t - cx, pz = eye.z + d.z * t - cz;
+      if (px * px + pz * pz < r * r * 0.7) return false;
+    }
+    return true;
+  }
+
+  _go(mode) { this.mode = mode; this.t = 0; if (mode === "grab") this.bitesDone = 0; if (mode === "wander") this.wanderYaw = null; }
 
   _spawn(tankPos, viewYaw) {
     const a = viewYaw + rnd(-1.1, 1.1), d = rnd(150, 180);
@@ -374,7 +419,7 @@ export class CamelSpider {
     this.yaw = Math.atan2(tankPos.x - this.pos.x, tankPos.z - this.pos.z);
     this.y = this.terrain.heightAt(this.pos.x, this.pos.z) + this.bodyH;
     this.vel.set(0, 0, 0); this.hp = 100; this.flinch = 0; this.sink = 0;
-    this.run = rnd(2.5, 4); this.pause = 0;
+    this.run = rnd(2.5, 4); this.pause = 0; this.aggro = false; this.known = 0; this.lastSeen.copyFrom(tankPos);
     for (const L of this.legs) L.curl = 0;
     this._pose(0, true);
     this.setVisible(true);
@@ -391,30 +436,68 @@ export class CamelSpider {
     const P = this.pose;
     let wantSpeed = 0, wantDir = dirTank, face = true;
     const goal = { rear: 0, palpUp: 0, jawOpen: 0.1, crouch: 0 };
+    // what it knows: it sees the tank unless smoke is in the way; it notices the tank only if it moves or shoots
+    this.known = Math.max(0, this.known - dt);
+    const alive = this.mode !== "dying" && this.mode !== "dead" && this.mode !== "wait";
+    const seen = alive && this._canSee(tp, dist);
+    if (seen) this.lastSeen.copyFrom(tp);
+    const moving = Math.abs(state.speed) > 0.6 || Math.abs(state.turn) > 0.06;
+    if (alive && seen && moving && dist < 90 && !this.aggro) { this.aggro = true; if (["approach", "examine", "wander"].includes(this.mode)) this._go("hunt"); }
+    const toLast = new Vector3(this.lastSeen.x - this.pos.x, 0, this.lastSeen.z - this.pos.z), lastDist = toLast.length();
+    const dirLast = lastDist > 0.01 ? toLast.scale(1 / lastDist) : dirTank;
+    this.hpBar.style.opacity = alive && this.aggro && this.visible ? 1 : 0;
+    this.hpFill.style.width = `${this.hp}%`;
 
     switch (this.mode) {
       case "wait":
         this.wait -= dt;
         if (this.wait <= 0) this._spawn(tp, view.yaw);
         return;
-      case "approach": {
-        // fast straight bursts, then a dead stop to feel around (like the real animal)
+      case "approach": // curious, not hostile: walks up to the tank to look at it
+        wantSpeed = dist > 60 ? 7 : 4; goal.palpUp = 0.15;
+        if (dist < 28) this._go("examine");
+        break;
+      case "examine": // stands and feels towards the tank; a tank that stays still is left alone
+        goal.palpUp = 0.35; goal.rear = 0.25; wantSpeed = dist < 22 ? -2 : 0;
+        if (this.t > 3.5) this._go("wander");
+        break;
+      case "wander": { // loses interest and strolls off, then comes back for another look later
+        if (this.wanderYaw == null) this.wanderYaw = Math.atan2(-dirTank.x, -dirTank.z) + rnd(-0.9, 0.9);
+        this.wanderYaw += Math.sin(this.t * 0.4) * 0.3 * dt;
+        wantDir = new Vector3(Math.sin(this.wanderYaw), 0, Math.cos(this.wanderYaw)); wantSpeed = 4;
+        if (this.t > rnd(14, 20) || dist > 150) this._go("approach");
+        break;
+      }
+      case "hunt": { // angry: fast straight bursts at where it last saw the tank, dead stops to feel around
         if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0) this.run = rnd(2.5, 4.5); goal.palpUp = 0.25; }
         else { this.run -= dt; wantSpeed = 14; if (this.run <= 0) this.pause = rnd(0.6, 1.5); }
-        const side = Math.sin(this.t * 0.6 + this.pos.x) * 0.4;
-        wantDir = new Vector3(dirTank.x * Math.cos(side) - dirTank.z * Math.sin(side), 0, dirTank.x * Math.sin(side) + dirTank.z * Math.cos(side));
-        if (dist < 34) this._go("threat");
+        const side = Math.sin(this.t * 0.6 + this.pos.x) * (seen ? 0.4 : 0.1);
+        wantDir = new Vector3(dirLast.x * Math.cos(side) - dirLast.z * Math.sin(side), 0, dirLast.x * Math.sin(side) + dirLast.z * Math.cos(side));
+        if (seen && dist < 34) this._go("threat");
+        else if (!seen && lastDist < 12) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); }
+        break;
+      }
+      case "search": { // lost the tank in the smoke: casts about where it last saw it, feelers up
+        goal.palpUp = 0.5; goal.rear = 0.3;
+        const toGoal = new Vector3(this.searchGoal.x - this.pos.x, 0, this.searchGoal.z - this.pos.z);
+        if (toGoal.length() < 4 || this.t % 4 < dt) { const a = rnd(0, 6.28), r = rnd(4, 16); this.searchGoal.set(this.lastSeen.x + Math.sin(a) * r, 0, this.lastSeen.z + Math.cos(a) * r); }
+        wantDir = toGoal.normalize(); wantSpeed = (this.t % 3) < 2 ? 4 : 0;
+        if (seen) this._go("hunt");
+        else if (this.t > 30) { this.aggro = false; this._go("wander"); } // gives up
         break;
       }
       case "threat":
+        if (!seen) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); break; }
         goal.rear = 1; goal.palpUp = 1; goal.jawOpen = 1;
         if (this.t < dt * 1.5) this.game.sound?.spider?.("attack", this.pos); // one 3 s cry covers threat, lunge and the grab
         if (this.t > 1.5) this._go("lunge");
         break;
       case "lunge":
         wantSpeed = 19; goal.palpUp = 0.6; goal.jawOpen = 1; goal.rear = 0.2;
-        if (dist < 10.5 * S + 2.2) this._go("grab");
-        if (this.t > 4) this._go("approach");
+        wantDir = dirLast;
+        if (seen && dist < 10.5 * S + 2.2) this._go("grab");
+        if (!seen && lastDist < 12) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); }
+        if (this.t > 4) this._go("hunt");
         break;
       case "grab": {
         goal.palpUp = -1; goal.crouch = 1; goal.jawOpen = 0.9;
@@ -439,7 +522,7 @@ export class CamelSpider {
       }
       case "retreat":
         wantSpeed = -10; goal.palpUp = 0.3; goal.jawOpen = 0.4;
-        if (this.t > rnd(1.6, 2.2)) { this._go("approach"); this.run = rnd(0.6, 1.2); this.pause = 0.6; }
+        if (this.t > rnd(1.6, 2.2)) { this._go("hunt"); this.run = rnd(0.6, 1.2); this.pause = 0.6; }
         break;
       case "dying":
         face = false; wantSpeed = 0;
@@ -480,7 +563,7 @@ export class CamelSpider {
     // sound of feet; only when close
     this.stepSound -= dt;
     this.hissT -= dt;
-    if (this.mode === "approach" && this.pause > 0 && this.hissT <= 0 && dist < 90) { this.hissT = rnd(3, 6); this.game.sound?.spider?.("hiss", this.pos, 0.5); }
+    if (this.mode === "hunt" && this.pause > 0 && this.hissT <= 0 && dist < 90) { this.hissT = rnd(3, 6); this.game.sound?.spider?.("hiss", this.pos, 0.5); }
 
     // real shadow while close to the tank: widen the shadow area to take it in
     if (this.sg) {
