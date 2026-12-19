@@ -18,12 +18,6 @@ export function setupMobile(touch) {
   const ui = document.createElement("div");
   ui.innerHTML = `
     <div id="rotate"><div class="phone"></div><p>Turn your phone sideways</p></div>
-    <div id="start">
-      <h2>Hold the phone sideways, in both hands</h2>
-      <p>Turn it like a steering wheel to steer.<br>Left thumb: gas and reverse · Right thumb: look, aim and fire</p>
-      <button id="startTilt">Start</button>
-      <button id="startThumb" class="plain">Steer with my thumb instead</button>
-    </div>
     <div id="tiltBar"><i></i></div>
     <div id="tiltCtl"><button id="tiltToggle" title="Tilt steering on / off" aria-label="Tilt steering on / off"></button><button id="tiltCenter" title="Re-centre steering" aria-label="Re-centre steering"></button></div>
     <div id="toast"></div>`;
@@ -97,14 +91,15 @@ export function setupMobile(touch) {
   };
 
   const start = async (withTilt) => {
-    $("start").style.display = "none";
     body.classList.add("started");
     // ask for motion access first, while the tap still counts (iPhone needs that); full screen is Android only
     if (withTilt) enableTilt(); else setOn(false);
     goFullscreen();
   };
-  $("startTilt").addEventListener("click", () => start(true));
-  $("startThumb").addEventListener("click", () => start(false));
+  touch.startPlay = (withTilt) => { // from the lobby
+    if (!body.classList.contains("started")) return start(withTilt);
+    if (withTilt && !tilt.on) enableTilt(); else if (!withTilt) setOn(false);
+  };
   $("tiltToggle").innerHTML = ICONS.tilt; $("tiltCenter").innerHTML = ICONS.recentre;
   $("tiltToggle").addEventListener("click", (e) => { e.stopPropagation(); if (tilt.on) setOn(false); else enableTilt(); });
   $("tiltCenter").addEventListener("click", (e) => { e.stopPropagation(); tilt.neutral = null; say("Steering re-centred"); });

@@ -12,6 +12,7 @@ import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js
 import { initSound } from "./sound.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
+import { setupLobby } from "./lobby.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
@@ -350,3 +351,5 @@ engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
 window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons };
 initSound(window.__game);
+window.__game.canvas = canvas;
+window.__game.lobby = setupLobby(window.__game, { quality, touch });

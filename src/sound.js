@@ -1,3 +1,6 @@
+import engineRecUrl from "./assets/tank-engine.mp3?inline";
+import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
+import turretRecUrl from "./assets/tank-turret.mp3?inline";
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
 // Real-world numbers it leans on:
@@ -9,6 +12,10 @@
 // - Electric turret drive: a motor whine that rises with turning speed, a clunk when it starts and stops.
 // - 120 mm gun: a huge low thump, a blast, and the echo rolling off the desert for seconds.
 // - Coax MG (7.62 mm): a sharp crack per round.
+//
+// - A real recording of a driving tank engine (Pixabay, see src/credits.js) is blended in while driving,
+//   sped up and slowed down with the rpm, over the engine made in code (which still does idle and start-up).
+//   Likewise real recordings lead the track rattle once the tank rolls, and the turret drive while it turns.
 //
 // Loudness: everything goes through one "safety ceiling" (a limiter), so even the main gun stays comfortable
 // in a room. M (or the speaker button) mutes.
@@ -79,6 +86,8 @@ export function initSound(game) {
     showBtn();
     if (S) S.master.gain.setTargetAtTime(m ? 0 : api.volume, ctx.currentTime, 0.05);
   };
+  api.setMuted = (m) => { unlock(); setMuted(m); };
+  api.setVolume = (v) => { api.volume = v; if (S && !api.muted) S.master.gain.setTargetAtTime(v, ctx.currentTime, 0.05); };
   btn.addEventListener("pointerdown", (e) => { e.stopPropagation(); unlock(); setMuted(!api.muted); });
   addEventListener("keydown", (e) => { if (e.code === "KeyM") setMuted(!api.muted); });
 
@@ -182,6 +191,23 @@ export function initSound(game) {
     S.engBody = filt("peaking", 110, 1); S.engBody.gain.value = 5;
     S.engOut = gain(0);
     S.engIn.connect(S.engShape).connect(S.engLP).connect(S.engBody).connect(S.engOut).connect(S.vehicle);
+    // real recordings: decoded once, the end cross-faded into the start so each loops without a seam
+    const recLoop = (url, xfade, dest, onReady) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+      const X = Math.floor(xfade * buf.sampleRate), L = buf.length - X;
+      const out = ctx.createBuffer(buf.numberOfChannels, L, buf.sampleRate);
+      for (let c = 0; c < buf.numberOfChannels; c++) {
+        const a = buf.getChannelData(c), o = out.getChannelData(c);
+        for (let i = 0; i < L; i++) o[i] = a[i];
+        for (let i = 0; i < X; i++) { const t = i / X; o[i] = a[i] * Math.sqrt(t) + a[L + i] * Math.sqrt(1 - t); }
+      }
+      onReady(loop(out, dest));
+    }).catch(() => { /* no recording: the sound made in code carries on alone */ });
+    S.recG = gain(0); S.recG.connect(S.vehicle);
+    recLoop(engineRecUrl, 0.5, S.recG, (src) => (S.rec = src));
+    S.trackRecG = gain(0); S.trackRecG.connect(S.vehicle);
+    recLoop(tracksRecUrl, 0.25, S.trackRecG, (src) => (S.trackRec = src));
+    S.turRecG = gain(0); S.turRecG.connect(S.vehicle);
+    recLoop(turretRecUrl, 0.15, S.turRecG, (src) => (S.turRec = src));
     S.engIdleG = gain(1); S.engLoadG = gain(0);
     S.engIdle = loop(engIdleBuf, S.engIdleG); S.engIdleG.connect(S.engIn);
     S.engLoad = loop(engLoadBuf, S.engLoadG); S.engLoadG.connect(S.engIn);
@@ -416,7 +442,11 @@ export function initSound(game) {
     set(S.engLP.frequency, starting ? 300 : 500 + 1600 * load + 900 * rf);
     // distance to the camera changes loudness a little
     const near = clamp(1.25 - (game.view?.dist ?? 13) / 40, 0.5, 1.1);
-    set(S.engOut.gain, (starting ? 0.05 : 0.07 + 0.11 * load + 0.06 * rf) * near);
+    // blend: the recording takes over as the tank works and moves; the made-in-code engine stays under it
+    const rec = S.rec && !starting ? clamp(0.25 + 0.75 * Math.max(load, clamp(av / 6, 0, 1)), 0, 1) : 0;
+    if (S.rec) S.rec.playbackRate.setTargetAtTime(0.82 + 0.38 * rf, now, 0.08);
+    set(S.recG.gain, rec * (0.1 + 0.16 * load + 0.08 * rf) * near);
+    set(S.engOut.gain, (starting ? 0.05 : 0.07 + 0.11 * load + 0.06 * rf) * near * (1 - 0.45 * rec));
     set(S.roarG.gain, (0.012 + 0.06 * load * (0.4 + rf)) * near);
     S.roarBP.frequency.setTargetAtTime(180 + 260 * rf, now, 0.1);
     S.turbo.frequency.setTargetAtTime(2200 + 4200 * turbo, now, 0.1);
@@ -446,7 +476,12 @@ export function initSound(game) {
     });
     const rattleOn = clamp((fastest - 2) / 5, 0, 1);
     S.rattle.playbackRate.setTargetAtTime(clamp(fastest / LINK_PITCH / 90, 0.5, 1.15), now, 0.1);
-    set(S.rattleG.gain, rattleOn * (0.22 + 0.12 * sp) * near, 0.12);
+    // the real track recording leads the rattle once it has loaded; the made-in-code clanks stay for slow speeds
+    if (S.trackRec) {
+      S.trackRec.playbackRate.setTargetAtTime(clamp(0.6 + 0.6 * clamp(fastest / 12, 0, 1), 0.6, 1.2), now, 0.1);
+      set(S.trackRecG.gain, clamp((fastest - 0.6) / 4, 0, 1) * (0.12 + 0.14 * sp) * near, 0.12);
+    }
+    set(S.rattleG.gain, rattleOn * (0.22 + 0.12 * sp) * near * (S.trackRec ? 0.4 : 1), 0.12);
     set(S.rumbleG.gain, clamp(fastest / 4, 0, 1) * (0.25 + 0.25 * sp) * near, 0.12);
     set(S.sandG.gain, (0.1 * clamp(fastest / 3, 0, 1) + 0.12 * sp + 0.12 * turn) * near, 0.12);
     S.sandBP.frequency.setTargetAtTime(800 + 900 * sp, now, 0.2);
@@ -463,7 +498,11 @@ export function initSound(game) {
     if (moving !== turWasMoving) { play(S.clunk, { gain: 0.16 * near, rate: moving ? 1.3 : 1.1 }); turWasMoving = moving; jolt += 0.4; }
     S.turOsc.frequency.setTargetAtTime(70 + 230 * turFrac, now, 0.05);
     S.turOsc2.frequency.setTargetAtTime((70 + 230 * turFrac) * 6.5, now, 0.05);
-    set(S.turG.gain, 0.16 * turFrac * near, 0.04);
+    if (S.turRec) {
+      S.turRec.playbackRate.setTargetAtTime(0.8 + 0.35 * turFrac, now, 0.05);
+      set(S.turRecG.gain, 0.3 * turFrac * near, 0.04);
+    }
+    set(S.turG.gain, 0.16 * turFrac * near * (S.turRec ? 0.5 : 1), 0.04);
     const gunRate = clamp(Math.abs((st.gunPitch - prevGun) / dt) / GUN_MAX, 0, 1); prevGun = st.gunPitch;
     S.gunOsc.frequency.setTargetAtTime(160 + 260 * gunRate, now, 0.05);
     set(S.gunG.gain, 0.07 * gunRate * near, 0.04);
@@ -477,7 +516,7 @@ export function initSound(game) {
       jolt *= 0.6;
     }
 
-    api.debug = { rpm: Math.round(rpm), load: +load.toFixed(2), gear: gear + 1, turbo: +turbo.toFixed(2), turret: +turFrac.toFixed(2) };
+    api.debug = { rec: !!S.rec, trackRec: !!S.trackRec, turRec: !!S.turRec, rpm: Math.round(rpm), load: +load.toFixed(2), gear: gear + 1, turbo: +turbo.toFixed(2), turret: +turFrac.toFixed(2) };
   });
 
   return api;

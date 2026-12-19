@@ -42,6 +42,15 @@ export class Quality {
     scene.onAfterRenderObservable.add(() => this._tick());
   }
 
+  // from the settings page: a level name, or null for automatic
+  setForced(level) {
+    if (LEVELS[params.get("quality")]) return; // a level in the address wins (tests, debugging)
+    this.forced = LEVELS[level] ? level : null;
+    this.downgrades = 0;
+    this.apply(this.forced || this.level);
+  }
+  showMeter(on) { this.chip.style.display = on ? "" : "none"; }
+
   onChange(fn) { this.listeners.push(fn); fn(Q); }
 
   apply(level) {

@@ -43,6 +43,7 @@ const cdp = await ctx.newCDPSession(page);
 
 await page.goto(`http://127.0.0.1:${PORT}/?quality=medium`);
 await page.waitForFunction(() => window.__game, null, { timeout: 180000 });
+await page.evaluate(() => document.querySelector("#lobby .primary")?.click()); // past the lobby
 await page.waitForTimeout(1500);
 await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU_SLOWDOWN });
 await cdp.send("Profiler.enable");

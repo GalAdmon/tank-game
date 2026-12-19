@@ -44,7 +44,7 @@ function puffTexture(scene) {
   return t;
 }
 
-// Animated smoke sprite sheet from the Babylon.js asset library (CC BY 4.0, see public/fx/CREDITS.md).
+// Animated smoke sprite sheet from the Babylon.js asset library (CC BY 4.0, credited in src/credits.js).
 // Real billowing smoke frames look far more natural than a drawn blob.
 let sheetTex = null;
 // effects share their textures: when one burns out it must not throw away the texture the others use

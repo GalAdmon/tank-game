@@ -47,17 +47,11 @@
     #btns button.on { transform: scale(.94); filter: brightness(1.2); }
     /* phone: held sideways like a handheld console */
     #loading { z-index: 10; }
-    #rotate, #start, #tiltBar, #tiltCtl { display: none; }
+    #rotate, #tiltBar, #tiltCtl { display: none; }
     #rotate { position: fixed; inset: 0; z-index: 20; background: #cdbd9f; color: #3d3427; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; }
     #rotate .phone { width: 46px; height: 80px; border: 4px solid #3d3427; border-radius: 9px; animation: turn 2.2s ease-in-out infinite; }
     @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
     @media (orientation: portrait) { body.touch #rotate { display: flex; } }
-    body.touch:not(.started) #start { display: flex; }
-    #start { position: fixed; inset: 0; z-index: 8; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-      background: rgba(205, 189, 159, .82); color: #3d3427; padding: 0 24px; }
-    #start h2 { margin: 0 0 6px; font-size: 20px; } #start p { margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
-    #start button { font: 600 17px -apple-system, system-ui, sans-serif; border: 0; border-radius: 22px; padding: 11px 34px; background: #4a3f30; color: #f3ead8; margin: 4px; }
-    #start button.plain { background: none; color: #3d3427; font-size: 14px; text-decoration: underline; padding: 6px; }
     body.touch.started #tiltCtl { display: flex; position: fixed; top: 40px; left: 50%; transform: translateX(-50%); gap: 6px; }
     #tiltCtl button { font: 600 12px -apple-system, system-ui, sans-serif; border: 1px solid rgba(61,52,39,.4); border-radius: 12px; padding: 4px 10px;
       background: rgba(235,225,205,.6); color: #3d3427; touch-action: none; }
@@ -123,6 +117,35 @@
     #tiltCtl button { font-size: 11px; padding: 0; width: 32px; height: 32px; border: 1px solid rgba(255,250,235,.45); border-radius: 16px;
       background: rgba(30,26,20,.35); color: #fffaf0; }
     body.touch #touchHelp { top: 48px; font-size: 12px; background: rgba(30,26,20,.4); color: #fffaf0; }
+    /* ---- lobby (src/lobby.js) ---- */
+    #lobby { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+      background: linear-gradient(90deg, rgba(30,26,20,.72) 0%, rgba(30,26,20,.35) 55%, rgba(30,26,20,0) 100%); color: #fffaf0;
+      font-family: -apple-system, system-ui, sans-serif; }
+    #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; left: 7vw; top: 50%; transform: translateY(-50%);
+      max-width: min(560px, 86vw); max-height: 88vh; }
+    #lobby h1 { margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: .18em; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
+    #lobby h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: .08em; }
+    #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 15px; }
+    #lobby button { font: 600 15px -apple-system, system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
+      border: 1px solid rgba(255,250,235,.5); border-radius: 24px; padding: 10px 22px; cursor: pointer; }
+    #lobby button.primary { font-size: 19px; padding: 15px 44px; background: #b4552e; border-color: #e0875f; margin-bottom: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+    #lobby .row { display: flex; gap: 10px; }
+    #lobby label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; opacity: .75; margin: 10px 0 5px; }
+    #lobby .seg { display: flex; gap: 4px; flex-wrap: wrap; } #lobby .seg button { padding: 7px 14px; font-size: 13px; }
+    #lobby .seg button.on { background: #fffaf0; color: #2a241b; }
+    #lobby input[type=range] { width: 240px; accent-color: #e0875f; }
+    #lobby .back { margin-top: 16px; }
+    #lobby .why { margin: 0 0 8px; font-size: 13px; opacity: .85; }
+    #lobby .list { overflow-y: auto; font-size: 12px; line-height: 1.45; padding-right: 8px; }
+    #lobby .item { margin-bottom: 9px; } #lobby .item a { color: #ffcf9e; word-break: break-all; }
+    @media (max-height: 430px) { #lobby .page { max-height: 92vh; } #lobby .sub { margin-bottom: 16px; } #lobby label { margin-top: 6px; } }
+    body.lobby #btns, body.lobby #aimRing, body.lobby #gunMark, body.lobby #dial, body.lobby #joy, body.lobby #tiltCtl, body.lobby #touchHelp,
+    body.lobby #hint, body.lobby #hud, body.lobby #gunStatus, body.lobby #menuBtn, body.lobby #soundBtn, body.lobby #tiltBar, body.lobby #perfChip { display: none !important; }
+    #menuBtn { position: fixed; top: 8px; left: 10px; z-index: 6; width: 32px; height: 32px; border-radius: 50%; padding: 0;
+      border: 1px solid rgba(255,250,235,.45); background: rgba(30,26,20,.35); cursor: pointer; }
+    #menuBtn svg { width: 18px; height: 18px; display: block; margin: auto; } #menuBtn path { stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; }
+    #soundBtn { left: 48px !important; }
+    body.touch.started #tiltCtl { left: 86px; } body.touch.started:not(.tilt) #tiltCtl, #tiltToggle { display: none !important; } /* steering choice lives in Settings */
   </style>
 </head>
 <body>
