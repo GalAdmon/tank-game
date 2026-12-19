@@ -130,12 +130,12 @@ export const CREDITS = [
     changes: "Used unchanged.",
   },
   {
-    what: "Button icons (cannon shell, bullet, smoke, tilt, re-centre)",
+    what: "Button icons (smoke, tilt, re-centre)",
     by: "Lorc, Delapouite and contributors, game-icons.net",
     source: "https://game-icons.net (via the npm package @iconify-json/game-icons)",
     license: "CC BY 3.0", licenseUrl: "https://creativecommons.org/licenses/by/3.0/",
     why: "CC BY: the icon authors must be named.",
-    changes: "Recoloured; the machine-gun icon is one round cropped from \"heavy bullets\".",
+    changes: "Recoloured. (The cannon-shell and machine-gun icons are our own drawings, so they need no credit.)",
   },
   {
     what: "Vite build tool",
