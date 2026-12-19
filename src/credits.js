@@ -36,6 +36,14 @@ export const CREDITS = [
     changes: "Made mono; played when the camel spider rears up to attack, quieter and lower for its pauses, higher when hit, slower when it dies; muffled with distance.",
   },
   {
+    what: "Spider death sound (giant insect monster)",
+    by: "Yodguard, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (giant insect monster, #580962)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Made mono; played when the camel spider dies; muffled with distance.",
+  },
+  {
     what: "Tank track rattling sound",
     by: "u_3rdmeaw7un, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (tank track ratteling, #197409)",

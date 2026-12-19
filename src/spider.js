@@ -360,7 +360,7 @@ export class CamelSpider {
     const push = new Vector3(v.x, 0, v.z).normalize();
     if (big) {
       this.vel.addInPlace(push.scale(7));
-      this.game.sound?.spider?.("hurt", p);
+      if (this.hp > 0) this.game.sound?.spider?.("hurt", p); // the killing shot plays the death cry instead
       this._go("retreat");
     } else if (Math.random() < 0.3) this.game.sound?.spider?.("tick", p);
     if (this.hp <= 0) { this._go("dying"); this.game.sound?.spider?.("die", p); }
