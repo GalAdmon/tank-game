@@ -85,8 +85,9 @@ export class Quality {
   _hud() {
     const chip = document.createElement("div");
     chip.id = "perfChip";
-    chip.style.cssText = "position:fixed;right:12px;top:12px;z-index:5;font:600 12px -apple-system,system-ui,sans-serif;color:#3d3427;" +
-      "background:rgba(235,225,205,.6);border-radius:8px;padding:5px 9px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:pre;text-align:right;line-height:1.45";
+    // small and quiet: the player rarely needs it (Gal: keep the phone screen clean)
+    chip.style.cssText = "position:fixed;right:10px;top:6px;z-index:5;font:600 11px -apple-system,system-ui,sans-serif;color:rgba(255,250,240,.85);" +
+      "text-shadow:0 1px 2px rgba(0,0,0,.5);padding:4px 6px;border-radius:8px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:pre;text-align:right;line-height:1.45";
     document.body.appendChild(chip);
     this.chip = chip;
     this.open = params.has("perf");
@@ -98,10 +99,11 @@ export class Quality {
   _draw() {
     const s = this.stats;
     if (!s.fps) return;
-    const colour = s.fps >= 50 ? "#2f6b2f" : s.fps >= 35 ? "#8a6512" : "#a3321f";
-    let t = `<span style="color:${colour}">${Math.round(s.fps)} FPS</span> · ${this.level}${this.forced ? " (fixed)" : ""}`;
+    const colour = s.fps >= 50 ? "inherit" : s.fps >= 35 ? "#ffd27a" : "#ff8a70";
+    let t = `<span style="color:${colour}">${Math.round(s.fps)} fps</span>`;
+    this.chip.style.background = this.open ? "rgba(40,34,26,.6)" : "none";
     if (this.open) {
-      t += `\nframe ${s.ms.toFixed(1)} ms · logic ${s.logic.toFixed(1)} ms\nworst ${Math.round(this.worstFrame)} ms` +
+      t += ` · ${this.level}${this.forced ? " (fixed)" : ""}\nframe ${s.ms.toFixed(1)} ms · logic ${s.logic.toFixed(1)} ms\nworst ${Math.round(this.worstFrame)} ms` +
         `\ndraw calls ${s.draws} · triangles ${(s.tris / 1e3).toFixed(0)}k\nparticles ${s.particles}\nresolution ${(s.pixels / 1e6).toFixed(2)} MP`;
     }
     this.chip.innerHTML = t;

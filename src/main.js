@@ -11,6 +11,7 @@ import { Weapons } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
 import { setupMobile } from "./mobile.js";
+import { Hud } from "./hud.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
@@ -105,6 +106,14 @@ if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch"
 const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
 const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
 const JOY_R = 55;
+const joyRest = () => { // park the ring where the left thumb naturally rests
+  if (touch.joyId !== null) return;
+  joyBase.classList.add("rest"); joyBase.style.opacity = "";
+  joyBase.style.left = `${Math.max(90, innerWidth * 0.13)}px`; joyBase.style.top = `${innerHeight - Math.max(90, innerHeight * 0.3)}px`;
+  joyKnob.style.transform = "translate(-50%,-50%)";
+};
+joyRest(); addEventListener("resize", joyRest);
+setTimeout(() => document.getElementById("touchHelp")?.classList.add("gone"), 9000);
 if (document.body.classList.contains("touch")) setupMobile(touch);
 const tiltSteering = () => touch.tilt?.on && touch.tilt.live;
 canvas.addEventListener("pointerdown", (e) => {
@@ -112,6 +121,7 @@ canvas.addEventListener("pointerdown", (e) => {
   document.body.classList.add("touch");
   if (e.clientX < innerWidth / 2 && touch.joyId === null) {
     touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY;
+    joyBase.classList.remove("rest");
     joyBase.style.left = `${e.clientX}px`; joyBase.style.top = `${e.clientY}px`; joyBase.style.opacity = 1;
     joyKnob.style.transform = "translate(-50%,-50%)";
   } else if (touch.lookId === null) {
@@ -133,7 +143,7 @@ addEventListener("pointermove", (e) => {
   }
 });
 const touchEnd = (e) => {
-  if (e.pointerId === touch.joyId) { touch.joyId = null; touch.throttle = touch.steer = 0; joyBase.style.opacity = 0; }
+  if (e.pointerId === touch.joyId) { touch.joyId = null; touch.throttle = touch.steer = 0; joyRest(); }
   if (e.pointerId === touch.lookId) touch.lookId = null;
 };
 addEventListener("pointerup", touchEnd);
@@ -303,21 +313,34 @@ scene.onBeforeRenderObservable.add(() => {
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
-  const hit = weapons.predictImpact();
-  if (hit) {
-    const sp = Vector3.Project(hit, Matrix.IdentityReadOnly, scene.getTransformMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+  // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
+  const toScreen = (p) => {
+    if (!p) return null;
+    const sp = Vector3.Project(p, Matrix.IdentityReadOnly, camera.getTransformationMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
     const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
-    aimMark.style.transform = `translate(${sp.x * k}px, ${sp.y * k}px)`;
-    aimMark.style.opacity = sp.z > 0 && sp.z < 1 ? 1 : 0;
-    aimMark.dataset.dist = Math.round(Vector3.Distance(hit, tank.root.position));
-  } else aimMark.style.opacity = 0;
+    // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
+    const fwd = camera.getForwardRay(1).direction;
+    return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? { x: sp.x * k, y: sp.y * k } : null;
+  };
+  refreshGun();
+  const hit = weapons.predictImpact();
+  tank.setAim(wantYaw, wantGun); refreshGun();
+  const want = weapons.predictImpact();
+  tank.setAim(state.turretYaw, state.gunPitch); refreshGun();
   const w = weapons;
-  gunStatus.innerHTML = `<b>120</b> ${w.ready === 0 ? (w.stowed > 0 ? `refilling magazine ${Math.ceil(w.refill)}s` : "empty") : w.reload > 0 ? `loading ${w.reload.toFixed(1)}s` : "READY"} · ${w.ready}+${w.stowed}` +
-    `<br><b>MG</b> ${w.mgAmmo} · <b>Smoke</b> ${w.smoke}` + (aimMark.dataset.dist ? `<br><b>Range</b> ${aimMark.dataset.dist} m` : "");
-  fireBtn.classList.toggle("wait", !w.canFire());
+  hud.update({
+    view: toScreen(want), gun: toScreen(hit), weapons: w,
+    range: want ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    kmh: Math.round(Math.abs(state.speed) * 3.6),
+    hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
+  });
 });
 
 const kmh = document.getElementById("kmh");
+const hud = new Hud();
+// recompute the turret and gun matrices now (the parents first), so a trial aim can be measured
+const gunChain = []; for (let n = tank.gun; n && n !== tank.root; n = n.parent) gunChain.unshift(n);
+function refreshGun() { for (const n of gunChain) n.computeWorldMatrix(true); }
 const loading = document.getElementById("loading");
 loading.style.opacity = 0;
 setTimeout(() => loading.remove(), 700);
