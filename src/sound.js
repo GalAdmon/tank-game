@@ -462,7 +462,8 @@ export function initSound(game) {
     const fastest = Math.max(vL, vR);
     // separate clanks at low speed, fading into the continuous rattle as speed builds
     const discrete = 1 - clamp((fastest - 3) / 4, 0, 1);
-    [vL, vR].forEach((sv, side) => {
+    // (made-in-code link clanks and rattle switched off: Gal heard a "wooden jingle". Gal's real track recording does the tracks.)
+    if (false) [vL, vR].forEach((sv, side) => {
       const hz = sv / LINK_PITCH;
       if (hz < 0.8 || discrete <= 0.01) { nextHit[side] = null; return; }
       if (nextHit[side] === null || nextHit[side] < now) nextHit[side] = now + rnd(0, 1 / hz);
@@ -480,9 +481,9 @@ export function initSound(game) {
     // the real track recording leads the rattle once it has loaded; the made-in-code clanks stay for slow speeds
     if (S.trackRec) {
       S.trackRec.playbackRate.setTargetAtTime(clamp(0.6 + 0.6 * clamp(fastest / 12, 0, 1), 0.6, 1.2), now, 0.1);
-      set(S.trackRecG.gain, clamp((fastest - 0.6) / 4, 0, 1) * (0.12 + 0.14 * sp) * near, 0.12);
+      set(S.trackRecG.gain, clamp((fastest - 0.3) / 2.5, 0, 1) * (0.16 + 0.14 * sp) * near, 0.12);
     }
-    set(S.rattleG.gain, rattleOn * (0.22 + 0.12 * sp) * near * (S.trackRec ? 0.4 : 1), 0.12);
+    set(S.rattleG.gain, 0, 0.12);
     set(S.rumbleG.gain, clamp(fastest / 4, 0, 1) * (0.25 + 0.25 * sp) * near, 0.12);
     set(S.sandG.gain, (0.1 * clamp(fastest / 3, 0, 1) + 0.12 * sp + 0.12 * turn) * near, 0.12);
     S.sandBP.frequency.setTargetAtTime(800 + 900 * sp, now, 0.2);
