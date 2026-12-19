@@ -440,7 +440,8 @@ export function initSound(game) {
   const spiderBufs = () => {
     if (SP) return SP;
     SP = {
-      step: buffer(ctx, 0.35, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(220, sr); d[i] = (lp * 3 + Math.sin(2 * Math.PI * 48 * t) * 0.6) * Math.exp(-t / 0.07); } normalize(d, 0.9); }),
+      // a soft, deep thud into powder: no click or ring (Gal: no wooden-chime sounds)
+      step: buffer(ctx, 0.5, (d, sr) => { let lp = 0, lp2 = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(120, sr); lp2 += (lp - lp2) * lpK(120, sr); const env = Math.min(1, t / 0.02) * Math.exp(-t / 0.12); d[i] = (lp2 * 6 + Math.sin(2 * Math.PI * 34 * t) * 0.5) * env; } normalize(d, 0.9); }),
       hiss: buffer(ctx, 1.6, (d, sr) => {
         let lp = 0, bp = 0;
         for (let i = 0; i < d.length; i++) {
@@ -458,7 +459,7 @@ export function initSound(game) {
         let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(900, sr); d[i] += lp * 1.5 * Math.exp(-t / 0.18) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 35 * t)); }
         normalize(d, 0.95);
       }),
-      tick: buffer(ctx, 0.08, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.exp(-t / 0.012) + Math.sin(2 * Math.PI * 1400 * t) * Math.exp(-t / 0.02) * 0.5; } normalize(d, 0.8); }),
+      tick: buffer(ctx, 0.1, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(700, sr); d[i] = lp * Math.exp(-t / 0.02); } normalize(d, 0.8); }), // dull thwack, no ringing tone
     };
     return SP;
   };
@@ -470,7 +471,7 @@ export function initSound(game) {
     const at = ctx.currentTime + dist / 343;
     const near = clamp(30 / (dist + 20), 0.03, 1);
     const muffle = clamp(9000 * 60 / (dist + 60), 400, 9000);
-    if (kind === "step") play(B.step, { at, dest: S.weapons, gain: 0.35 * amount * near, rate: rnd(0.8, 1.1), lowpass: Math.min(muffle, 900) });
+    if (kind === "step") play(B.step, { at, dest: S.weapons, gain: 0.3 * amount * near, rate: rnd(0.9, 1.1), lowpass: Math.min(muffle, 300) });
     else if (kind === "hiss") play(B.hiss, { at, dest: S.weapons, gain: 0.5 * amount * near, rate: rnd(0.85, 1.05), send: 0.3, lowpass: muffle });
     else if (kind === "hurt") play(B.hiss, { at, dest: S.weapons, gain: 0.6 * near, rate: 1.35, send: 0.3, lowpass: muffle });
     else if (kind === "die") { play(B.hiss, { at, dest: S.weapons, gain: 0.6 * near, rate: 0.7, send: 0.4, lowpass: muffle }); play(B.step, { at: at + 1.2, dest: S.weapons, gain: 0.6 * near, rate: 0.6 }); }

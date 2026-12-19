@@ -613,6 +613,6 @@ export class CamelSpider {
     if (this.mode === "dying" || this.mode === "dead") return;
     this.dust.emitter = p.clone();
     this.dust.manualEmitCount = Math.round((4 + speed * 0.6) * Q.particles);
-    if (this.stepSound <= 0) { this.stepSound = 0.11; this.game.sound?.spider?.("step", p, Math.min(1, 0.3 + speed / 15)); }
+    if (this.stepSound <= 0) { this.stepSound = 0.3; this.game.sound?.spider?.("step", p, Math.min(1, 0.3 + speed / 15)); }
   }
 }
