@@ -277,8 +277,9 @@ export function initSound(game) {
     }));
 
     // ===== DESERT WIND =====
-    S.windBP = filt("bandpass", 450, 0.5); S.windG = gain(0.035);
-    loop(noiseBuf, S.windBP, 0.5); S.windBP.connect(S.windG).connect(S.master);
+    // (switched off with the chain jingle: Gal heard "bamboo wind chimes". Kept here in case it comes back.)
+    // S.windBP = filt("bandpass", 450, 0.5); S.windG = gain(0.035);
+    // loop(noiseBuf, S.windBP, 0.5); S.windBP.connect(S.windG).connect(S.master);
 
     // ===== WEAPONS (made once, played many times) =====
     S.cannonBuf = buffer(ctx, 2.4, (d, sr) => {
