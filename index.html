@@ -1,9 +1,18 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <!-- opens full screen like an app when added to the home screen (iPhone: Share > Add to Home Screen) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Merkava" />
+  <meta name="theme-color" content="#2a241b" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>Tank game</title>
+  <meta name="claude:search" content="A 3D tank driving game in the browser. You drive a Merkava tank across an endless pale powder-sand desert with dust clouds and track marks. Keyboard and mouse on a computer, thumb controls on a phone." />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: -apple-system, system-ui, sans-serif; }
     #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
@@ -23,6 +32,135 @@
     #speed small { font-size: 13px; font-weight: 500; margin-left: 4px; }
     #hint { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); color: #3d3427; font-size: 14px;
       background: rgba(235, 225, 205, .6); padding: 6px 14px; border-radius: 8px; pointer-events: none; transition: opacity .4s; }
+    #joy { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%;
+      background: rgba(235, 225, 205, .35); border: 2px solid rgba(61, 52, 39, .35); opacity: 0; pointer-events: none; transition: opacity .2s; }
+    #joyKnob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; border-radius: 50%;
+      background: rgba(61, 52, 39, .45); transform: translate(-50%,-50%); }
+    #touchHelp { display: none; }
+    body.touch #hud, body.touch #hint { display: none; }
+    body.touch #touchHelp { display: block; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); color: #3d3427;
+      font-size: 13px; background: rgba(235, 225, 205, .6); padding: 5px 12px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+    #aim { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid rgba(255,250,235,.9);
+      border-radius: 50%; box-shadow: 0 0 0 1px rgba(40,30,20,.4); pointer-events: none; opacity: 0; }
+    #aim::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; background: #fffaf0; border-radius: 50%; }
+    #gunStatus { position: fixed; right: 20px; bottom: 58px; color: #3d3427; font-size: 13px; line-height: 1.5; text-align: right;
+      background: rgba(235, 225, 205, .55); padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+    #btns { display: none; }
+    body.touch #btns { display: flex; position: fixed; right: 18px; bottom: 120px; flex-direction: column; align-items: flex-end; gap: 12px; }
+    body.touch #gunStatus { bottom: auto; top: 44px; }
+    #btns button { border: 2px solid rgba(61,52,39,.5); background: rgba(235,225,205,.55); color: #3d3427; font: 600 14px -apple-system, system-ui, sans-serif;
+      border-radius: 50%; width: 64px; height: 64px; touch-action: none; -webkit-user-select: none; user-select: none; }
+    #btns #btnFire { width: 86px; height: 86px; font-size: 16px; background: rgba(200,80,40,.55); color: #fff; }
+    #btns #btnFire.wait { background: rgba(120,110,95,.45); }
+    #btns button.on { transform: scale(.94); filter: brightness(1.2); }
+    /* phone: held sideways like a handheld console */
+    #loading { z-index: 10; }
+    #rotate, #tiltBar, #tiltCtl { display: none; }
+    #rotate { position: fixed; inset: 0; z-index: 20; background: #cdbd9f; color: #3d3427; flex-direction: column; align-items: center; justify-content: center; font-size: 18px; }
+    #rotate .phone { width: 46px; height: 80px; border: 4px solid #3d3427; border-radius: 9px; animation: turn 2.2s ease-in-out infinite; }
+    @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) { body.touch #rotate { display: flex; } }
+    body.touch.started #tiltCtl { display: flex; position: fixed; top: 40px; left: 50%; transform: translateX(-50%); gap: 6px; }
+    #tiltCtl button { font: 600 12px -apple-system, system-ui, sans-serif; border: 1px solid rgba(61,52,39,.4); border-radius: 12px; padding: 4px 10px;
+      background: rgba(235,225,205,.6); color: #3d3427; touch-action: none; }
+    body.touch.tilt #tiltBar { display: block; position: fixed; left: 50%; bottom: 14px; width: 140px; height: 6px; margin-left: -70px; border-radius: 3px;
+      background: rgba(61,52,39,.2); pointer-events: none; }
+    #tiltBar i { position: absolute; left: 50%; top: -3px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #3d3427; }
+    #toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 9; background: rgba(61,52,39,.85); color: #f3ead8;
+      font-size: 13px; padding: 6px 12px; border-radius: 8px; opacity: 0; transition: opacity .4s; pointer-events: none; white-space: nowrap; }
+    /* fire buttons in an arc under the right thumb, like a console's face buttons */
+    body.touch #btns { display: block; right: 14px; bottom: 14px; width: 190px; height: 175px; }
+    body.touch #btns button { position: absolute; }
+    body.touch #btnFire { right: 0; bottom: 0; }
+    body.touch #btnMg { right: 98px; bottom: 4px; }
+    body.touch #btnSmoke { right: 12px; bottom: 100px; }
+    body.touch #speed { right: auto; left: 16px; bottom: 10px; font-size: 20px; }
+    /* ---- HUD modelled on mobile tank games (src/hud.js) ---- */
+    #aim, body.touch #gunStatus { display: none !important; }
+    #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
+    #aimRing { width: 130px; height: 65px; margin: -32.5px 0 0 -65px; } /* smaller: Gal found it too big on a phone */
+    #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.2px rgba(255,250,235,.75)); }
+    #aimRing .ticks { stroke: rgba(22,20,16,.9); stroke-width: 1.8; fill: none; }
+    #aimRing .stadia { stroke: rgba(22,20,16,.7); stroke-width: 1.6; fill: none; }
+    #aimRing .base { stroke: rgba(22,20,16,.25); stroke-width: 2.5; }
+    #aimRing .arc { stroke: rgba(22,20,16,.85); stroke-width: 2.5; }
+    #aimRing.loading .arc { stroke: #e8892c; }
+    #aimRing.lock .ticks { stroke: #1f8a3a; }
+    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 11px -apple-system, system-ui, sans-serif; color: #2a261e;
+      text-shadow: 0 0 3px rgba(255,250,235,.9); white-space: nowrap; }
+    #gunMark { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+    #gunMark path { stroke: #c0601a; stroke-width: 1.4; fill: none; }
+    #gunMark.lock path { stroke: rgba(22,20,16,.95); }
+    #dial { position: fixed; left: 50%; bottom: 8px; width: 76px; height: 76px; margin-left: -38px; pointer-events: none; z-index: 3; }
+    #dial svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.5)); }
+    #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
+    #dial .hull .body { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
+    #dial .turret circle { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .turret path { stroke: #fffaf0; stroke-width: 2.4; stroke-linecap: round; }
+    #dialSpeed { position: absolute; left: 84px; top: 28px; font: 600 12px -apple-system, system-ui, sans-serif; color: #fffaf0;
+      text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; } #dialSpeed b { font-size: 17px; }
+    #speed { display: none !important; }
+    body.touch.tilt #tiltBar { bottom: 80px; }
+    /* buttons: dark glass, white icon, count underneath, reload ring */
+    body.touch #btns button { border: 1.5px solid rgba(255,250,235,.55); background: rgba(30,26,20,.38); color: #fffaf0; padding: 0;
+      display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    #btns button > svg:not(.rl) { width: 46%; height: 46%; fill: currentColor; }
+    body.touch #btns #btnMg { width: 58px; height: 58px; right: 104px; bottom: 6px; }
+    body.touch #btns #btnSmoke { width: 58px; height: 58px; right: 16px; bottom: 106px; }
+    #btns #btnMg > svg:not(.rl) { height: 42%; width: 13.2%; } /* one round: keep the crop narrow */
+    #btns button .n { position: absolute; bottom: 7px; left: 0; right: 0; font: 600 10px -apple-system, system-ui, sans-serif; text-align: center; }
+    #btns button .rl { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+    #btns button .rl circle { fill: none; stroke: #fffaf0; stroke-width: 2; }
+    body.touch #btns #btnFire { width: 92px; height: 92px; background: rgba(160,60,30,.5); color: #fff; }
+    body.touch #btns #btnFire.wait { background: rgba(30,26,20,.38); color: rgba(255,250,235,.55); }
+    body.touch #btns #btnFire.wait .rl circle { stroke: #ffb35c; }
+    body.touch #btns #btnSmoke.wait { color: rgba(255,250,235,.45); }
+    /* joystick: a faint ring always shows where the left thumb goes */
+    body.touch.started #joy.rest { opacity: .55; }
+    #touchHelp { transition: opacity .8s; } #touchHelp.gone { opacity: 0; }
+    /* small, quiet controls tucked top-left */
+    #soundBtn { width: 32px !important; height: 32px !important; top: 8px !important; left: 10px !important; font-size: 14px !important;
+      border: 1px solid rgba(255,250,235,.45) !important; background: rgba(30,26,20,.35) !important; }
+    body.touch.started #tiltCtl { left: 50px; top: 8px; transform: none; gap: 5px; }
+    #tiltCtl button svg { width: 18px; height: 18px; fill: currentColor; display: block; margin: auto; }
+    #tiltCtl button.off { opacity: .5; background: linear-gradient(135deg, transparent 47%, #fffaf0 47%, #fffaf0 53%, transparent 53%), rgba(30,26,20,.35) !important; }
+    #tiltCtl button { font-size: 11px; padding: 0; width: 32px; height: 32px; border: 1px solid rgba(255,250,235,.45); border-radius: 16px;
+      background: rgba(30,26,20,.35); color: #fffaf0; }
+    body.touch #touchHelp { top: 48px; font-size: 12px; background: rgba(30,26,20,.4); color: #fffaf0; }
+    /* ---- lobby (src/lobby.js) ---- */
+    #lobby { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
+      background: linear-gradient(90deg, rgba(30,26,20,.72) 0%, rgba(30,26,20,.35) 55%, rgba(30,26,20,0) 100%); color: #fffaf0;
+      font-family: -apple-system, system-ui, sans-serif; }
+    #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; left: 7vw; top: 50%; transform: translateY(-50%);
+      max-width: min(560px, 86vw); max-height: 88vh; }
+    #lobby h1 { margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: .18em; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
+    #lobby h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: .08em; }
+    #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 15px; }
+    #lobby button { font: 600 15px -apple-system, system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
+      border: 1px solid rgba(255,250,235,.5); border-radius: 24px; padding: 10px 22px; cursor: pointer; }
+    #lobby button.primary { font-size: 19px; padding: 15px 44px; background: #b4552e; border-color: #e0875f; margin-bottom: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+    #lobby .row { display: flex; gap: 10px; }
+    #lobby label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; opacity: .75; margin: 10px 0 5px; }
+    #lobby .seg { display: flex; gap: 4px; flex-wrap: wrap; } #lobby .seg button { padding: 7px 14px; font-size: 13px; }
+    #lobby .seg button.on { background: #fffaf0; color: #2a241b; }
+    #lobby input[type=range] { width: 240px; accent-color: #e0875f; }
+    #lobby .back { margin-top: 16px; }
+    #lobby .why { margin: 0 0 8px; font-size: 13px; opacity: .85; }
+    #lobby .list { overflow-y: auto; font-size: 12px; line-height: 1.45; padding-right: 8px; }
+    #lobby .item { margin-bottom: 9px; } #lobby .item a { color: #ffcf9e; word-break: break-all; }
+    @media (max-height: 430px) { #lobby .page { max-height: 92vh; } #lobby .sub { margin-bottom: 16px; } #lobby label { margin-top: 6px; } }
+    body.lobby #btns, body.lobby #aimRing, body.lobby #gunMark, body.lobby #dial, body.lobby #joy, body.lobby #tiltCtl, body.lobby #touchHelp,
+    body.lobby #hint, body.lobby #hud, body.lobby #gunStatus, body.lobby #menuBtn, body.lobby #soundBtn, body.lobby #tiltBar, body.lobby #perfChip { display: none !important; }
+    #menuBtn { position: fixed; top: 8px; left: 10px; z-index: 6; width: 32px; height: 32px; border-radius: 50%; padding: 0;
+      border: 1px solid rgba(255,250,235,.45); background: rgba(30,26,20,.35); cursor: pointer; }
+    #menuBtn svg { width: 18px; height: 18px; display: block; margin: auto; } #menuBtn path { stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; }
+    #soundBtn { left: 48px !important; }
+    body.touch.started #tiltCtl { left: 48px; } #tiltCtl, #tiltBar { display: none !important; } /* steering choice lives in Settings */
+    /* keep controls clear of the notch and rounded corners when full screen */
+    #menuBtn { left: calc(10px + env(safe-area-inset-left)) !important; }
+    body.touch #btns { right: calc(14px + env(safe-area-inset-right)) !important; }
+    #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
+    #lobby .page { left: calc(7vw + env(safe-area-inset-left)); }
+    #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>
 <body>
@@ -33,8 +171,16 @@
     <b>W / S</b> drive forward / back<br />
     <b>A / D</b> turn (also on the spot)<br />
     <b>Mouse</b> look around and aim the turret<br />
-    <b>Scroll</b> zoom the camera in and out
+    <b>Scroll</b> zoom the camera in and out<br />
+    <b>Click / Space</b> fire the 120 mm gun<br />
+    <b>Right mouse / F</b> (hold) coaxial machine gun<br />
+    <b>G</b> smoke grenades
   </div>
+  <div id="joy"><i id="joyKnob"></i></div>
+  <div id="touchHelp">Left thumb: drive · Right thumb: look and aim · Buttons: fire</div>
+  <div id="aim"></div>
+  <div id="gunStatus"></div>
+  <div id="btns"><button id="btnSmoke" aria-label="Smoke"></button><button id="btnMg" aria-label="Machine gun"></button><button id="btnFire" aria-label="Fire"></button></div>
   <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
   <script type="module" src="/src/main.js"></script>
 </body>

@@ -1,0 +1,734 @@
+// The Merkava 4's weapons: the 120 mm main gun, the coaxial 7.62 mm machine gun and the smoke grenade launchers.
+// Shells fly on a real ballistic path, land on the sand and explode; everything kicks up the fine powder.
+import { Q } from "./quality.js";
+import {
+  Vector3, Color3, Color4, Matrix, Quaternion, MeshBuilder, StandardMaterial, DynamicTexture, ParticleSystem,
+  PointLight, Mesh, TransformNode, Scalar, Texture,
+} from "@babylonjs/core";
+
+const G = 9.81;
+const CHARGE = 0.32;          // s of wind-up before the shot
+const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
+const RELOAD = 4.5;           // s per round
+const READY_ROUNDS = 10;      // rounds in the ready magazine
+const TOTAL_ROUNDS = 48;
+const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
+const MG_RATE = 11;           // rounds per second
+const MG_SPEED = 820;
+const SMOKE_SALVOS = 3;
+const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
+
+function glowTexture(scene, name, stops) {
+  const S = 128;
+  const t = new DynamicTexture(name, { width: S, height: S }, scene, false);
+  const c = t.getContext();
+  c.clearRect(0, 0, S, S);
+  const g = c.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  for (const [o, col] of stops) g.addColorStop(o, col);
+  c.fillStyle = g; c.fillRect(0, 0, S, S);
+  t.hasAlpha = true; t.update();
+  return t;
+}
+
+function puffTexture(scene) {
+  const S = 128;
+  const t = new DynamicTexture("wpuff", { width: S, height: S }, scene, false);
+  const c = t.getContext();
+  c.clearRect(0, 0, S, S);
+  for (const [x, y, r, a] of [[64, 64, 60, 0.6], [46, 56, 34, 0.4], [82, 70, 32, 0.4], [60, 84, 30, 0.35], [72, 44, 28, 0.35]]) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, S, S);
+  }
+  t.hasAlpha = true; t.update();
+  return t;
+}
+
+// Animated smoke sprite sheet from the Babylon.js asset library (CC BY 4.0, credited in src/credits.js).
+// Real billowing smoke frames look far more natural than a drawn blob.
+let sheetTex = null;
+// effects share their textures: when one burns out it must not throw away the texture the others use
+function keepTexture(ps) {
+  const dispose = ps.dispose.bind(ps);
+  ps.dispose = () => dispose(false);
+}
+function smokePS(name, capacity, scene) {
+  if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+  const ps = new ParticleSystem(name, capacity, scene, null, true);
+  ps.particleTexture = sheetTex;
+  keepTexture(ps);
+  ps.spriteCellWidth = ps.spriteCellHeight = 128;
+  ps.startSpriteCellID = 0; ps.endSpriteCellID = 63;
+  ps.spriteRandomStartCell = true;
+  ps.spriteCellChangeSpeed = 0.25; // slow churn
+  ps.spriteCellLoop = true;
+  // fade far clouds by their own alpha. (Not textureMask: Babylon fills a masked-out texture with solid colour,
+  // which drew far smoke as white squares with dark puffs in them - Gal's screenshot.)
+  ps._fade = 1;
+  const update = ps.updateFunction;
+  ps.updateFunction = (list) => {
+    update(list);
+    if (ps._fade < 0.999) for (const q of list) q.color.a *= ps._fade;
+  };
+  farFade.add(ps); ps.onDisposeObservable.add(() => farFade.delete(ps));
+  return ps;
+}
+// Smoke and dust clouds thin out into the haze with distance. Without this the fog turned a far smoke
+// screen into one flat, solid, sand-coloured dome on the horizon (Gal's "solid circle" bug).
+const farFade = new Set();
+function fadeFarClouds(cam) {
+  for (const ps of farFade) {
+    const e = ps.emitter;
+    if (!e || e.x === undefined) continue;
+    const d = Math.max(0, Vector3.Distance(cam, e.position ?? e) - 40);
+    const f = Math.exp(-Math.pow(d * 0.0065, 2));
+    ps._fade = f * f;
+  }
+}
+
+export class Weapons {
+  constructor(scene, tank, terrain, onKick) {
+    this.scene = scene; this.tank = tank; this.terrain = terrain; this.onKick = onKick;
+    this.puff = puffTexture(scene);
+    if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene); // load now, not on first shot
+    // warm-up: draw each kind of smoke once, out of sight, so its shader is ready before the first shot
+    for (const blend of [ParticleSystem.BLENDMODE_ONEONE, ParticleSystem.BLENDMODE_STANDARD]) {
+      const w = smokePS("warmup", 4, scene);
+      w.emitter = new Vector3(0, -50, 0); w.blendMode = blend;
+      w.manualEmitCount = 2; w.targetStopDuration = 0.5; w.disposeOnStop = true;
+      w.start();
+    }
+    this.flashTex = glowTexture(scene, "flash", [[0, "rgba(255,250,220,1)"], [0.25, "rgba(255,200,90,0.9)"], [0.6, "rgba(255,120,30,0.35)"], [1, "rgba(255,90,0,0)"]]);
+
+    // ---- where the guns are (gun pivot's own coordinates) ----
+    const tip = tank.barrelTip;
+    tip.computeWorldMatrix(true);
+    const bb = tip.getBoundingInfo().boundingBox;
+    const toGun = tank.gun.getWorldMatrix().clone().invert();
+    const muzzleW = new Vector3((bb.minimumWorld.x + bb.maximumWorld.x) / 2, (bb.minimumWorld.y + bb.maximumWorld.y) / 2, bb.maximumWorld.z);
+    this.muzzle = Vector3.TransformCoordinates(muzzleW, toGun);
+    this.coax = this.muzzle.add(new Vector3(-0.34, -0.06, -2.75)); // beside the gun, on the mantlet (gunner's right)
+    this.recoilParts = ["barrel_2", "barrel_tip"].map((n) => scene.getNodeByName(n)).filter(Boolean)
+      .map((m) => ({ m, z: m.position.z, dir: Vector3.TransformNormal(new Vector3(0, 0, 1), m.parent.getWorldMatrix().clone().invert().multiply(tank.gun.getWorldMatrix())).normalize() }));
+    this.recoil = 0;
+
+    // ---- muzzle flashes ----
+    const flashMat = new StandardMaterial("flashMat", scene);
+    flashMat.diffuseTexture = this.flashTex; flashMat.emissiveTexture = this.flashTex; flashMat.opacityTexture = this.flashTex;
+    flashMat.disableLighting = true; flashMat.backFaceCulling = false;
+    flashMat.alphaMode = 1; // additive
+    flashMat.fogEnabled = false;
+    this.flash = MeshBuilder.CreatePlane("muzzleFlash", { size: 1 }, scene);
+    this.flash.material = flashMat; this.flash.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    this.flash.isVisible = false; this.flash.isPickable = false;
+    // spare flashes for impacts and grenade bursts, made up front so firing never has to build meshes
+    this.flashPool = Array.from({ length: 8 }, (_, i) => { const f = this.flash.clone("flash" + i); f.isVisible = false; return f; });
+    this.flashLong = MeshBuilder.CreatePlane("muzzleFlashLong", { width: 1, height: 1 }, scene); // the long tongue of fire
+    this.flashLong.material = flashMat; this.flashLong.parent = tank.gun; this.flashLong.isVisible = false; this.flashLong.isPickable = false;
+    this.flashLong.rotation.x = Math.PI / 2;
+    this.mgFlash = MeshBuilder.CreatePlane("mgFlash", { size: 0.35 }, scene);
+    this.mgFlash.material = flashMat; this.mgFlash.billboardMode = Mesh.BILLBOARDMODE_ALL;
+    this.mgFlash.isVisible = false; this.mgFlash.isPickable = false;
+    this.light = new PointLight("gunLight", Vector3.Zero(), scene);
+    this.light.diffuse = new Color3(1, 0.75, 0.4); this.light.intensity = 0; this.light.range = 60;
+    this.impactLight = new PointLight("impactLight", Vector3.Zero(), scene);
+    this.impactLight.diffuse = new Color3(1, 0.7, 0.35); this.impactLight.intensity = 0; this.impactLight.range = 50;
+    this.flashTime = 0; this.mgFlashTime = 0;
+    this.hull = { x: 0, v: 0, target: 0 }; this.charge = null; this.lastShot = null;
+    this._makeRing(scene);
+
+    // ---- tracers ----
+    const tracerMat = new StandardMaterial("tracerMat", scene);
+    tracerMat.emissiveColor = new Color3(1, 0.5, 0.2); tracerMat.disableLighting = true; tracerMat.fogEnabled = false; // tracers burn bright through the dust
+    this.tracerMesh = MeshBuilder.CreateCylinder("tracer", { height: 1, diameter: 1, tessellation: 5 }, scene);
+    this.tracerMesh.material = tracerMat; this.tracerMesh.isPickable = false;
+    this.tracerMesh.alwaysSelectAsActiveMesh = true;
+    this.tracerMesh.thinInstanceSetBuffer("matrix", new Float32Array(16), 16, false);
+    this.tracerMesh.thinInstanceCount = 0;
+    this.projectiles = [];
+
+    // ---- craters ----
+    const ct = new DynamicTexture("crater", { width: 128, height: 128 }, scene, true);
+    const cc = ct.getContext();
+    cc.clearRect(0, 0, 128, 128);
+    let g = cc.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "rgba(70,58,42,0.65)"); g.addColorStop(0.45, "rgba(95,80,60,0.45)");
+    g.addColorStop(0.7, "rgba(240,232,212,0.35)"); g.addColorStop(1, "rgba(240,232,212,0)");
+    cc.fillStyle = g; cc.fillRect(0, 0, 128, 128);
+    ct.hasAlpha = true; ct.update();
+    const cm = new StandardMaterial("craterMat", scene);
+    cm.diffuseTexture = ct; cm.useAlphaFromDiffuseTexture = true; cm.specularColor = new Color3(0, 0, 0);
+    cm.zOffset = -2; cm.backFaceCulling = false;
+    this.crater = MeshBuilder.CreateGround("crater", { width: 1, height: 1 }, scene);
+    this.crater.material = cm; this.crater.isPickable = false; this.crater.alwaysSelectAsActiveMesh = true;
+    this.craterBuf = new Float32Array(16 * 60);
+    const hidden = Matrix.Translation(0, -1000, 0);
+    for (let i = 0; i < 60; i++) hidden.copyToArray(this.craterBuf, i * 16);
+    this.crater.thinInstanceSetBuffer("matrix", this.craterBuf, 16, false);
+    this.nextCrater = 0;
+
+    // ---- smoke grenades in flight ----
+    const gm = new StandardMaterial("grenadeMat", scene);
+    gm.diffuseColor = new Color3(0.3, 0.32, 0.25);
+    this.grenadeMesh = MeshBuilder.CreateSphere("grenade", { diameter: 0.12, segments: 4 }, scene);
+    this.grenadeMesh.material = gm; this.grenadeMesh.isVisible = false;
+    this.grenades = [];
+    // burning phosphorus pellets from the smoke grenades
+    const pelMat = new StandardMaterial("pelletMat", scene);
+    pelMat.emissiveColor = new Color3(1, 0.95, 0.8); pelMat.disableLighting = true; pelMat.fogEnabled = false;
+    this.pelletMesh = MeshBuilder.CreateSphere("pellet", { diameter: 1, segments: 3 }, scene);
+    this.pelletMesh.material = pelMat; this.pelletMesh.isPickable = false; this.pelletMesh.alwaysSelectAsActiveMesh = true;
+    this.pelletMesh.thinInstanceSetBuffer("matrix", new Float32Array(16), 16, false);
+    this.pelletMesh.thinInstanceCount = 0;
+    this.pellets = []; this._pm = new Matrix();
+
+    // ---- state the HUD shows ----
+    this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS;
+    this.reload = 0; this.refill = 0;
+    this.mgAmmo = 3000; this.mgCooldown = 0; this.mgCount = 0;
+    this.smoke = SMOKE_SALVOS; this.smokeCooldown = 0;
+    this.shake = 0;
+  }
+
+  // ---------- helpers ----------
+  _gunWorld(local) { return Vector3.TransformCoordinates(local, this.tank.gun.getWorldMatrix()); }
+  _gunDir() { return Vector3.TransformNormal(new Vector3(0, 0, 1), this.tank.gun.getWorldMatrix()).normalize(); }
+
+  // where a shell fired now would land (for the aiming marker)
+  predictImpact() {
+    let p = this._gunWorld(this.muzzle), v = this._gunDir().scale(SHELL_SPEED);
+    const dt = 0.01;
+    for (let t = 0; t < 4; t += dt) {
+      const q = p.add(v.scale(dt));
+      v.y -= G * dt;
+      if (q.y <= this.terrain.heightAt(q.x, q.z)) return q;
+      p = q;
+    }
+    return null;
+  }
+
+  // ---------- main gun ----------
+  canFire() { return this.reload <= 0 && this.ready > 0; }
+  // Firing is staged like an anime action beat (Gal's direction: dramatised action):
+  //   1. wind-up, about a third of a second: the tank leans a touch forward and the dusty air round
+  //      the muzzle is sucked in towards it in streaks
+  //   2. release: flash, blast ring, the tank slams back on its suspension
+  //   3. the shell spirals out through the dust wall, opening a tunnel that slowly closes behind it
+  // (A real Merkava fires instantly, and its fin-stabilised round spins only slowly. Kept dramatic on purpose.)
+  fire() {
+    if (!this.canFire() || this.charge) return false;
+    this.charge = { t: 0, dur: CHARGE };
+    this.hull.target = 0.06; // lean in
+    this._suckIn();
+    window.__game?.sound?.charge?.();
+    return true;
+  }
+
+  _release() {
+    this.charge = null;
+    this.ready--; this.reload = RELOAD;
+    const m = this._gunWorld(this.muzzle), dir = this._gunDir();
+    this.hull.target = 0; this.hull.v -= 2.6; // slammed back by the blast
+    this._ring(m.add(dir.scale(1.5)), dir);
+    this.lastShot = { start: m.clone(), dir: dir.clone(), t: 0 };
+    this.projectiles.push({ p: m.clone(), v: dir.scale(SHELL_SPEED), life: 5, big: true });
+    // flash, light, recoil, blast
+    this.flashTime = 0.09;
+    this.flash.position.copyFrom(m.add(dir.scale(1.2)));
+    this.light.position.copyFrom(m.add(dir.scale(4)).add(new Vector3(0, -0.6, 0))); this.light.intensity = 18; // the fireball lights the sand and hull orange
+    this.light.range = 85;
+    this.recoil = 1;
+    this.shake = Math.max(this.shake, 0.35);
+    this.onKick?.(1);
+    window.__game?.sound?.cannon();
+    this._fireball(m, dir);
+    this._muzzleBlast(m, dir);
+    this._wisps();
+    if (this.ready === 0 && this.stowed > 0) this.refill = MAG_REFILL;
+    return true;
+  }
+
+  // write instance matrices into a reused buffer (grows only when needed) instead of a new one every frame
+  _fill(mesh, key, list) {
+    let arr = this[key];
+    if (!arr || arr.length < list.length) {
+      arr = this[key] = new Float32Array(Math.max(16 * 64, list.length * 2));
+      mesh.thinInstanceSetBuffer("matrix", arr, 16, false);
+    }
+    if (list.length === 0 && mesh.thinInstanceCount === 0) return;
+    arr.set(list);
+    mesh.thinInstanceCount = list.length / 16;
+    mesh.thinInstanceBufferUpdated("matrix");
+  }
+
+  // Air drawn into the muzzle: streaks of dust from a few metres round, rushing in and vanishing at it.
+  _suckIn() {
+    const s = this.scene, m = this._gunWorld(this.muzzle);
+    const ps = new ParticleSystem("suckIn", 400, s);
+    keepTexture(ps);
+    ps.particleTexture = this.puff;
+    ps.emitter = m;
+    ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED; // drawn as streaks along their motion
+    ps.startPositionFunction = (wm, pos) => {
+      const r = 2.5 + Math.random() * 4, a = Math.random() * Math.PI * 2, b = Math.acos(Math.random() * 2 - 1);
+      pos.set(m.x + r * Math.sin(b) * Math.cos(a), m.y + r * Math.cos(b) * 0.6, m.z + r * Math.sin(b) * Math.sin(a));
+    };
+    ps.startDirectionFunction = (wm, dir, p) => { // arrive at the muzzle as the charge ends
+      const life = Math.max(0.05, CHARGE - (this.charge?.t || 0));
+      p.lifeTime = life;
+      dir.copyFrom(m.subtract(p.position).scaleInPlace(1 / life));
+    };
+    ps.minEmitPower = ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(0.95, 0.9, 0.8, 0)); ps.addColorGradient(0.3, new Color4(0.98, 0.94, 0.85, 0.7));
+    ps.addColorGradient(1, new Color4(1, 0.97, 0.9, 0.2));
+    ps.minSize = 0.06; ps.maxSize = 0.14; ps.minScaleY = 3; ps.maxScaleY = 6;
+    ps.minLifeTime = ps.maxLifeTime = CHARGE;
+    ps.emitRate = 700 * Q.particles; ps.targetStopDuration = CHARGE * 0.85; ps.disposeOnStop = true;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+  }
+
+  // The shell's wake: dust spun round its path in a corkscrew, thrown outwards.
+  _swirl(a, b, travel) {
+    if (!this.swirlPS) {
+      const ps = this.swirlPS = smokePS("shellSwirl", 1500, this.scene);
+      ps.emitter = new Vector3();
+      ps.addColorGradient(0, new Color4(1.0, 0.95, 0.85, 0)); ps.addColorGradient(0.08, new Color4(1.0, 0.95, 0.86, 0.45));
+      ps.addColorGradient(1, new Color4(0.95, 0.9, 0.8, 0));
+      ps.addSizeGradient(0, 0.6); ps.addSizeGradient(1, 4);
+      ps.minLifeTime = 1.2; ps.maxLifeTime = 2.6;
+      ps.minEmitPower = ps.maxEmitPower = 1;
+      ps.addDragGradient(0, 0.4); ps.addDragGradient(1, 0.95);
+      ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      ps.emitRate = 0;
+      ps.startPositionFunction = (wm, pos, p) => {
+        const sg = this._seg, t = Math.random();
+        const d = Vector3.Lerp(sg.a, sg.b, t), along = sg.travel - (1 - t) * sg.len;
+        const ang = along * 0.35; // one turn about every 18 m
+        const u = sg.u, v = sg.v, r = 0.5;
+        pos.copyFrom(d.add(u.scale(Math.cos(ang) * r)).add(v.scale(Math.sin(ang) * r)));
+        p._swirl = { u, v, ang };
+      };
+      ps.startDirectionFunction = (wm, dir, p) => { // round the path and outwards: the corkscrew opens up
+        const { u, v, ang } = p._swirl;
+        const out = u.scale(Math.cos(ang)).add(v.scale(Math.sin(ang)));
+        const tan = u.scale(-Math.sin(ang)).add(v.scale(Math.cos(ang)));
+        dir.copyFrom(out.scale(5).add(tan.scale(9)));
+      };
+      ps.start();
+    }
+    const dir = b.subtract(a), len = dir.length();
+    if (len < 1e-3) return;
+    dir.scaleInPlace(1 / len);
+    const u = Vector3.Cross(dir, Vector3.Up()).normalize(), v = Vector3.Cross(u, dir).normalize();
+    this._seg = { a, b, len, travel, u, v };
+    if (travel < 350) this.swirlPS.manualEmitCount = Math.round(Math.min(len, 40) * 4 * Q.particles);
+  }
+
+  // Anime-style blast ring: a bright disc-shaped ring bursting out round the muzzle, across the shot.
+  _makeRing(scene) {
+    const S = 128, tex = new DynamicTexture("ringTex", { width: S, height: S }, scene, false), c = tex.getContext();
+    const g = c.createRadialGradient(S / 2, S / 2, S * 0.28, S / 2, S / 2, S / 2);
+    g.addColorStop(0, "rgba(255,248,230,0)"); g.addColorStop(0.55, "rgba(255,246,225,0.9)"); g.addColorStop(0.75, "rgba(255,240,215,0.35)"); g.addColorStop(1, "rgba(255,240,215,0)");
+    c.fillStyle = g; c.fillRect(0, 0, S, S); tex.hasAlpha = true; tex.update();
+    this.rings = [0, 1].map((i) => {
+      const mat = new StandardMaterial("ringMat" + i, scene); // one each (own fade), sharing the texture
+      mat.diffuseTexture = tex; mat.useAlphaFromDiffuseTexture = true; mat.disableLighting = true;
+      mat.emissiveColor = new Color3(1, 1, 1); mat.backFaceCulling = false; mat.disableDepthWrite = true;
+      const r = MeshBuilder.CreatePlane("blastRing" + i, { size: 1 }, scene);
+      r.material = mat; r.isPickable = false;
+      r.position.y = -1000; // parked out of sight when idle (kept "visible" so it is compiled before the first shot)
+      return r;
+    });
+  }
+  _ring(pos, dir) {
+    const s = this.scene;
+    this.rings.forEach((r, i) => {
+      r.position.copyFrom(pos.add(dir.scale(i * 2.5)));
+      r.lookAt(r.position.add(dir)); // face along the shot
+      let t = -i * 0.03;
+      const o = s.onBeforeRenderObservable.add(() => {
+        t += s.getEngine().getDeltaTime() / 1000;
+        const k = Math.max(0, t) / 0.32;
+        r.scaling.setAll(1 + Math.pow(k, 0.5) * (i ? 9 : 14));
+        r.material.alpha = Math.max(0, 1 - k) * (i ? 0.6 : 0.9);
+        if (k >= 1) { r.position.y = -1000; s.onBeforeRenderObservable.remove(o); }
+      });
+    });
+  }
+
+  // show a spare flash for a moment: it fades out over `fade` seconds, growing by `grow` per second
+  _pooledFlash(pos, size, fade, grow = 0) {
+    const f = this.flashPool.find((x) => !x.isVisible);
+    if (!f) return;
+    f.position.copyFrom(pos); f.scaling.setAll(size); f.visibility = 1; f.isVisible = true;
+    const s = this.scene;
+    let t = 0;
+    const o = s.onBeforeRenderObservable.add(() => {
+      t += s.getEngine().getDeltaTime() / 1000;
+      f.scaling.setAll(size + t * grow); f.visibility = Math.max(0, 1 - t / fade);
+      if (t > fade + 0.03) { s.onBeforeRenderObservable.remove(o); f.isVisible = false; }
+    });
+  }
+
+  // From Gal's slow-motion video: a faint grey-pink puff leaves the muzzle first, then a huge white-yellow
+  // fireball (about twice the tank's height) rolls forward and down to the sand, turns orange and dies into
+  // grey-brown smoke within ~0.8 s.
+  _fireball(m, dir) {
+    const s = this.scene;
+    // precursor gas puff, pushed out just ahead of the flame
+    const pre = smokePS("precursor", 30, s);
+    pre.emitter = m.add(dir.scale(1.5));
+    pre.minEmitBox = pre.maxEmitBox = Vector3.Zero();
+    pre.direction1 = dir.scale(10).add(new Vector3(-1, -0.5, -1)); pre.direction2 = dir.scale(16).add(new Vector3(1, 0.8, 1));
+    pre.minEmitPower = pre.maxEmitPower = 1;
+    pre.addColorGradient(0, new Color4(1.15, 1.02, 1.0, 0.55)); pre.addColorGradient(1, new Color4(1.1, 1.05, 1.0, 0));
+    pre.addSizeGradient(0, 1.2); pre.addSizeGradient(1, 5);
+    pre.minLifeTime = 0.6; pre.maxLifeTime = 1.1;
+    pre.addDragGradient(0, 0.8); pre.addDragGradient(1, 0.98);
+    pre.manualEmitCount = Math.round(14 * Q.particles); pre.disposeOnStop = true; pre.targetStopDuration = 0.1;
+    pre.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    pre.start();
+    // the fireball: additive billows that bloom forward and spill down onto the sand
+    const fb = smokePS("fireball", 120, s);
+    fb.emitter = m.add(dir.scale(1.2));
+    fb.minEmitBox = new Vector3(-0.4, -0.4, -0.4); fb.maxEmitBox = new Vector3(0.4, 0.4, 0.4);
+    fb.direction1 = dir.scale(4).add(new Vector3(-7, -5, -7)); fb.direction2 = dir.scale(24).add(new Vector3(7, 1.5, 7)); // a wide, low bloom, not a ball
+    fb.minEmitPower = fb.maxEmitPower = 1;
+    // drawn as solid glowing billows (not additive: stacked additive puffs merged into one flat white disc)
+    fb.addColorGradient(0, new Color4(2.6, 2.3, 1.7, 0.95));    // white-yellow core
+    fb.addColorGradient(0.18, new Color4(2.4, 1.5, 0.6, 0.9));  // yellow-orange
+    fb.addColorGradient(0.5, new Color4(1.6, 0.75, 0.3, 0.7));  // orange, darkening
+    fb.addColorGradient(0.8, new Color4(0.95, 0.82, 0.7, 0.4)); // into grey-brown smoke
+    fb.addColorGradient(1, new Color4(0.9, 0.82, 0.72, 0));
+    fb.addSizeGradient(0, 1.2); fb.addSizeGradient(0.35, 4.2); fb.addSizeGradient(1, 6.5);
+    fb.minLifeTime = 0.45; fb.maxLifeTime = 0.9;
+    fb.addDragGradient(0, 0.75); fb.addDragGradient(0.3, 0.97); fb.addDragGradient(1, 0.99);
+    fb.gravity = new Vector3(0, -6, 0); // rolls down toward the ground as in the frames
+    fb.spriteCellChangeSpeed = 1.6;
+    fb.manualEmitCount = Math.round(70 * Math.max(0.5, Q.particles)); fb.disposeOnStop = true; fb.targetStopDuration = 0.15;
+    fb.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    fb.start();
+    // a short line of bright cores along the blast to give the first frames their punch
+    for (let i = 0; i < 3; i++) this._pooledFlash(m.add(dir.scale(2 + i * 2.6)).add(new Vector3(0, -0.25 * i, 0)), 3.5 + i * 1.3, 0.16 + i * 0.05, 12);
+  }
+
+  // Grey gas keeps curling out of the muzzle for a few seconds after the shot (bore evacuator venting).
+  _wisps() {
+    const s = this.scene;
+    const ps = smokePS("wisps", 70, s);
+    const at = this._gunWorld(this.muzzle).clone();
+    ps.emitter = at;
+    ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
+    ps.direction1 = new Vector3(-0.3, 0.4, -0.3); ps.direction2 = new Vector3(0.3, 1.1, 0.3);
+    ps.minEmitPower = ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(0.95, 0.92, 0.88, 0.45)); ps.addColorGradient(1, new Color4(1.05, 1.02, 0.98, 0));
+    ps.addSizeGradient(0, 0.3); ps.addSizeGradient(1, 2.2);
+    ps.minLifeTime = 1.5; ps.maxLifeTime = 2.8;
+    ps.gravity = WIND.scale(0.6).add(new Vector3(0, 0.4, 0));
+    ps.emitRate = 18 * Q.particles; ps.disposeOnStop = true; ps.targetStopDuration = 2.6;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+    let t = 0;
+    const o = s.onBeforeRenderObservable.add(() => {
+      t += s.getEngine().getDeltaTime() / 1000;
+      at.copyFrom(this._gunWorld(this.muzzle)); // stays on the muzzle as the turret moves
+      ps.emitRate = 18 * Q.particles * Math.max(0, 1 - t / 2.6);
+      if (t > 2.7) s.onBeforeRenderObservable.remove(o);
+    });
+  }
+
+  _muzzleBlast(m, dir) {
+    const s = this.scene;
+    // smoke and gas from the muzzle
+    const ps = smokePS("blast", 160, s);
+    ps.emitter = m.clone();
+    ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
+    ps.direction1 = dir.scale(2).add(new Vector3(-1.5, 0.3, -1.5)); ps.direction2 = dir.scale(7).add(new Vector3(1.5, 1.5, 1.5));
+    ps.minEmitPower = 0.8; ps.maxEmitPower = 1.6;
+    ps.addColorGradient(0, new Color4(0.85, 0.78, 0.7, 0.0)); ps.addColorGradient(0.08, new Color4(0.9, 0.82, 0.72, 0.75)); ps.addColorGradient(1, new Color4(1.12, 1.07, 1.0, 0)); // the fireball dies into grey-brown smoke
+    ps.addSizeGradient(0, 1.5); ps.addSizeGradient(1, 8);
+    ps.minLifeTime = 2.5; ps.maxLifeTime = 6;
+    ps.addDragGradient(0, 0.5); ps.addDragGradient(0.2, 0.9); ps.addDragGradient(1, 0.98);
+    ps.gravity = WIND.scale(0.5).add(new Vector3(0, 0.3, 0));
+    ps.manualEmitCount = Math.round((90) * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.3;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+    // the blast pressure blows the powder off the ground in a ring around and in front of the tank
+    const ground = new Vector3(m.x, this.terrain.heightAt(m.x, m.z) + 0.3, m.z).add(new Vector3(dir.x, 0, dir.z).scale(-1.5));
+    const pd = smokePS("blastDust", 260, s);
+    pd.emitter = ground;
+    pd.minEmitBox = new Vector3(-2.5, 0, -2.5); pd.maxEmitBox = new Vector3(2.5, 0.4, 2.5);
+    pd.direction1 = new Vector3(-5, 0.4, -5).add(dir.scale(1)); pd.direction2 = new Vector3(5, 2.2, 5).add(dir.scale(6));
+    pd.minEmitPower = 0.7; pd.maxEmitPower = 1.3;
+    pd.addColorGradient(0, new Color4(1.13, 1.05, 0.90, 0.0)); pd.addColorGradient(0.06, new Color4(1.13, 1.05, 0.90, 0.75));
+    pd.addColorGradient(0.5, new Color4(1.17, 1.11, 0.97, 0.45)); pd.addColorGradient(1, new Color4(1.22, 1.16, 1.05, 0));
+    pd.addSizeGradient(0, 2); pd.addSizeGradient(0.3, 7); pd.addSizeGradient(1, 13);
+    pd.minLifeTime = 6; pd.maxLifeTime = 12;
+    pd.addDragGradient(0, 0.4); pd.addDragGradient(0.2, 0.9); pd.addDragGradient(1, 0.98);
+    pd.gravity = WIND.scale(0.2).add(new Vector3(0, 0.06, 0)).add(dir.scale(-0.9)); // the video: the dust cloud sweeps back along the hull, then drifts off
+    pd.manualEmitCount = Math.round((190) * Q.particles); pd.disposeOnStop = true; pd.targetStopDuration = 0.4;
+    pd.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    pd.start();
+  }
+
+  _explode(p, big) {
+    const s = this.scene;
+    window.__game?.sound?.impact(p, big);
+    if (big) {
+      // flash
+      this._pooledFlash(p.add(new Vector3(0, 1.2, 0)), 9, 0.18, 30);
+      // one light kept for all impacts: adding a new light would make every material rebuild its shader (a stutter)
+      const l = this.impactLight;
+      l.position.copyFrom(p.add(new Vector3(0, 3, 0)));
+      let t = 0;
+      if (this._impactObs) s.onBeforeRenderObservable.remove(this._impactObs);
+      this._impactObs = s.onBeforeRenderObservable.add(() => {
+        t += s.getEngine().getDeltaTime() / 1000;
+        l.intensity = Math.max(0, 25 * (1 - t / 0.3));
+        if (t > 0.35) { l.intensity = 0; s.onBeforeRenderObservable.remove(this._impactObs); this._impactObs = null; }
+      });
+    }
+    // fountain of sand and dust
+    const n = big ? 1 : 0.2;
+    const ps = smokePS("impact", big ? 420 : 40, s);
+    ps.emitter = p.clone();
+    ps.minEmitBox = new Vector3(-0.6, 0, -0.6).scale(n * 2); ps.maxEmitBox = new Vector3(0.6, 0.5, 0.6).scale(n * 2);
+    ps.direction1 = new Vector3(-4, 10, -4).scale(n > 0.5 ? 1 : 0.4); ps.direction2 = new Vector3(4, 22, 4).scale(n > 0.5 ? 1 : 0.4);
+    ps.minEmitPower = 0.6; ps.maxEmitPower = 1.6;
+    ps.addColorGradient(0, new Color4(0.81, 0.72, 0.59, 0.9)); ps.addColorGradient(0.2, new Color4(1.07, 0.99, 0.85, 0.7));
+    ps.addColorGradient(1, new Color4(1.17, 1.12, 1.01, 0));
+    ps.addSizeGradient(0, big ? 2 : 0.4); ps.addSizeGradient(1, big ? 14 : 1.8);
+    ps.minLifeTime = big ? 3 : 0.8; ps.maxLifeTime = big ? 9 : 1.8;
+    ps.addDragGradient(0, 0.1); ps.addDragGradient(1, 0.9);
+    ps.gravity = new Vector3(WIND.x, big ? -3 : -6, WIND.z);
+    ps.manualEmitCount = Math.round((big ? 260 : 18) * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.5;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+    if (!big) return;
+    // dark clods thrown out
+    const pc = new ParticleSystem("clods", 120, s);
+    pc.particleTexture = this.puff; pc.emitter = p.clone(); keepTexture(pc);
+    pc.direction1 = new Vector3(-9, 12, -9); pc.direction2 = new Vector3(9, 20, 9);
+    pc.minEmitPower = 0.5; pc.maxEmitPower = 1;
+    pc.color1 = new Color4(0.35, 0.3, 0.24, 1); pc.color2 = new Color4(0.45, 0.38, 0.3, 1); pc.colorDead = new Color4(0.45, 0.38, 0.3, 0);
+    pc.minSize = 0.15; pc.maxSize = 0.45; pc.minLifeTime = 1.5; pc.maxLifeTime = 2.5;
+    pc.gravity = new Vector3(0, -G, 0);
+    pc.manualEmitCount = Math.round((80) * Q.particles); pc.disposeOnStop = true; pc.targetStopDuration = 0.3;
+    pc.start();
+    // crater left in the sand
+    const size = 4.5 + Math.random();
+    Matrix.ComposeToRef(new Vector3(size, 1, size), Quaternion.RotationAxis(Vector3.Up(), Math.random() * 6.3),
+      new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
+    this.nextCrater = (this.nextCrater + 1) % 60;
+    this.crater.thinInstanceBufferUpdated("matrix");
+    const cam = s.activeCamera;
+    if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5);
+  }
+
+  // ---------- coaxial machine gun ----------
+  _mgShot() {
+    const m = this._gunWorld(this.coax), dir = this._gunDir();
+    // a little spread, like a real machine gun on a moving tank
+    const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
+    const v = dir.add(spread).normalize().scale(MG_SPEED);
+    this.mgCount++;
+    this.projectiles.push({ p: m.clone(), v, life: 3, big: false, tracer: this.mgCount % 3 === 0 }); // every third round a tracer
+    this.mgFlashTime = 0.04;
+    this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
+    this.mgAmmo--;
+    window.__game?.sound?.mg();
+  }
+
+  // ---------- smoke grenades ----------
+  fireSmoke() {
+    if (this.smoke <= 0 || this.smokeCooldown > 0) return false;
+    this.smoke--; this.smokeCooldown = 3;
+    window.__game?.sound?.smoke(); // one salvo of six grenades
+    const tm = this.tank.turret.getWorldMatrix();
+    for (let i = 0; i < 6; i++) {
+      const side = i < 3 ? 1 : -1, k = i % 3;
+      const yaw = side * (0.18 + k * 0.22); // a fan across the front of the turret
+      const from = Vector3.TransformCoordinates(new Vector3(side * 1.1, 1.3, 0.6), tm);
+      const d = Vector3.TransformNormal(new Vector3(Math.sin(yaw), 0, Math.cos(yaw)), tm).normalize();
+      const g = this.grenadeMesh.createInstance("gren");
+      g.position.copyFrom(from);
+      this.grenades.push({ g, p: from, v: d.scale(30).add(new Vector3(0, 6.5, 0)), t: 0, fuse: 0.92 + Math.random() * 0.16 });
+    }
+    return true;
+  }
+
+  // How a tank smoke grenade works: a small charge throws it 30-40 m out; about a second later it bursts
+  // a few metres above the ground and scatters dozens of burning phosphorus pellets in a dome. Each pellet
+  // burns white-hot and trails thick white smoke as it falls, and keeps smoking on the ground for a while.
+  // Within two or three seconds the trails merge into a white wall that hides the tank, then slowly drifts
+  // away on the wind and thins out over about a minute.
+  _smokeBurst(p) {
+    const s = this.scene;
+    // the burst flash
+    this._pooledFlash(p, 3, 0.12);
+    // burning pellets thrown out in a dome
+    const pellets = [];
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, up = Math.random() * 0.7 - 0.1; // mostly outwards and down
+      const sp = 6 + Math.random() * 7;
+      pellets.push({
+        p: p.clone(),
+        v: new Vector3(Math.cos(a) * (1 - up * 0.6), up, Math.sin(a) * (1 - up * 0.6)).normalize().scale(sp),
+        burn: 6 + Math.random() * 6, landed: false,
+      });
+    }
+    this.pellets.push(...pellets);
+    // white smoke pouring from every pellet, in the air and on the ground
+    const trail = smokePS("wpTrail", 600, s); // ~45 a second for 11 s, most still alive at the end
+    trail.emitter = p.clone();
+    trail.startPositionFunction = (wm, pos) => {
+      const alive = pellets.filter((q) => q.burn > 0);
+      const q = alive.length ? alive[(Math.random() * alive.length) | 0] : pellets[0];
+      pos.copyFrom(q.p);
+      if (q.landed) pos.y += 0.6; // smoke from pellets on the ground starts a little above the sand
+    };
+    trail.direction1 = new Vector3(-0.4, 0.2, -0.4); trail.direction2 = new Vector3(0.4, 0.9, 0.4);
+    trail.minEmitPower = 0.3; trail.maxEmitPower = 0.9;
+    trail.addColorGradient(0, new Color4(1.70, 1.70, 1.70, 0.0)); trail.addColorGradient(0.03, new Color4(1.65, 1.65, 1.63, 0.55));
+    trail.addColorGradient(0.6, new Color4(1.60, 1.60, 1.58, 0.35)); trail.addColorGradient(1, new Color4(1.58, 1.58, 1.56, 0));
+    trail.addSizeGradient(0, 3); trail.addSizeGradient(0.1, 12); trail.addSizeGradient(1, 30);
+    trail.minLifeTime = 25; trail.maxLifeTime = 45;
+    trail.emitRate = 45 * Q.particles;
+    trail.addDragGradient(0, 0.6); trail.addDragGradient(1, 0.98);
+    trail.gravity = WIND.scale(0.4).add(new Vector3(0, 0.12, 0)); // hot smoke rises a little, then drifts away
+    trail.minAngularSpeed = -0.25; trail.maxAngularSpeed = 0.25;
+    trail.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    trail.targetStopDuration = 11; trail.disposeOnStop = true;
+    trail.start();
+    // a dense puff right at the burst point
+    const core = smokePS("wpCore", 120, s);
+    core.emitter = p.clone();
+    core.minEmitBox = new Vector3(-0.5, -0.5, -0.5); core.maxEmitBox = new Vector3(0.5, 0.5, 0.5);
+    core.direction1 = new Vector3(-3, -1, -3); core.direction2 = new Vector3(3, 3, 3);
+    core.minEmitPower = 1; core.maxEmitPower = 2;
+    core.addColorGradient(0, new Color4(1.70, 1.70, 1.70, 0.95)); core.addColorGradient(1, new Color4(1.60, 1.60, 1.58, 0));
+    core.addSizeGradient(0, 5); core.addSizeGradient(1, 24);
+    core.minLifeTime = 18; core.maxLifeTime = 30;
+    core.addDragGradient(0, 0.5); core.addDragGradient(1, 0.98);
+    core.gravity = WIND.scale(0.4).add(new Vector3(0, 0.1, 0));
+    core.manualEmitCount = Math.round((80) * Q.particles); core.targetStopDuration = 0.3; core.disposeOnStop = true;
+    core.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    core.start();
+  }
+
+  // ---------- every frame ----------
+  update(dt, mgHeld) {
+    const cam = this.scene.activeCamera;
+    if (cam) fadeFarClouds(cam.globalPosition);
+    if (this.charge && (this.charge.t += dt) >= this.charge.dur) this._release();
+    if (this.lastShot) this.lastShot.t += dt;
+    // the hull rides forward and back on its suspension (metres along the gun's direction)
+    for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) {
+      const h = this.hull, d = dt / n;
+      h.v += ((h.target - h.x) * 90 - h.v * 9) * d; h.x += h.v * d;
+    }
+    // main gun reload and magazine refill
+    if (this.reload > 0) this.reload = Math.max(0, this.reload - dt);
+    if (this.refill > 0) {
+      this.refill -= dt;
+      if (this.refill <= 0) { const n = Math.min(READY_ROUNDS, this.stowed); this.ready += n; this.stowed -= n; this.refill = 0; }
+    }
+    if (this.smokeCooldown > 0) this.smokeCooldown -= dt;
+
+    // machine gun
+    this.mgCooldown -= dt;
+    if (mgHeld && this.mgAmmo > 0) {
+      while (this.mgCooldown <= 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
+    } else if (this.mgCooldown < 0) this.mgCooldown = 0;
+
+    // barrel recoil: slams back, then runs out again
+    if (this.recoil > 0) this.recoil = Math.max(0, this.recoil - dt * 1.6);
+    const back = this.recoil > 0.9 ? (1 - this.recoil) / 0.1 : this.recoil / 0.9; // 0..1
+    for (const r of this.recoilParts) r.m.position.z = r.z - r.dir.z * back * 0.43; // MG253 recoils 430 mm
+
+    // flashes
+    this.flashTime -= dt;
+    this.flash.isVisible = this.flashLong.isVisible = this.flashTime > 0;
+    if (this.flashTime > 0) {
+      const k = this.flashTime / 0.09;
+      this.flash.scaling.setAll(3.2 * (0.6 + k));
+      this.flashLong.scaling.set(1.4 * k + 0.4, 5 * k + 1, 1);
+      this.flashLong.position.copyFrom(this.muzzle.add(new Vector3(0, 0, 2.2 * k + 0.6)));
+    }
+    this.light.intensity = Math.max(0, this.light.intensity - dt * (this.light.intensity > 6 ? 30 : 14)); // glow lingers ~0.6 s like the video
+    this.mgFlashTime -= dt;
+    this.mgFlash.isVisible = this.mgFlashTime > 0;
+    if (this.mgFlash.isVisible) this.mgFlash.rotation.z = Math.random() * 6.3;
+
+    // shells and bullets
+    const live = [];
+    const buf = [];
+    const mtx = new Matrix();
+    for (const pr of this.projectiles) {
+      const next = pr.p.add(pr.v.scale(dt));
+      pr.v.y -= G * dt;
+      pr.life -= dt;
+      const gy = this.terrain.heightAt(next.x, next.z);
+      if (next.y <= gy) {
+        // find the crossing point between this frame and the last
+        const a = pr.p.y - this.terrain.heightAt(pr.p.x, pr.p.z), b = next.y - gy;
+        const t = a / Math.max(1e-6, a - b);
+        const hit = Vector3.Lerp(pr.p, next, Scalar.Clamp(t, 0, 1));
+        hit.y = this.terrain.heightAt(hit.x, hit.z);
+        this._explode(hit, pr.big);
+        if (pr.big && this.lastShot) this.lastShot.len = Vector3.Distance(this.lastShot.start, hit);
+        continue;
+      }
+      if (pr.big) this._swirl(pr.p, next, pr.travel = (pr.travel || 0) + Vector3.Distance(pr.p, next));
+      pr.p = next;
+      if (pr.life <= 0) continue;
+      live.push(pr);
+      if (pr.big || pr.tracer) {
+        const len = pr.big ? 8 : 6, w = pr.big ? 0.12 : 0.08;
+        const dir = pr.v.normalizeToNew();
+        const q = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, dir, new Quaternion());
+        Matrix.ComposeToRef(new Vector3(w, len, w), q, pr.p.subtract(dir.scale(len / 2)), mtx);
+        buf.push(...mtx.m);
+      }
+    }
+    this.projectiles = live;
+    this._fill(this.tracerMesh, "_tracerArr", buf);
+
+    // smoke grenades: arc out and burst
+    this.grenades = this.grenades.filter((gr) => {
+      gr.t += dt;
+      gr.v.y -= G * dt;
+      gr.p.addInPlace(gr.v.scale(dt));
+      gr.g.position.copyFrom(gr.p);
+      const gy = this.terrain.heightAt(gr.p.x, gr.p.z);
+      if (gr.t > gr.fuse || (gr.t > 0.2 && gr.p.y < gy + 2.5)) { // fuses differ slightly, so they don't all burst at once // time fuse: bursts about a second out, a few metres up
+        this._smokeBurst(new Vector3(gr.p.x, Math.max(gy + 2.5, gr.p.y), gr.p.z));
+        gr.g.dispose();
+        return false;
+      }
+      return true;
+    });
+
+    // burning pellets: fall, land, keep burning on the sand
+    const pb = [];
+    this.pellets = this.pellets.filter((q) => {
+      q.burn -= dt;
+      if (q.burn <= 0) return false;
+      if (!q.landed) {
+        q.v.y -= G * dt;
+        q.v.scaleInPlace(1 - 0.6 * dt); // air drag
+        q.p.addInPlace(q.v.scale(dt));
+        const gy = this.terrain.heightAt(q.p.x, q.p.z);
+        if (q.p.y <= gy + 0.05) { q.p.y = gy + 0.05; q.landed = true; }
+      }
+      const glow = Math.min(1, q.burn / 2) * (q.landed ? 0.55 : 1) * (0.85 + Math.random() * 0.3);
+      Matrix.ComposeToRef(new Vector3(glow, glow, glow).scale(0.22), Quaternion.Identity(), q.p, this._pm);
+      pb.push(...this._pm.m);
+      return true;
+    });
+    this._fill(this.pelletMesh, "_pelletArr", pb);
+
+    this.shake = Math.max(0, this.shake - dt * 1.4);
+  }
+}

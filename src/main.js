@@ -1,22 +1,37 @@
 import {
   Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight,
-  UniversalCamera, Quaternion, Scalar, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial,
+  UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial, DynamicTexture,
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
-import { TrackDust, TrackMarks, airDust, makeBlobShadow } from "./effects.js";
+import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
+import { AirDust } from "./airdust.js";
+import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
+import { Weapons } from "./weapons.js";
+import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
+import { initSound } from "./sound.js";
+import { setupMobile } from "./mobile.js";
+import { Hud } from "./hud.js";
+import { setupLobby } from "./lobby.js";
+import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
 const scene = new Scene(engine);
+// Dust and smoke are drawn last, after everything see-through (track marks, decals), keeping the depth so the
+// tank still hides them correctly. Before this, track marks showed through the dust and smoke (Gal's screenshots).
+scene.setRenderingAutoClearDepthStencil(1, false, false, false);
+scene.onBeforeRenderObservable.add(() => { for (const ps of scene.particleSystems) if (ps.renderingGroupId !== 1) ps.renderingGroupId = 1; }); // new effects are created all the time
 scene.useRightHandedSystem = true;
+scene.skipPointerMovePicking = true; // nothing in the game is picked with the pointer
+const quality = new Quality(engine, scene);
 
 // ---------- the dusty air ----------
 const DUST = new Color3(0.80, 0.74, 0.63);
 scene.clearColor = new Color4(DUST.r, DUST.g, DUST.b, 1);
 scene.fogMode = Scene.FOGMODE_EXP2;
 scene.fogColor = DUST;
-scene.fogDensity = 0.016;
+scene.fogDensity = 0.0065; // thinner even haze: the floating dust banks (airdust.js) add the rest, in layers
 scene.ambientColor = new Color3(0.3, 0.28, 0.25);
 const ip = scene.imageProcessingConfiguration;
 ip.toneMappingEnabled = true;
@@ -24,24 +39,44 @@ ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
 ip.exposure = 1.1;
 ip.contrast = 1.05;
 
-// soft hazy light: strong sky fill, a sun dimmed by the dust
+// summer light: strong sun, a bright sky that fills the shadows, warm bounce from the sand
 const sky = new HemisphericLight("sky", new Vector3(0, 1, 0), scene);
-sky.intensity = 0.7;
-sky.diffuse = new Color3(1.0, 0.96, 0.88);
-sky.groundColor = new Color3(0.62, 0.55, 0.45);
-const sun = new DirectionalLight("sun", new Vector3(-0.6, -0.75, -0.45).normalize(), scene);
-sun.intensity = 1.5;
-sun.diffuse = new Color3(1.0, 0.93, 0.80);
+sky.intensity = 0.38;
+sky.diffuse = new Color3(0.93, 0.95, 1.0);
+sky.groundColor = new Color3(0.66, 0.58, 0.47);
+const sun = new DirectionalLight("sun", sunDirection(), scene); // summer afternoon at Shizafon, see lighting.js
+sun.intensity = 2.6;
+sun.diffuse = new Color3(1.0, 0.96, 0.88);
 
-// a big dome that is fully swallowed by the fog, so sky and far ground blend with no horizon line
-const skyDome = MeshBuilder.CreateSphere("skyDome", { diameter: 700, segments: 16, sideOrientation: Mesh.BACKSIDE }, scene);
+// Sky: clear Middle East summer blue overhead, paling to a dusty band low down. The band has exactly
+// the colour of the haze, so far ground and sky melt together and there is no horizon line.
+// The dome moves with the camera, so the band always sits at eye level.
+const skyTex = new DynamicTexture("skyGradient", { width: 4, height: 256 }, scene, false);
+{
+  const ctx = skyTex.getContext(), img = ctx.createImageData(4, 256);
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const dust = [DUST.r, DUST.g, DUST.b], haze = [0.70, 0.76, 0.82], blue = [0.36, 0.55, 0.82], deep = [0.26, 0.45, 0.77];
+  for (let y = 0; y < 256; y++) {
+    const e = Math.sin((0.5 - y / 255) * Math.PI); // row 0 = straight up
+    let c;
+    if (e < 0.05) c = dust;                                                       // dust hides the horizon
+    else if (e < 0.30) c = mix(dust, haze, Math.pow((e - 0.05) / 0.25, 0.8));     // thinning with height
+    else if (e < 0.60) c = mix(haze, blue, (e - 0.30) / 0.30);
+    else c = mix(blue, deep, (e - 0.60) / 0.40);
+    for (let x = 0; x < 4; x++) { const i = (y * 4 + x) * 4; img.data[i] = c[0] * 255; img.data[i + 1] = c[1] * 255; img.data[i + 2] = c[2] * 255; img.data[i + 3] = 255; }
+  }
+  ctx.putImageData(img, 0, 0); skyTex.update(false);
+}
+const skyDome = MeshBuilder.CreateSphere("skyDome", { diameter: 700, segments: 24, sideOrientation: Mesh.BACKSIDE }, scene);
 const skyMat = new StandardMaterial("skyMat", scene);
 skyMat.disableLighting = true;
-skyMat.emissiveColor = DUST;
+skyMat.emissiveTexture = skyTex;
+skyMat.fogEnabled = false;
 skyMat.backFaceCulling = false;
 skyDome.material = skyMat;
 skyDome.isPickable = false;
-skyDome.infiniteDistance = false;
+skyDome.infiniteDistance = true;
+skyDome.applyFog = false;
 
 // ---------- camera ----------
 const camera = new UniversalCamera("cam", new Vector3(0, 6, -14), scene);
@@ -71,14 +106,115 @@ addEventListener("mousemove", (e) => {
 });
 addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY * 0.01, 7, 30); }, { passive: true });
 
+// ---------- touch (phone): left thumb drives, right thumb looks ----------
+if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
+const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
+const JOY_R = 55;
+const joyRest = () => { // park the ring where the left thumb naturally rests
+  if (touch.joyId !== null) return;
+  joyBase.classList.add("rest"); joyBase.style.opacity = "";
+  joyBase.style.left = `${Math.max(90, innerWidth * 0.13)}px`; joyBase.style.top = `${innerHeight - Math.max(90, innerHeight * 0.3)}px`;
+  joyKnob.style.transform = "translate(-50%,-50%)";
+};
+joyRest(); addEventListener("resize", joyRest);
+setTimeout(() => document.getElementById("touchHelp")?.classList.add("gone"), 9000);
+if (document.body.classList.contains("touch")) setupMobile(touch);
+const tiltSteering = () => touch.tilt?.on && touch.tilt.live;
+canvas.addEventListener("pointerdown", (e) => {
+  if (e.pointerType !== "touch") return;
+  document.body.classList.add("touch");
+  if (e.clientX < innerWidth / 2 && touch.joyId === null) {
+    touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY;
+    joyBase.classList.remove("rest");
+    joyBase.style.left = `${e.clientX}px`; joyBase.style.top = `${e.clientY}px`; joyBase.style.opacity = 1;
+    joyKnob.style.transform = "translate(-50%,-50%)";
+  } else if (touch.lookId === null) {
+    touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY;
+  }
+});
+addEventListener("pointermove", (e) => {
+  if (e.pointerId === touch.joyId) {
+    let dx = e.clientX - touch.jx, dy = e.clientY - touch.jy;
+    const d = Math.hypot(dx, dy);
+    if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+    joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
+    touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
+  } else if (e.pointerId === touch.lookId) {
+    view.yaw -= (e.clientX - touch.lx) * 0.006;
+    view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004, -0.05, 1.2);
+    touch.lx = e.clientX; touch.ly = e.clientY;
+  }
+});
+const touchEnd = (e) => {
+  if (e.pointerId === touch.joyId) { touch.joyId = null; touch.throttle = touch.steer = 0; joyRest(); }
+  if (e.pointerId === touch.lookId) touch.lookId = null;
+};
+addEventListener("pointerup", touchEnd);
+addEventListener("pointercancel", touchEnd);
+
 // ---------- tank ----------
 const loadbar = document.getElementById("loadbar");
 const tank = await Tank.load(scene, (p) => (loadbar.style.width = `${Math.round(p * 100)}%`));
-const blobShadow = makeBlobShadow(scene, tank);
+
+
+// the details that make it a real IDF Merkava 4
+await repaint(tank, scene);
+const chains = new Chains(scene, tank);
+const flaps = new MudFlaps(scene, tank);
+turretMarkings(scene, tank);
+// Babylon draws see-through meshes after the dust and smoke, so any tank part whose material blended its alpha
+// was painted on top of the clouds (Gal: parts sticking out of the smoke). Make them solid or cut-out instead.
+for (const m of tank.root.getChildMeshes()) {
+  const mat = m.material;
+  if (!mat || mat.transparencyMode === undefined || !(mat.needAlphaBlendingForMesh ? mat.needAlphaBlendingForMesh(m) : mat.needAlphaBlending())) continue;
+  mat.transparencyMode = 1; // alpha test
+  mat.alphaCutOff = 0.4;
+  if ("alpha" in mat && mat.alpha < 1) mat.alpha = 1;
+}
+towCables(scene, tank);
+const antennas = new Antennas(scene, tank);
+
+// ---------- light, shadows and dust on the tank ----------
+const shadowGen = tankShadows(scene, sun, tank, terrain.mesh);
+quality.onChange(applyShadowQuality(shadowGen));
+const dusty = dustyTank(scene, tank);
+dustShadows(scene, terrain, sun);
+
+// ---------- weapons ----------
+const rock = { x: 0, v: 0 }; // the whole tank rocks back when the main gun fires
+const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; });
+const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
+let mouseMg = false, touchMg = false;
+addEventListener("keydown", (e) => {
+  if (e.code === "Space") weapons.fire();
+  if (e.code === "KeyG") weapons.fireSmoke();
+});
+canvas.addEventListener("mousedown", (e) => {
+  if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
+  if (e.button === 0) weapons.fire();
+  if (e.button === 2) mouseMg = true;
+});
+addEventListener("mouseup", (e) => { if (e.button === 2) mouseMg = false; });
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+const press = (el, down, up) => {
+  el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add("on"); down(); });
+  const end = () => { el.classList.remove("on"); up?.(); };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("pointerleave", end);
+};
+press(fireBtn, () => weapons.fire());
+press(mgBtn, () => (touchMg = true), () => (touchMg = false));
+press(smokeBtn, () => weapons.fireSmoke());
+const aimMark = document.getElementById("aim"), gunStatus = document.getElementById("gunStatus");
 
 const dust = new TrackDust(scene, tank);
+const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
-airDust(scene, camera);
+const spill = new PowderSpill(scene, tank);
+const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
+const wispCentre = new Vector3(0, 0, 0);
+windWisps(scene, wispCentre);
 
 // ---------- driving ----------
 const MAX_FWD = 16;     // m/s (~58 km/h)
@@ -97,18 +233,19 @@ const state = {
   turretYaw: 0, gunPitch: 0,
 };
 
+const SINK = 0.07;
 function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function approach(v, target, rate) { return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate); }
 
 scene.onBeforeRenderObservable.add(() => {
-  const dt = Math.min(engine.getDeltaTime() / 1000, 1 / 20);
+  const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const throttle = (down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0);
-  const steer = (down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0);
+  const throttle = Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
+  const steer = Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
-  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD, ACCEL * dt);
-  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, -MAX_REV, ACCEL * 0.7 * dt);
+  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * throttle, ACCEL * dt);
+  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * throttle, ACCEL * 0.7 * dt);
   else state.speed = approach(state.speed, 0, DRAG * dt);
   // turning is slower at high speed; steering reverses naturally when backing up like a real tank's hull
   const turnTarget = steer * TURN_RATE * (1 - 0.45 * Math.min(1, Math.abs(state.speed) / MAX_FWD));
@@ -135,41 +272,92 @@ scene.onBeforeRenderObservable.add(() => {
   const acc = (state.speed - prevSpeed) / Math.max(dt, 1e-4);
   state.lean += (Scalar.Clamp(-acc * 0.006, -0.04, 0.04) - state.lean) * (1 - Math.exp(-dt * 4));
 
-  tank.root.position.set(state.pos.x, state.y, state.pos.z);
-  tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean, state.roll);
+  // 65 tonnes on fine powder: the tracks sink in a few centimetres
+  tank.root.position.set(state.pos.x, state.y - SINK, state.pos.z);
+  { // the hull lurches along the gun when it fires (see Weapons: wind-up, then recoil)
+    const g = weapons._gunDir(), l = Math.hypot(g.x, g.z) || 1;
+    tank.root.position.x += (g.x / l) * weapons.hull.x; tank.root.position.z += (g.z / l) * weapons.hull.x;
+  }
+  tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean + rock.x * Math.cos(state.turretYaw), state.roll - rock.x * Math.sin(state.turretYaw));
 
   // wheels and tracks
   const vL = state.speed - state.turn * HALF_TRACK; // left track is on the inside of a left turn
   const vR = state.speed + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
+  exhaust.update(dt, state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
+  spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
-  marks.update(tank, state.heading);
+  marks.update(tank, state.heading, state.turn, dt);
 
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
-  const diff = wrapAngle(wantYaw - state.turretYaw);
+  const diff = window.__game?.freezeTurret ? 0 : wrapAngle(wantYaw - state.turretYaw);
   state.turretYaw = wrapAngle(state.turretYaw + Scalar.Clamp(diff, -TURRET_SPEED * dt, TURRET_SPEED * dt));
-  const wantGun = Scalar.Clamp(0.22 - view.pitch * 0.8, -0.08, 0.3);
-  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * dt);
+  // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
+  const hullTilt = state.pitch * Math.cos(state.turretYaw) - state.roll * Math.sin(state.turretYaw);
+  const wantGun = Scalar.Clamp(0.06 - view.pitch * 0.35 + hullTilt, -0.12, 0.35); // Merkava 4: about -7° to +20°
+  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * 2 * dt);
+  const prevTurret = tank.turretYaw;
   tank.setAim(state.turretYaw, state.gunPitch);
+
+  // chains, flaps and antennas swing with what the tank does
+  const sideAcc = state.speed * state.turn;
+  const spin = dt > 0 ? wrapAngle(state.turretYaw - prevTurret) / dt : 0;
+  chains.update(dt, acc, sideAcc, spin, state.turretYaw);
+  flaps.update(dt, state.speed, acc);
+  if (Q.frame % Q.detailEvery === 0) antennas.update(dt * Q.detailEvery, Scalar.Clamp(acc, -8, 8), sideAcc); // rebuilt less often on slower levels
 
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
   const back = new Vector3(-Math.sin(view.yaw) * Math.cos(view.pitch), Math.sin(view.pitch), -Math.cos(view.yaw) * Math.cos(view.pitch));
   const camPos = target.add(back.scale(view.dist));
   camPos.y = Math.max(camPos.y, terrain.heightAt(camPos.x, camPos.z) + 0.8);
+  if (weapons.shake > 0) camPos.addInPlace(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).scale(weapons.shake * 0.6));
   camera.position.copyFrom(camPos);
   camera.setTarget(target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4)));
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
-  skyDome.position.copyFrom(camera.position);
+  // the sky dome follows the camera by itself (infiniteDistance). Also copying the camera position here moved it twice as far,
+  // so ~350 m from the start the camera left the dome and its far side showed as a solid half-sphere on the horizon.
+  wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
   kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
+
+  dusty.update(dt, state.speed);
+
+  // weapons and the rocking they cause
+  for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
+  weapons.update(dt, down("KeyF") || mouseMg || touchMg);
+  // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
+  const toScreen = (p) => {
+    if (!p) return null;
+    const sp = Vector3.Project(p, Matrix.IdentityReadOnly, camera.getTransformationMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+    const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
+    // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
+    const fwd = camera.getForwardRay(1).direction;
+    return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? { x: sp.x * k, y: sp.y * k } : null;
+  };
+  refreshGun();
+  const hit = weapons.predictImpact();
+  tank.setAim(wantYaw, wantGun); refreshGun();
+  const want = weapons.predictImpact();
+  tank.setAim(state.turretYaw, state.gunPitch); refreshGun();
+  const w = weapons;
+  hud.update({
+    view: toScreen(want), gun: toScreen(hit), weapons: w,
+    range: want ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    kmh: Math.round(Math.abs(state.speed) * 3.6),
+    hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
+  });
 });
 
 const kmh = document.getElementById("kmh");
+const hud = new Hud();
+// recompute the turret and gun matrices now (the parents first), so a trial aim can be measured
+const gunChain = []; for (let n = tank.gun; n && n !== tank.root; n = n.parent) gunChain.unshift(n);
+function refreshGun() { for (const n of gunChain) n.computeWorldMatrix(true); }
 const loading = document.getElementById("loading");
 loading.style.opacity = 0;
 setTimeout(() => loading.remove(), 700);
@@ -177,4 +365,7 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys };
+window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank };
+initSound(window.__game);
+window.__game.canvas = canvas;
+window.__game.lobby = setupLobby(window.__game, { quality, touch });
