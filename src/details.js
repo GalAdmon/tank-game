@@ -198,9 +198,9 @@ export class MudFlaps {
       m.backFaceCulling = false;
       return m;
     };
-    const rearMat = mat("flapMat", false), frontMat = mat("flapFront", true);
+    const rearMat = mat("flapMat", true), frontMat = mat("flapFront", true);
     // the front ones read mirrored otherwise. Flipping the texture, not the mesh: a mirrored mesh lit from behind went black
-    frontMat.diffuseTexture.uScale = -1;
+    frontMat.diffuseTexture.wrapU = 1; frontMat.diffuseTexture.uScale = -1; // wrap, or the flip shows only the edge pixels (DynamicTexture clamps by default)
     this.flaps = [];
     // [x, top y, z, facing]: in front of and behind each track, hanging from the track guards
     const spots = [
@@ -212,8 +212,8 @@ export class MudFlaps {
       hinge.parent = tank.root;
       hinge.position.set(x, y, z);
       // Gal's photos: the front flaps are short, only big enough to carry the marking
-      const h = face > 0 ? 0.34 : 0.82;
-      const p = MeshBuilder.CreatePlane("flap", { width: face > 0 ? 0.5 : 0.58, height: h, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      const h = 0.34; // short, only for the marking (Gal's photos), front and back
+      const p = MeshBuilder.CreatePlane("flap", { width: 0.5, height: h, sideOrientation: Mesh.DOUBLESIDE }, scene);
       p.parent = hinge;
       p.position.y = -h / 2;
       // the plane faces -Z; front flaps face forward, rear flaps backward. Text reads from outside.
@@ -253,17 +253,20 @@ export function turretMarkings(scene, tank) {
   const num = new DynamicTexture("turretNumber", { width: 512, height: 256 }, scene, true);
   num.draw = (mark) => {
     const lc = num.getContext();
-    lc.clearRect(0, 0, 512, 256);
+    // Gal's photos: a green plate with the marking in white
+    lc.fillStyle = "#64724b"; lc.fillRect(0, 0, 512, 256);
+    lc.strokeStyle = "rgba(236,232,220,0.85)"; lc.lineWidth = 10; lc.strokeRect(12, 12, 488, 232);
     lc.fillStyle = "rgba(236,232,220,1)";
-    lc.font = "bold 210px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+    lc.font = "bold 190px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
     lc.textAlign = "center"; lc.textBaseline = "middle"; lc.direction = "rtl";
     lc.fillText(mark, 256, 140);
     num.update(true);
   };
-  num.hasAlpha = true; num.uScale = -1; num.draw(MARK); markTextures.push(num);
+  num.wrapU = 1; num.uScale = -1; num.draw(MARK); markTextures.push(num);
   const nm = m.clone("numberMat"); nm.diffuseTexture = num;
   // cut-out instead of see-through: drawn with the solid parts, so it never flickers or vanishes behind dust
-  nm.transparencyMode = 1; nm.alphaCutOff = 0.5; nm.useAlphaFromDiffuseTexture = true; nm.zOffset = 0;
+  nm.emissiveColor = new Color3(0.12, 0.12, 0.1); // painted plate stays readable in the turret shadow
+  nm.transparencyMode = 0; nm.useAlphaFromDiffuseTexture = false; nm.zOffset = 0; // a solid plate: always visible, never sorted behind dust
 
   const fromModel = (x) => x.getTotalVertices() > 0 && /^Object_/.test(x.name); // not the chains or other added parts
   const turretMeshes = tank.turret.getChildMeshes().filter(fromModel);

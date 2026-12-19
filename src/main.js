@@ -18,6 +18,10 @@ import { Quality, Q, applyShadowQuality } from "./quality.js";
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
 const scene = new Scene(engine);
+// Dust and smoke are drawn last, after everything see-through (track marks, decals), keeping the depth so the
+// tank still hides them correctly. Before this, track marks showed through the dust and smoke (Gal's screenshots).
+scene.setRenderingAutoClearDepthStencil(1, false, false, false);
+scene.onBeforeRenderObservable.add(() => { for (const ps of scene.particleSystems) if (ps.renderingGroupId !== 1) ps.renderingGroupId = 1; }); // new effects are created all the time
 scene.useRightHandedSystem = true;
 scene.skipPointerMovePicking = true; // nothing in the game is picked with the pointer
 const quality = new Quality(engine, scene);
