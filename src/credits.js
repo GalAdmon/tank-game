@@ -52,6 +52,14 @@ export const CREDITS = [
     changes: "Made mono; played when a cannon shell hits the camel spider; muffled with distance.",
   },
   {
+    what: "Spider striking the tank (swing whoosh metal hit 10)",
+    by: "floraphonic, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (swing whoosh metal hit 10, #234626)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Made mono; played each time the camel spider's jaws strike the tank, pitch varied slightly, with a low thump added under it.",
+  },
+  {
     what: "Tank track rattling sound",
     by: "u_3rdmeaw7un, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (tank track ratteling, #197409)",
