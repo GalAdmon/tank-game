@@ -163,6 +163,12 @@
       bottom: var(--btnsBottom, 62px) !important; }
     body.touch #btns button { position: relative !important; right: auto !important; bottom: auto !important; }
     body.touch #btns #btnFire { width: 74px; height: 74px; }
+    /* same see-through dark fill on all three (Gal); the column sits as far from the right edge as the drive ring from the left */
+    body.touch #btns button, body.touch #btns #btnFire, body.touch #btns #btnFire.wait { background: rgba(30,26,20,.24); }
+    body.touch #btns #btnFire { color: #fffaf0; }
+    body.touch #btns { right: var(--btnsRight, 40px) !important; }
+    #joyArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #joyArrows path { fill: none; stroke: rgba(255,250,235,.8); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
     #lobby .page { left: calc(7vw + env(safe-area-inset-left)); }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
@@ -181,7 +187,7 @@
     <b>Right mouse / F</b> (hold) coaxial machine gun<br />
     <b>G</b> smoke grenades
   </div>
-  <div id="joy"><i id="joyKnob"></i></div>
+  <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
   <div id="touchHelp">Left thumb: drive · Right thumb: look and aim · Buttons: fire</div>
   <div id="aim"></div>
   <div id="gunStatus"></div>
