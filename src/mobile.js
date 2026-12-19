@@ -1,5 +1,7 @@
 import { ICONS } from "./icons.js";
 // Phone play: held sideways in both hands like a handheld game console.
+// NOTE (2026-12-19): tilt steering is switched off on Gal's call ("confusing"). The left thumb steers.
+// The tilt code below is kept, unused, in case it comes back.
 //   - Held upright, the game asks the player to turn the phone sideways.
 //   - Steering: turn the phone like a steering wheel (gyro). The left thumb works gas and reverse,
 //     the right thumb looks and aims, and the fire buttons sit under the right thumb.

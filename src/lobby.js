@@ -8,7 +8,7 @@ const isTouch = matchMedia("(pointer: coarse)").matches;
 
 export function setupLobby(game, { quality, touch }) {
   const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
-  const set = { graphics: "auto", fps: true, steer: "tilt", volume: 0.7, ...saved };
+  const set = { graphics: "auto", fps: true, volume: 0.7, ...saved };
   const save = () => localStorage.setItem(KEY, JSON.stringify(set));
 
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -30,7 +30,6 @@ export function setupLobby(game, { quality, touch }) {
       <label>Volume</label><input type="range" min="0" max="1" step="0.05" value="${set.volume}" id="setVol">
       <label>Graphics</label>${seg("graphics", [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]], set.graphics)}
       <label>FPS meter</label>${seg("fps", [["on", "Show"], ["off", "Hide"]], set.fps ? "on" : "off")}
-      ${isTouch ? `<label>Steering</label>${seg("steer", [["tilt", "Tilt the phone"], ["thumb", "Left thumb"]], set.steer)}` : ""}
       <button class="back" data-go="main">Back</button>
     </div>
     <div class="page credits">
@@ -67,7 +66,7 @@ export function setupLobby(game, { quality, touch }) {
     document.body.classList.remove("lobby"); el.style.display = "none";
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
     game.freezeTurret = false;
-    if (isTouch && touch?.startPlay) touch.startPlay(set.steer === "tilt");
+    if (isTouch && touch?.startPlay) touch.startPlay(false); // tilt steering removed (Gal: confusing); the left thumb steers
     else game.canvas?.focus();
   };
 
@@ -81,7 +80,6 @@ export function setupLobby(game, { quality, touch }) {
       if (name === "sound") game.sound?.setMuted?.(v === "off");
       if (name === "graphics") set.graphics = v;
       if (name === "fps") set.fps = v === "on";
-      if (name === "steer") set.steer = v;
       save(); applySettings();
     }
   });

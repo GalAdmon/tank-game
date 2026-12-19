@@ -18,7 +18,7 @@ import turretRecUrl from "./assets/tank-turret.mp3?inline";
 //   Likewise real recordings lead the track rattle once the tank rolls, and the turret drive while it turns.
 //
 // Loudness: everything goes through one "safety ceiling" (a limiter), so even the main gun stays comfortable
-// in a room. M (or the speaker button) mutes.
+// in a room. M mutes; Settings has sound on/off and volume.
 
 const ENGINE_IDLE = 750, ENGINE_MAX = 2600, BASE_RPM = 1000;
 const LINK_PITCH = 0.18; // m between track links
@@ -79,7 +79,7 @@ export function initSound(game) {
   });
   const showBtn = () => (btn.textContent = api.muted ? "🔇" : "🔊");
   showBtn();
-  document.body.appendChild(btn);
+  // no on-screen speaker button: phones have their own volume keys (Gal). Sound on/off lives in Settings, and M still mutes.
   const setMuted = (m) => {
     api.muted = m;
     localStorage.setItem("tankSoundMuted", m ? "1" : "0");
@@ -511,7 +511,8 @@ export function initSound(game) {
     const bump = Math.abs(st.pitch - prevPitch) / dt + Math.abs(st.roll - prevRoll) / dt; prevPitch = st.pitch; prevRoll = st.roll;
     jolt += (bump * 0.6 + Math.abs(acc) * 0.04 + sp * 0.25) * dt * 4;
     jolt *= Math.exp(-dt * 2);
-    if (Math.random() < clamp(jolt * 0.06, 0, 0.5)) {
+    // (the chain jingle is switched off: Gal found it sounded like bamboo wind chimes)
+    if (false && Math.random() < clamp(jolt * 0.06, 0, 0.5)) {
       play(S.jingles[Math.floor(rnd(0, S.jingles.length))], { gain: clamp(0.05 + jolt * 0.02, 0.05, 0.14) * near, pan: rnd(-0.4, 0.4), rate: rnd(0.9, 1.1) });
       jolt *= 0.6;
     }
