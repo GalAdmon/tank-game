@@ -28,6 +28,14 @@ export const CREDITS = [
     changes: "Volume evened out; end blended into start so it loops; sped up and slowed down with the engine rpm and mixed with the engine sound made in code.",
   },
   {
+    what: "Spider attack sound",
+    by: "Yodguard, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (spider attack 1, #482542)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Made mono; played when the camel spider rears up to attack, quieter and lower for its pauses, higher when hit, slower when it dies; muffled with distance.",
+  },
+  {
     what: "Tank track rattling sound",
     by: "u_3rdmeaw7un, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (tank track ratteling, #197409)",

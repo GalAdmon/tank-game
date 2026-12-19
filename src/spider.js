@@ -408,12 +408,12 @@ export class CamelSpider {
       }
       case "threat":
         goal.rear = 1; goal.palpUp = 1; goal.jawOpen = 1;
-        if (this.t < dt * 1.5) this.game.sound?.spider?.("hiss", this.pos);
+        if (this.t < dt * 1.5) this.game.sound?.spider?.("attack", this.pos); // one 3 s cry covers threat, lunge and the grab
         if (this.t > 1.5) this._go("lunge");
         break;
       case "lunge":
         wantSpeed = 19; goal.palpUp = 0.6; goal.jawOpen = 1; goal.rear = 0.2;
-        if (dist < 10.5 * S + 2.2) { this._go("grab"); this.game.sound?.spider?.("hiss", this.pos); }
+        if (dist < 10.5 * S + 2.2) this._go("grab");
         if (this.t > 4) this._go("approach");
         break;
       case "grab": {
