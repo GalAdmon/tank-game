@@ -158,6 +158,11 @@
     /* keep controls clear of the notch and rounded corners when full screen */
     #menuBtn { left: calc(10px + env(safe-area-inset-left)) !important; }
     body.touch #btns { right: calc(14px + env(safe-area-inset-right)) !important; }
+    /* fire buttons in one column on the right (Gal): smoke, MG, cannon; the cannon's bottom lines up with the drive ring's */
+    body.touch #btns { display: flex !important; flex-direction: column; align-items: center; gap: 12px; width: auto; height: auto;
+      bottom: var(--btnsBottom, 62px) !important; }
+    body.touch #btns button { position: relative !important; right: auto !important; bottom: auto !important; }
+    body.touch #btns #btnFire { width: 74px; height: 74px; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
     #lobby .page { left: calc(7vw + env(safe-area-inset-left)); }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
