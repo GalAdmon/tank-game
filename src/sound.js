@@ -69,7 +69,7 @@ function metalHit(d, sr, { freqs, decays, noise = 0.6, noiseDecay = 0.004, start
 export function initSound(game) {
   const api = {
     ready: false, muted: localStorage.getItem("tankSoundMuted") === "1", volume: 0.7,
-    cannon() {}, mg() {}, smoke() {}, impact() {},
+    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {},
   };
   game.sound = api;
   let ctx = null, S = null;
@@ -430,6 +430,51 @@ export function initSound(game) {
     const muffle = clamp(9000 * 80 / (dist + 80), 500, 9000); // distance eats the high sounds first
     if (big) play(S.cannonBuf, { at, dest: S.weapons, gain: clamp(60 / (dist + 30), 0.05, 0.8), rate: 0.8, send: 0.7, lowpass: muffle });
     else if (Math.random() < 0.5) play(S.mgBufs[0], { at, dest: S.weapons, gain: clamp(4 / (dist + 10), 0.005, 0.08), rate: 0.6, lowpass: Math.min(muffle, 1500) });
+  };
+
+  // ---------- the camel spider (spider.js) ----------
+  // Real solifuges make a rasping hiss by rubbing their jaws together (stridulation). Scaled up to a 15 m animal:
+  // a deep, slow rasp. Feet: soft heavy thumps in the powder. Bite: steel crunching under huge pincers.
+  let SP = null;
+  const spiderBufs = () => {
+    if (SP) return SP;
+    SP = {
+      step: buffer(ctx, 0.35, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(220, sr); d[i] = (lp * 3 + Math.sin(2 * Math.PI * 48 * t) * 0.6) * Math.exp(-t / 0.07); } normalize(d, 0.9); }),
+      hiss: buffer(ctx, 1.6, (d, sr) => {
+        let lp = 0, bp = 0;
+        for (let i = 0; i < d.length; i++) {
+          const t = i / sr, n = Math.random() * 2 - 1;
+          lp += (n - lp) * lpK(2600, sr); bp += (lp - bp) * lpK(500, sr);
+          const pulses = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (16 + 6 * t) * t), 3); // the rasp: ridges rubbing
+          const env = Math.min(1, t / 0.08) * Math.exp(-Math.max(0, t - 0.9) / 0.25);
+          d[i] = (lp - bp) * pulses * env;
+        }
+        normalize(d, 0.9);
+      }),
+      bite: buffer(ctx, 1.2, (d, sr) => {
+        metalHit(d, sr, { freqs: [180, 410, 960, 1730], decays: [0.25, 0.14, 0.07, 0.04], noise: 1.2, noiseDecay: 0.03, gain: 1 });
+        metalHit(d, sr, { freqs: [95, 260, 640], decays: [0.3, 0.12, 0.06], noise: 0.9, noiseDecay: 0.05, start: 0.07, gain: 0.8 });
+        let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(900, sr); d[i] += lp * 1.5 * Math.exp(-t / 0.18) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 35 * t)); }
+        normalize(d, 0.95);
+      }),
+      tick: buffer(ctx, 0.08, (d, sr) => { for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.exp(-t / 0.012) + Math.sin(2 * Math.PI * 1400 * t) * Math.exp(-t / 0.02) * 0.5; } normalize(d, 0.8); }),
+    };
+    return SP;
+  };
+  api.spider = (kind, p, amount = 1) => {
+    if (!S) return;
+    const B = spiderBufs();
+    const tp = game.state?.pos;
+    const dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 50;
+    const at = ctx.currentTime + dist / 343;
+    const near = clamp(30 / (dist + 20), 0.03, 1);
+    const muffle = clamp(9000 * 60 / (dist + 60), 400, 9000);
+    if (kind === "step") play(B.step, { at, dest: S.weapons, gain: 0.35 * amount * near, rate: rnd(0.8, 1.1), lowpass: Math.min(muffle, 900) });
+    else if (kind === "hiss") play(B.hiss, { at, dest: S.weapons, gain: 0.5 * amount * near, rate: rnd(0.85, 1.05), send: 0.3, lowpass: muffle });
+    else if (kind === "hurt") play(B.hiss, { at, dest: S.weapons, gain: 0.6 * near, rate: 1.35, send: 0.3, lowpass: muffle });
+    else if (kind === "die") { play(B.hiss, { at, dest: S.weapons, gain: 0.6 * near, rate: 0.7, send: 0.4, lowpass: muffle }); play(B.step, { at: at + 1.2, dest: S.weapons, gain: 0.6 * near, rate: 0.6 }); }
+    else if (kind === "bite") { play(B.bite, { dest: S.weapons, gain: 0.7, rate: rnd(0.9, 1.05), send: 0.3 }); jolt += 2; }
+    else if (kind === "tick") play(B.tick, { at, dest: S.weapons, gain: 0.12 * near, rate: rnd(0.8, 1.2), lowpass: muffle });
   };
 
   // ---------- live mixing, every frame ----------

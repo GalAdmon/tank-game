@@ -89,6 +89,7 @@ function fadeFarClouds(cam) {
 export class Weapons {
   constructor(scene, tank, terrain, onKick) {
     this.scene = scene; this.tank = tank; this.terrain = terrain; this.onKick = onKick;
+    this.targets = []; // things that can be hit (the spider): hitTest(a, b) -> point or null, onHit(point, big, velocity)
     this.puff = puffTexture(scene);
     if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene); // load now, not on first shot
     // warm-up: draw each kind of smoke once, out of sight, so its shader is ready before the first shot
@@ -669,6 +670,9 @@ export class Weapons {
       const next = pr.p.add(pr.v.scale(dt));
       pr.v.y -= G * dt;
       pr.life -= dt;
+      let struck = null;
+      for (const tg of this.targets) { struck = tg.hitTest(pr.p, next); if (struck) { tg.onHit(struck, pr.big, pr.v); break; } }
+      if (struck) { if (pr.big) this._explode(struck, true); continue; }
       const gy = this.terrain.heightAt(next.x, next.z);
       if (next.y <= gy) {
         // find the crossing point between this frame and the last

@@ -13,6 +13,7 @@ import { initSound } from "./sound.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
+import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 
 const canvas = document.getElementById("game");
@@ -216,6 +217,12 @@ const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); /
 const wispCentre = new Vector3(0, 0, 0);
 windWisps(scene, wispCentre);
 
+// ---------- the enemy: a giant camel spider (spider.js). ?spider=0 turns it off ----------
+const spider = new CamelSpider(scene, terrain, window.__game = window.__game || {});
+spider.addShadows(shadowGen);
+weapons.targets.push(spider);
+if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
+
 // ---------- driving ----------
 const MAX_FWD = 16;     // m/s (~58 km/h)
 const MAX_REV = 6;
@@ -330,6 +337,7 @@ scene.onBeforeRenderObservable.add(() => {
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
+  spider.update(dt, tank, state, view, rock);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {
     if (!p) return null;
@@ -365,7 +373,7 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank };
+window.__game = Object.assign(spider.game, { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider });
 initSound(window.__game);
 window.__game.canvas = canvas;
 window.__game.lobby = setupLobby(window.__game, { quality, touch });
