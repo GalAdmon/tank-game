@@ -14,10 +14,10 @@
 //   Threat pose: rears up, lifts the pedipalps high and opens the jaws.
 //
 // Built here in code (no model file) so the walk can plant every foot on the sand in real time,
-// and so it stays light on phones: one material with vertex colours, ~40 meshes.
+// and so it stays light on phones: every part is a bone of ONE mesh (one draw call), coloured by vertex colours.
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, Mesh, VertexData, StandardMaterial, TransformNode,
-  ParticleSystem, Texture, MeshBuilder, DynamicTexture,
+  ParticleSystem, Texture, MeshBuilder, DynamicTexture, Skeleton, Bone,
 } from "@babylonjs/core";
 import { Q } from "./quality.js";
 
@@ -78,13 +78,7 @@ class Geo {
     const tip = b.add(d.scale(len)); this.v(tip.x, tip.y, tip.z, col);
     this.i.push(base, base + 1, base + 3, base + 1, base + 2, base + 3, base + 2, base, base + 3);
   }
-  mesh(name, scene, mat) {
-    const vd = new VertexData();
-    vd.positions = this.p; vd.indices = this.i; vd.colors = this.c;
-    const n = []; VertexData.ComputeNormals(this.p, this.i, n); vd.normals = n;
-    const m = new Mesh(name, scene); vd.applyToMesh(m); m.material = mat; m.isPickable = false;
-    return m;
-  }
+  normals() { const n = []; VertexData.ComputeNormals(this.p, this.i, n); return n; }
 }
 
 // a leg segment lying along +Z from 0 to len: tapered, slightly swollen, rounded ends, bristles pointing outward-forward
@@ -152,8 +146,10 @@ export class CamelSpider {
 
     this.root = new TransformNode("spider", scene);
     this.root.rotationQuaternion = new Quaternion();
-    this.meshes = [];
-    const add = (m, parent = this.root) => { m.parent = parent; this.meshes.push(m); return m; };
+    // every part is a node; at the end all parts become bones of one skinned mesh
+    this.parts = [];
+    const part = (geo, name, parent = null) => { const n = new TransformNode(name, scene); if (parent) n.parent = parent; this.parts.push({ geo, node: n }); return n; };
+    const add = (n, parent = this.root) => { n.parent = parent; return n; };
 
     // --- body: thorax + head plate, one mesh
     const body = new Geo();
@@ -172,11 +168,9 @@ export class CamelSpider {
       const b = new Vector3(c.x + n.x * r.x * 0.97, c.y + n.y * r.y * 0.97, c.z + n.z * r.z * 0.97).scale(S);
       body.hair(b, n.add(new Vector3(0, 0.3, -0.5)).normalize(), rnd(0.4, 1.0) * S, 0.018 * S, mix3(HEAD, HAIR, 0.5));
     }
-    this.body = add(body.mesh("spiderBody", scene, mat));
-    for (const sx of [-1, 1]) {
-      const e = MeshBuilder.CreateSphere("spiderEye", { diameter: 0.42 * S, segments: 10 }, scene);
-      e.material = eyeMat; e.position.set(sx * 0.22 * S, 1.5 * S, 3.42 * S); add(e);
-    }
+    this.body = part(body, "spiderBody", this.root);
+    const eyes = [-1, 1].map((sx) => { const e = MeshBuilder.CreateSphere("spiderEye", { diameter: 0.42 * S, segments: 10 }, scene); e.position.set(sx * 0.22 * S, 1.5 * S, 3.42 * S); return e; });
+    this.eyes = Mesh.MergeMeshes(eyes, true); this.eyes.material = eyeMat; this.eyes.parent = this.root; this.eyes.isPickable = false;
 
     // --- abdomen: soft, in ring segments, grey-brown on top, pale on the sides
     const abd = new Geo();
@@ -198,7 +192,7 @@ export class CamelSpider {
     }
     this.abdomenNode = new TransformNode("spiderAbdomenPivot", scene); this.abdomenNode.parent = this.root;
     this.abdomenNode.position.set(0, -0.1 * S, -0.9 * S);
-    this.abdomen = add(abd.mesh("spiderAbdomen", scene, mat), this.abdomenNode);
+    this.abdomen = part(abd, "spiderAbdomen", this.abdomenNode);
     this.abdomen.position.set(0, 0.15 * S, -3.7 * S);
 
     // --- jaws (chelicerae): swollen base + fixed upper finger, and a lower finger on a hinge
@@ -226,7 +220,7 @@ export class CamelSpider {
         const n = new Vector3(Math.cos(th) * Math.sin(ph), Math.sin(th) * Math.sin(ph), -Math.cos(ph));
         g.hair(new Vector3(n.x * 0.78, n.y * 0.88, 1.6 / S * S + n.z * 1.95).scale(S), n.add(new Vector3(0, 0, 0.8)).normalize(), rnd(0.3, 0.7) * S, 0.015 * S, mix3(SAND, HAIR, 0.5));
       }
-      add(g.mesh("spiderJawBase", scene, mat), node);
+      part(g, "spiderJawBase", node);
       const hinge = new TransformNode("spiderJawHinge", scene); hinge.parent = node;
       hinge.position.set(0, -0.35 * S, 3.0 * S);
       const f = new Geo();
@@ -236,7 +230,7 @@ export class CamelSpider {
         const b = PF(0.2 + k * 0.18);
         f.hair(b.add(new Vector3(0, 0.18 * S, 0)), new Vector3(0, 1, 0.2).normalize(), 0.28 * S, 0.08 * S, FANG_TIP);
       }
-      add(f.mesh("spiderJawFinger", scene, mat), hinge);
+      part(f, "spiderJawFinger", hinge);
       this.jaws.push({ node, hinge, sx, baseZ: node.position.z });
     }
 
@@ -250,9 +244,9 @@ export class CamelSpider {
         const colB = i === 2 && def.pad ? PAD : SAND_LIGHT;
         const g = limbGeo(len, rs[i], r1, SAND, colB, Math.round(len * 11), (def.walk ? 0.7 : 0.9) * S, seed++);
         if (i === 2 && def.pad) g.ellipsoid(new Vector3(0, 0, len), new Vector3(0.3, 0.3, 0.42).scale(S), 10, 8, () => [1, PAD]);
-        const m = g.mesh(`spider_${def.name}_${i}`, scene, mat);
-        this.meshes.push(m);
-        return m;
+        const n = part(g, `spider_${def.name}_${i}`);
+        n.rotationQuaternion = new Quaternion();
+        return n;
       });
       const rest = def.rest ? new Vector3(sx * def.rest[0] * S, 0, def.rest[1] * S) : null;
       this.legs.push({
@@ -261,6 +255,23 @@ export class CamelSpider {
         tip: new Vector3(), curl: 0,
       });
     }
+
+    // one mesh for the whole animal: each part's vertices ride on that part's bone
+    const P = [], C = [], I = [], N = [], MI = [], MW = [];
+    this.skel = new Skeleton("spiderSkeleton", "spiderSkeleton", scene);
+    this.bones = this.parts.map(({ geo, node }, bi) => {
+      const base = P.length / 3;
+      P.push(...geo.p); C.push(...geo.c); N.push(...geo.normals());
+      for (const ix of geo.i) I.push(ix + base);
+      for (let k = 0; k < geo.p.length / 3; k++) { MI.push(bi, 0, 0, 0); MW.push(1, 0, 0, 0); }
+      return new Bone(node.name, this.skel, null, Matrix.Identity());
+    });
+    const vd = new VertexData();
+    vd.positions = P; vd.indices = I; vd.colors = C; vd.normals = N; vd.matricesIndices = MI; vd.matricesWeights = MW;
+    this.mesh = new Mesh("spiderMesh", scene); vd.applyToMesh(this.mesh);
+    this.mesh.material = mat; this.mesh.skeleton = this.skel; this.mesh.numBoneInfluencers = 1;
+    this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true; // its parts move far from where they were built
+    this.meshes = [this.mesh, this.eyes];
 
     // dust kicked up by the feet
     const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
@@ -309,7 +320,13 @@ export class CamelSpider {
   }
 
   setVisible(on) { this.visible = on; for (const m of this.meshes) m.setEnabled(on); this.blob.setEnabled(on); }
-  addShadows(sg) { this.sg = sg; for (const m of this.meshes) { sg.addShadowCaster(m, false); m.receiveShadows = true; } }
+  addShadows(sg) { this.sg = sg; sg.addShadowCaster(this.mesh, false); this.mesh.receiveShadows = true; }
+  _syncBones() {
+    for (let i = 0; i < this.parts.length; i++) {
+      const n = this.parts[i].node; n.computeWorldMatrix(true);
+      this.bones[i].getLocalMatrix().copyFrom(n.getWorldMatrix()); this.bones[i].markAsDirty();
+    }
+  }
 
   // world-space spheres that bullets and shells can hit
   _spheres() {
@@ -589,6 +606,7 @@ export class CamelSpider {
     // blob shadow
     this.blob.position.set(this.pos.x, T.heightAt(this.pos.x, this.pos.z) + 0.06, this.pos.z);
     this.blob.rotation.y = this.yaw;
+    this._syncBones();
   }
 
   _footDown(p, speed) {

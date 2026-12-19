@@ -107,6 +107,7 @@ export function initSound(game) {
       api.ready = true;
       api.ctx = ctx;
       api._parts = S; // for testing the mix
+      setTimeout(() => { try { spiderBufs(); } catch { /* made on first use instead */ } }, 1200); // spider sounds made now, not mid-fight
     }
     if (ctx.state !== "running") ctx.resume();
   }
