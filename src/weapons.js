@@ -62,7 +62,21 @@ function smokePS(name, capacity, scene) {
   ps.spriteRandomStartCell = true;
   ps.spriteCellChangeSpeed = 0.25; // slow churn
   ps.spriteCellLoop = true;
+  ps.textureMask = new Color4(1, 1, 1, 1);
+  farFade.add(ps); ps.onDisposeObservable.add(() => farFade.delete(ps));
   return ps;
+}
+// Smoke and dust clouds thin out into the haze with distance. Without this the fog turned a far smoke
+// screen into one flat, solid, sand-coloured dome on the horizon (Gal's "solid circle" bug).
+const farFade = new Set();
+function fadeFarClouds(cam) {
+  for (const ps of farFade) {
+    const e = ps.emitter;
+    if (!e || e.x === undefined) continue;
+    const d = Math.max(0, Vector3.Distance(cam, e.position ?? e) - 40);
+    const f = Math.exp(-Math.pow(d * 0.0065, 2));
+    ps.textureMask.a = f * f;
+  }
 }
 
 export class Weapons {
@@ -528,6 +542,8 @@ export class Weapons {
 
   // ---------- every frame ----------
   update(dt, mgHeld) {
+    const cam = this.scene.activeCamera;
+    if (cam) fadeFarClouds(cam.globalPosition);
     if (this.charge && (this.charge.t += dt) >= this.charge.dur) this._release();
     if (this.lastShot) this.lastShot.t += dt;
     // the hull rides forward and back on its suspension (metres along the gun's direction)
