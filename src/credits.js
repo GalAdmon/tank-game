@@ -36,9 +36,9 @@ export const CREDITS = [
     changes: "Made mono; played when the camel spider rears up to attack, quieter and lower for its pauses, higher when hit, slower when it dies; muffled with distance.",
   },
   {
-    what: "Spider death sound (giant insect monster)",
+    what: "Spider death sound (giant insect death 3)",
     by: "Yodguard, via Pixabay",
-    source: "https://pixabay.com/sound-effects/ (giant insect monster, #580962)",
+    source: "https://pixabay.com/sound-effects/ (giant insect death 3, #580990)",
     license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
     why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
     changes: "Made mono; played when the camel spider dies; muffled with distance.",
