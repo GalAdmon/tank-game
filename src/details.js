@@ -266,17 +266,33 @@ export function turretMarkings(scene, tank) {
   const nm = m.clone("numberMat"); nm.diffuseTexture = num;
   // cut-out instead of see-through: drawn with the solid parts, so it never flickers or vanishes behind dust
   nm.emissiveColor = new Color3(0.12, 0.12, 0.1); // painted plate stays readable in the turret shadow
-  nm.transparencyMode = 0; nm.useAlphaFromDiffuseTexture = false; nm.zOffset = 0; // a solid plate: always visible, never sorted behind dust
+  nm.transparencyMode = 0; nm.useAlphaFromDiffuseTexture = false; nm.zOffset = 0; nm.backFaceCulling = true; // no mirrored text from behind // a solid plate: always visible, never sorted behind dust
 
   const fromModel = (x) => x.getTotalVertices() > 0 && /^Object_/.test(x.name); // not the chains or other added parts
   const turretMeshes = tank.turret.getChildMeshes().filter(fromModel);
   const hullMeshes = tank.root.getChildMeshes().filter((x) => fromModel(x) && !turretMeshes.includes(x));
   tank.root.computeWorldMatrix(true);
   const wm = tank.root.getWorldMatrix();
-  const place = (local, dirLocal, size, material, meshes, parent, flat = false, fallback = null) => {
+  // The turret side slopes and has bolt-on boxes, so a plate set on the surface at its middle got covered at one end
+  // (Gal). Stand the plate just in front of the nearest thing anywhere across its face, so nothing can hide it.
+  const anyMesh = (mm) => mm.isEnabled() && mm.getTotalVertices() > 0 && mm.name !== "marking";
+  const nearest = (local, dirLocal, along, size) => {
+    let best = Infinity;
+    for (const u of [-0.95, -0.5, 0, 0.5, 0.95]) for (const v of [-0.45, 0, 0.45]) {
+      const o = local.add(along.scale(u * size)).add(new Vector3(0, v * size, 0));
+      const h = scene.pickWithRay(new Ray(Vector3.TransformCoordinates(o, wm), Vector3.TransformNormal(dirLocal, wm).normalize(), 4), anyMesh);
+      if (h?.hit) best = Math.min(best, h.distance);
+    }
+    return best;
+  };
+  const place = (local, dirLocal, size, material, meshes, parent, flat = false, fallback = null, along = null) => {
     const origin = Vector3.TransformCoordinates(local, wm);
     const dir = Vector3.TransformNormal(dirLocal, wm).normalize();
     const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => meshes.includes(mm));
+    if (flat && along) { // in front of whatever sticks out furthest across the plate
+      const d = nearest(local, dirLocal, along, size);
+      if (isFinite(d) && (!hit?.hit || d < hit.distance)) { hit.hit = true; hit.pickedPoint = origin.add(dir.scale(d - 0.01)); }
+    }
     if (flat) { // a flat plate: the basket side is open mesh, too thin for a decal
       // if the ray misses (it slipped through the open basket), use the known outer face of the bustle
       const at = hit?.hit ? hit.pickedPoint : Vector3.TransformCoordinates(fallback, wm);
@@ -296,10 +312,10 @@ export function turretMarkings(scene, tank) {
     d.setParent(parent);
   };
   for (const sx of [1, -1]) {
-    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.5, nm, turretMeshes, tank.turret, true, new Vector3(sx * 1.47, 2.33, -2.25)); // number on the bustle side
+    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.5, nm, turretMeshes, tank.turret, true, new Vector3(sx * 1.47, 2.33, -2.25), new Vector3(0, 0, 1)); // number on the bustle side
     place(new Vector3(sx * 3.5, 1.0, 2.35), new Vector3(-sx, 0, 0), 0.55, m, hullMeshes, tank.root);        // chevron at the front of the skirt
   }
-  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.45, nm, turretMeshes, tank.turret, true, new Vector3(0, 2.32, -3.82));               // number on the back
+  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.45, nm, turretMeshes, tank.turret, true, new Vector3(0, 2.32, -3.82), new Vector3(1, 0, 0));               // number on the back
 }
 
 // ---------------------------------------------------------------- heavy chains
