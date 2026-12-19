@@ -8,6 +8,7 @@ import mgRecUrl from "./assets/mg-shot.mp3?inline";
 import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
 import turretRecUrl from "./assets/tank-turret.mp3?inline";
 import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
+import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -238,7 +239,7 @@ export function initSound(game) {
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
-    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath");
+    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -481,7 +482,7 @@ export function initSound(game) {
       if (rec) play(rec, { at, dest: S.weapons, gain: g, rate: kind === "attack" ? rnd(0.95, 1.02) : rnd(0.85, 1.0), send: 0.3, lowpass: muffle });
       else play(B.hiss, { at, dest: S.weapons, gain: g * 0.6, rate: rnd(0.85, 1.05), send: 0.3, lowpass: muffle });
     }
-    else if (kind === "hurt") play(S.spiderRec || B.hiss, { at, dest: S.weapons, gain: 0.6 * near, rate: 1.3, send: 0.3, lowpass: muffle });
+    else if (kind === "hurt") play(S.spiderHurt || S.spiderRec || B.hiss, { at, dest: S.weapons, gain: 0.7 * near, rate: S.spiderHurt ? rnd(0.95, 1.05) : 1.3, send: 0.3, lowpass: muffle });
     else if (kind === "die") { play(S.spiderDeath || S.spiderRec || B.hiss, { at, dest: S.weapons, gain: 0.8 * near, rate: S.spiderDeath ? 1 : 0.7, send: 0.4, lowpass: muffle }); play(B.step, { at: at + 1.2, dest: S.weapons, gain: 0.6 * near, rate: 0.6 }); }
     else if (kind === "bite") { play(B.bite, { dest: S.weapons, gain: 0.7, rate: rnd(0.9, 1.05), send: 0.3 }); jolt += 2; }
     else if (kind === "tick") play(B.tick, { at, dest: S.weapons, gain: 0.12 * near, rate: rnd(0.8, 1.2), lowpass: muffle });

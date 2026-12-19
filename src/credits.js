@@ -44,6 +44,14 @@ export const CREDITS = [
     changes: "Made mono; played when the camel spider dies; muffled with distance.",
   },
   {
+    what: "Spider hit sound (giant insect monster)",
+    by: "Yodguard, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (giant insect monster, #580962)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Made mono; played when a cannon shell hits the camel spider; muffled with distance.",
+  },
+  {
     what: "Tank track rattling sound",
     by: "u_3rdmeaw7un, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (tank track ratteling, #197409)",
