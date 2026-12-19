@@ -4,9 +4,9 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Tank } from "./tank.js";
-import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow } from "./effects.js";
+import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
-import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
+import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
 import { Weapons } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
@@ -160,6 +160,15 @@ await repaint(tank, scene);
 const chains = new Chains(scene, tank);
 const flaps = new MudFlaps(scene, tank);
 turretMarkings(scene, tank);
+// Babylon draws see-through meshes after the dust and smoke, so any tank part whose material blended its alpha
+// was painted on top of the clouds (Gal: parts sticking out of the smoke). Make them solid or cut-out instead.
+for (const m of tank.root.getChildMeshes()) {
+  const mat = m.material;
+  if (!mat || mat.transparencyMode === undefined || !(mat.needAlphaBlendingForMesh ? mat.needAlphaBlendingForMesh(m) : mat.needAlphaBlending())) continue;
+  mat.transparencyMode = 1; // alpha test
+  mat.alphaCutOff = 0.4;
+  if ("alpha" in mat && mat.alpha < 1) mat.alpha = 1;
+}
 towCables(scene, tank);
 const antennas = new Antennas(scene, tank);
 
@@ -196,6 +205,7 @@ press(smokeBtn, () => weapons.fireSmoke());
 const aimMark = document.getElementById("aim"), gunStatus = document.getElementById("gunStatus");
 
 const dust = new TrackDust(scene, tank);
+const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
 const spill = new PowderSpill(scene, tank);
 const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
@@ -271,6 +281,7 @@ scene.onBeforeRenderObservable.add(() => {
   const vR = state.speed + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
+  exhaust.update(dt, state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
   spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
@@ -304,7 +315,8 @@ scene.onBeforeRenderObservable.add(() => {
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
-  skyDome.position.copyFrom(camera.position);
+  // the sky dome follows the camera by itself (infiniteDistance). Also copying the camera position here moved it twice as far,
+  // so ~350 m from the start the camera left the dome and its far side showed as a solid half-sphere on the horizon.
   wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
   kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
@@ -349,7 +361,7 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons };
+window.__game = { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank };
 initSound(window.__game);
 window.__game.canvas = canvas;
 window.__game.lobby = setupLobby(window.__game, { quality, touch });

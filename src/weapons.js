@@ -62,7 +62,14 @@ function smokePS(name, capacity, scene) {
   ps.spriteRandomStartCell = true;
   ps.spriteCellChangeSpeed = 0.25; // slow churn
   ps.spriteCellLoop = true;
-  ps.textureMask = new Color4(1, 1, 1, 1);
+  // fade far clouds by their own alpha. (Not textureMask: Babylon fills a masked-out texture with solid colour,
+  // which drew far smoke as white squares with dark puffs in them - Gal's screenshot.)
+  ps._fade = 1;
+  const update = ps.updateFunction;
+  ps.updateFunction = (list) => {
+    update(list);
+    if (ps._fade < 0.999) for (const q of list) q.color.a *= ps._fade;
+  };
   farFade.add(ps); ps.onDisposeObservable.add(() => farFade.delete(ps));
   return ps;
 }
@@ -75,7 +82,7 @@ function fadeFarClouds(cam) {
     if (!e || e.x === undefined) continue;
     const d = Math.max(0, Vector3.Distance(cam, e.position ?? e) - 40);
     const f = Math.exp(-Math.pow(d * 0.0065, 2));
-    ps.textureMask.a = f * f;
+    ps._fade = f * f;
   }
 }
 

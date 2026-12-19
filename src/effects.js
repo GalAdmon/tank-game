@@ -338,3 +338,68 @@ export class PowderSpill {
     }
   }
 }
+
+// Engine exhaust. The Merkava 4's engine is in the front; it breathes out through a grille on the right side of
+// the hull, closed by steel louvres that face backwards, so the smoke always leaves backwards. From Gal: a puff of
+// black smoke when the tank pulls away, and a little "cough" when it comes to a stop. Engine smoke is thin,
+// much less dense than the powder dust or the white smoke screen.
+export class Exhaust {
+  constructor(scene, tank) {
+    this.tank = tank;
+    // grille on the right side (-X), upper hull, just behind the front
+    const X = -1.80, Y = 1.62, Z0 = 1.85, Z1 = 2.5; // over the model's own grille (seen in Gal's screenshot)
+    const steel = new StandardMaterial("louvreSteel", scene);
+    steel.diffuseColor = new Color3(0.2, 0.2, 0.17); // painted steel, in the louvres' own shadow steel.specularColor = new Color3(0.08, 0.08, 0.08);
+    const slat = MeshBuilder.CreateBox("louvre", { width: 0.12, height: 0.24, depth: 0.016 }, scene);
+    slat.material = steel; slat.parent = tank.root; slat.isPickable = false;
+    const n = 6, inv = [];
+    for (let i = 0; i < n; i++) {
+      const z = Z0 + 0.06 + i * ((Z1 - Z0 - 0.12) / (n - 1));
+      // each slat sticks out from the hull and is angled to face backwards
+      inv.push(Matrix.Compose(Vector3.One(), Quaternion.RotationAxis(Vector3.Up(), -Math.PI / 4), new Vector3(X - 0.04, Y, z)));
+    }
+    const buf = new Float32Array(16 * n); inv.forEach((m, i) => m.copyToArray(buf, i * 16));
+    slat.thinInstanceSetBuffer("matrix", buf, 16, true);
+
+    this.em = new TransformNode("exhaustEm", scene); this.em.parent = tank.root; this.em.position.set(X - 0.3, Y, Z0 + 0.1); // just outside the louvres, so the smoke doesn't smear the paint
+    const ps = new ParticleSystem("exhaust", 300, scene, null, true);
+    ps.particleTexture = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    ps.spriteCellWidth = ps.spriteCellHeight = 128;
+    ps.startSpriteCellID = 0; ps.endSpriteCellID = 63; ps.spriteRandomStartCell = true; ps.spriteCellChangeSpeed = 0.5; ps.spriteCellLoop = true;
+    ps.emitter = Vector3.Zero();
+    ps.minEmitBox = new Vector3(-0.05, -0.08, -0.25); ps.maxEmitBox = new Vector3(0.05, 0.08, 0.25);
+    ps.addColorGradient(0, new Color4(0.22, 0.21, 0.2, 0.0));
+    ps.addColorGradient(0.08, new Color4(0.24, 0.23, 0.21, 0.32));
+    ps.addColorGradient(0.5, new Color4(0.35, 0.33, 0.3, 0.2));
+    ps.addColorGradient(1, new Color4(0.5, 0.47, 0.42, 0));
+    ps.addSizeGradient(0, 0.4); ps.addSizeGradient(1, 3.2);
+    ps.minLifeTime = 1.2; ps.maxLifeTime = 2.6;
+    ps.addDragGradient(0, 0.3); ps.addDragGradient(1, 0.9);
+    ps.gravity = new Vector3(1.6, 0.6, 0.55); // breeze, and hot gas rises
+    ps.minAngularSpeed = -0.6; ps.maxAngularSpeed = 0.6;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.emitRate = 0; ps.updateSpeed = 1 / 60;
+    ps.start();
+    this.ps = ps; this.prev = 0; this.cough = 0; this.burst = 0; this._f = new Vector3(); this._r = new Vector3();
+  }
+
+  // speed m/s (signed), throttle 0..1 (how hard the driver is pushing)
+  update(dt, speed, throttle) {
+    const v = Math.abs(speed);
+    if (this.prev < 0.3 && throttle > 0.3) this.burst = 1.2;         // pulling away: a black puff
+    if (this.prev > 1.5 && v < 0.4 && throttle < 0.1) this.cough = 0.35; // coming to a stop: a short cough
+    this.prev = v;
+    this.burst = Math.max(0, this.burst - dt); this.cough = Math.max(0, this.cough - dt);
+    const rate = 3 + throttle * 6 + this.burst * 45 + this.cough * 90; // a thin trickle at idle
+    this.ps.emitRate = rate * Q.particles;
+    const wm = this.tank.root.getWorldMatrix();
+    const back = Vector3.TransformNormalToRef(new Vector3(0, 0, -1), wm, this._f).normalize();
+    const out = Vector3.TransformNormalToRef(new Vector3(-1, 0, 0), wm, this._r).normalize();
+    this.em.computeWorldMatrix(true);
+    this.ps.emitter = this.em.getAbsolutePosition().clone();
+    // the louvres send it backwards and a little out
+    this.ps.direction1 = back.scale(1.2).add(out.scale(0.5)).add(new Vector3(0, 0.2, 0));
+    this.ps.direction2 = back.scale(2.6).add(out.scale(1.1)).add(new Vector3(0, 0.8, 0));
+    this.ps.minEmitPower = 0.8 + this.burst; this.ps.maxEmitPower = 1.6 + this.burst * 1.5;
+  }
+}

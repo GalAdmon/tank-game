@@ -62,7 +62,7 @@ export class Hud {
     const ready = w.canFire();
     this.arc.style.strokeDashoffset = (40 * (1 - loading)).toFixed(1); // reload bar under the sight
     this.aim.classList.toggle("loading", !ready);
-    const txt = w.ready === 0 && w.stowed === 0 ? "empty" : !ready ? (w.ready === 0 ? "magazine" : "loading") : range ? `${range} m` : "";
+    const txt = ready && range ? `${range} m` : ""; // no words while loading: the bar under the sight shows it
     this._set("lbl", this.lbl, "textContent", txt);
 
     const f = this.btn.btnFire, m = this.btn.btnMg, s = this.btn.btnSmoke;

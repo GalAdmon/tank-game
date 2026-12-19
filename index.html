@@ -78,7 +78,7 @@
     /* ---- HUD modelled on mobile tank games (src/hud.js) ---- */
     #aim, body.touch #gunStatus { display: none !important; }
     #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
-    #aimRing { width: 200px; height: 100px; margin: -50px 0 0 -100px; }
+    #aimRing { width: 130px; height: 65px; margin: -32.5px 0 0 -65px; } /* smaller: Gal found it too big on a phone */
     #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.2px rgba(255,250,235,.75)); }
     #aimRing .ticks { stroke: rgba(22,20,16,.9); stroke-width: 1.8; fill: none; }
     #aimRing .stadia { stroke: rgba(22,20,16,.7); stroke-width: 1.6; fill: none; }
@@ -86,16 +86,16 @@
     #aimRing .arc { stroke: rgba(22,20,16,.85); stroke-width: 2.5; }
     #aimRing.loading .arc { stroke: #e8892c; }
     #aimRing.lock .ticks { stroke: #1f8a3a; }
-    #aimRing .lbl { position: absolute; left: 128px; top: 56px; font: 600 12px -apple-system, system-ui, sans-serif; color: #2a261e;
+    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 11px -apple-system, system-ui, sans-serif; color: #2a261e;
       text-shadow: 0 0 3px rgba(255,250,235,.9); white-space: nowrap; }
-    #gunMark { width: 60px; height: 60px; margin: -30px 0 0 -30px; }
+    #gunMark { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
     #gunMark path { stroke: #c0601a; stroke-width: 1.4; fill: none; }
     #gunMark.lock path { stroke: rgba(22,20,16,.95); }
     #dial { position: fixed; left: 50%; bottom: 8px; width: 76px; height: 76px; margin-left: -38px; pointer-events: none; z-index: 3; }
     #dial svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.5)); }
-    #dial .view { fill: rgba(255,250,235,.3); }
-    #dial .hull .body { fill: rgba(30,26,20,.45); stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
-    #dial .turret circle { fill: rgba(30,26,20,.6); stroke: #ffb35c; stroke-width: 1.6; } #dial .turret path { stroke: #ffb35c; stroke-width: 2.4; stroke-linecap: round; }
+    #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
+    #dial .hull .body { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
+    #dial .turret circle { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .turret path { stroke: #fffaf0; stroke-width: 2.4; stroke-linecap: round; }
     #dialSpeed { position: absolute; left: 84px; top: 28px; font: 600 12px -apple-system, system-ui, sans-serif; color: #fffaf0;
       text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; } #dialSpeed b { font-size: 17px; }
     #speed { display: none !important; }

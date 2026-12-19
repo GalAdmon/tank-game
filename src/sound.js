@@ -1,4 +1,10 @@
 import engineRecUrl from "./assets/tank-engine.mp3?inline";
+import cannonRecUrl from "./assets/cannon-shot.mp3?inline"; // Gal's Epidemic Sound cannon shot
+import startRecUrl from "./assets/engine-start.mp3?inline"; // Gal's Epidemic Sound engine start
+// PROTOTYPE ONLY (Gal 19.12): cut from YouTube videos under the standard YouTube licence. Must be licensed or
+// replaced before the game is shared. Listed in src/credits.js and the project journal.
+import reloadRecUrl from "./assets/cannon-reload.mp3?inline";
+import mgRecUrl from "./assets/mg-shot.mp3?inline";
 import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
 import turretRecUrl from "./assets/tank-turret.mp3?inline";
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
@@ -228,6 +234,11 @@ export function initSound(game) {
       }
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
+    const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
+    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec");
+    fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
+    // the real cannon shot recording (one-shot, not a loop)
+    fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
     S.recG = gain(0); S.recG.connect(S.vehicle);
     recLoop(engineRecUrl, 0.5, S.recG, (src) => (S.rec = src));
     S.trackRecG = gain(0); S.trackRecG.connect(S.vehicle);
@@ -372,12 +383,23 @@ export function initSound(game) {
   api.cannon = () => {
     if (!S) return;
     const t = ctx.currentTime;
-    play(S.cannonBuf, { dest: S.weapons, gain: 1.0, send: 0.9 });
-    play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: 0.6, lowpass: 400 }); // extra chest thump
-    play(S.clunk, { at: t + 0.12, gain: 0.5, rate: 0.7 }); // recoil and run-out
-    play(S.breech, { at: t + 0.75, gain: 0.25, rate: 0.75, lowpass: 1800 }); // spent stub drops inside the turret
+    if (S.cannonRec) {
+      // Gal's recording: the real bang, recoil and echo. A little low thump under it for weight on small speakers.
+      play(S.cannonRec, { dest: S.weapons, gain: 1.0, send: 0.35 });
+      play(S.cannonBuf, { dest: S.weapons, gain: 0.25, rate: 0.6, lowpass: 300 });
+    } else { // recording not loaded yet: the sound made in code
+      play(S.cannonBuf, { dest: S.weapons, gain: 1.0, send: 0.9 });
+      play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: 0.6, lowpass: 400 }); // extra chest thump
+      play(S.clunk, { at: t + 0.12, gain: 0.5, rate: 0.7 }); // recoil and run-out
+    }
     const reload = game.weapons?.reload || 5; // the game has just started the reload clock
-    play(S.breech, { at: t + Math.max(1, reload - 0.3), gain: 0.45 }); // loader rams the next round, breech slams shut
+    if (S.reloadRec) {
+      // the loading mechanism, timed so it ends as the gun is ready again
+      play(S.reloadRec, { at: t + Math.max(0.6, reload - S.reloadRec.duration), dest: S.weapons, gain: 0.55, lowpass: 5000 });
+    } else {
+      play(S.breech, { at: t + 0.75, gain: 0.25, rate: 0.75, lowpass: 1800 }); // spent stub drops inside the turret
+      play(S.breech, { at: t + Math.max(1, reload - 0.3), gain: 0.45 }); // loader rams the next round, breech slams shut
+    }
     S.duck.gain.cancelScheduledValues(t);
     S.duck.gain.setValueAtTime(0.35, t + 0.01);
     S.duck.gain.setTargetAtTime(1, t + 0.25, 0.5);
@@ -385,7 +407,8 @@ export function initSound(game) {
   };
   api.mg = () => {
     if (!S) return;
-    play(S.mgBufs[Math.floor(rnd(0, S.mgBufs.length))], { dest: S.weapons, gain: rnd(0.28, 0.36), rate: rnd(0.95, 1.05), send: 0.25, pan: 0.1 });
+    if (S.mgRec) play(S.mgRec, { dest: S.weapons, gain: rnd(0.5, 0.6), rate: rnd(0.96, 1.04), send: 0.2, pan: 0.1 }); // one real shot, repeated
+    else play(S.mgBufs[Math.floor(rnd(0, S.mgBufs.length))], { dest: S.weapons, gain: rnd(0.28, 0.36), rate: rnd(0.95, 1.05), send: 0.25, pan: 0.1 });
     jolt += 0.15;
   };
   api.smoke = () => {
@@ -412,6 +435,16 @@ export function initSound(game) {
   // ---------- live mixing, every frame ----------
   let rpm = 0, load = 0, turbo = 0, gear = 0, shiftT = 0;
   let startT = 0; // engine start sequence clock
+  // The engine stays off in the lobby; "Start playing" starts it with Gal's recording, and the running engine
+  // fades in under the end of the recording.
+  let engineOn = false, startRecT = 0, usingRec = false;
+  api.engineStart = () => {
+    unlock();
+    if (!S || engineOn) return;
+    engineOn = true; startRecT = 0; startT = 0;
+    usingRec = !!S.startRec;
+    if (usingRec) play(S.startRec, { dest: S.master, gain: 0.9, send: 0.15 });
+  };
   let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0, turWasMoving = false;
   let jolt = 0;
   const nextHit = [null, null];
@@ -428,6 +461,10 @@ export function initSound(game) {
     const acc = (av - Math.abs(prevSpeed)) / dt; prevSpeed = v;
 
     // --- engine start: starter whirs, engine catches, revs up, settles to idle ---
+    startRecT += dt;
+    const on = !engineOn ? 0 : usingRec ? clamp((startRecT - 2.6) / 1.4, 0, 1) : 1;
+    set(S.vehicle.gain, on, 0.15);
+    if (usingRec && startRecT < 2.6) startT = 1.3; // the recording does the cranking; the made-in-code engine just idles in after it
     startT += dt;
     let starting = 0;
     if (startT < 1.3) { starting = 1; rpm = 120 + startT * 150; }
@@ -545,7 +582,7 @@ export function initSound(game) {
       jolt *= 0.6;
     }
 
-    api.debug = { rec: !!S.rec, trackRec: !!S.trackRec, turRec: !!S.turRec, rpm: Math.round(rpm), load: +load.toFixed(2), gear: gear + 1, turbo: +turbo.toFixed(2), turret: +turFrac.toFixed(2) };
+    api.debug = { cannonRec: !!S.cannonRec, rec: !!S.rec, trackRec: !!S.trackRec, turRec: !!S.turRec, rpm: Math.round(rpm), load: +load.toFixed(2), gear: gear + 1, turbo: +turbo.toFixed(2), turret: +turFrac.toFixed(2) };
   });
 
   return api;

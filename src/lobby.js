@@ -79,6 +79,7 @@ export function setupLobby(game, { quality, touch }) {
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
     game.freezeTurret = false;
     keepAwake();
+    game.sound?.engineStart?.(); // the engine starts when you start playing
     if (isTouch && touch?.startPlay) touch.startPlay(false); // tilt steering removed (Gal: confusing); the left thumb steers
     else game.canvas?.focus();
     if (isTouch && !isIOS && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // Android etc.

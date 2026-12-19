@@ -153,38 +153,54 @@ export class Chains {
 }
 
 // ---------------------------------------------------------------- mud flaps with the tank's marking
-const MARK = "2ג"; // platoon 2, company Gimel
-function flapTexture(scene, text) {
-  const W = 128, H = 192;
+// The tank's marking (number + Hebrew letter) shows the commander's rank. In the game it is the player's level:
+// start at 3ב, then 2ב, 1ב, ב and up. Same marking on the turret and the mud flaps.
+export const RANKS = ["3ב", "2ב", "1ב", "ב"];
+let MARK = RANKS[0];
+const markTextures = []; // every texture that shows the marking, redrawn when the rank changes
+function flapTexture(scene, text, short = false) {
+  const W = 128, H = short ? 96 : 192;
   const t = new DynamicTexture("flapTex", { width: W, height: H }, scene, true);
-  const c = t.getContext();
-  c.fillStyle = "#26231f"; c.fillRect(0, 0, W, H);
-  // rubber texture: faint ribs and dust settled at the bottom
-  for (let y = 0; y < H; y += 6) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 12 ? 0 : 0.02)})`; c.fillRect(0, y, W, 2); }
-  const g = c.createLinearGradient(0, H * 0.35, 0, H);
-  g.addColorStop(0, "rgba(214,200,172,0)"); g.addColorStop(1, "rgba(214,200,172,0.55)");
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  if (text) {
-    c.fillStyle = "#e9e2cf";
-    c.font = "bold 64px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
-    c.textAlign = "center"; c.textBaseline = "middle";
-    c.direction = "rtl";
-    c.fillText(text, W / 2, H * 0.42);
-  }
-  t.update(true);
+  t.draw = (mark) => {
+    const c = t.getContext();
+    c.fillStyle = "#26231f"; c.fillRect(0, 0, W, H);
+    // rubber texture: faint ribs and dust settled at the bottom
+    for (let y = 0; y < H; y += 6) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 12 ? 0 : 0.02)})`; c.fillRect(0, y, W, 2); }
+    const g = c.createLinearGradient(0, H * 0.35, 0, H);
+    g.addColorStop(0, "rgba(214,200,172,0)"); g.addColorStop(1, "rgba(214,200,172,0.55)");
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (mark) {
+      c.fillStyle = "#e9e2cf";
+      c.font = "bold 60px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.direction = "rtl";
+      c.fillText(mark, W / 2, short ? H * 0.52 : H * 0.42);
+    }
+    t.update(true);
+  };
+  t.draw(text);
+  if (text) markTextures.push(t);
   return t;
+}
+
+// change the marking everywhere (called when the player goes up a level)
+export function setRank(i) {
+  MARK = RANKS[Math.max(0, Math.min(RANKS.length - 1, i))];
+  for (const t of markTextures) t.draw(MARK);
 }
 
 export class MudFlaps {
   constructor(scene, tank) {
-    const rubber = new StandardMaterial("flapMat", scene);
-    rubber.diffuseTexture = flapTexture(scene, MARK);
-    rubber.specularColor = new Color3(0.05, 0.05, 0.05);
-    rubber.backFaceCulling = false;
-    const plain = new StandardMaterial("flapPlain", scene);
-    plain.diffuseTexture = flapTexture(scene, "");
-    plain.specularColor = new Color3(0.05, 0.05, 0.05);
-    plain.backFaceCulling = false;
+    const mat = (name, short) => {
+      const m = new StandardMaterial(name, scene);
+      m.diffuseTexture = flapTexture(scene, MARK, short);
+      m.specularColor = new Color3(0.05, 0.05, 0.05);
+      m.backFaceCulling = false;
+      return m;
+    };
+    const rearMat = mat("flapMat", false), frontMat = mat("flapFront", true);
+    // the front ones read mirrored otherwise. Flipping the texture, not the mesh: a mirrored mesh lit from behind went black
+    frontMat.diffuseTexture.uScale = -1;
     this.flaps = [];
     // [x, top y, z, facing]: in front of and behind each track, hanging from the track guards
     const spots = [
@@ -195,15 +211,14 @@ export class MudFlaps {
       const hinge = new TransformNode("flapHinge", scene);
       hinge.parent = tank.root;
       hinge.position.set(x, y, z);
-      // double-sided, so the marking reads the right way round from both sides
-      const p = MeshBuilder.CreatePlane("flap", { width: 0.58, height: 0.82, sideOrientation: Mesh.DOUBLESIDE }, scene);
+      // Gal's photos: the front flaps are short, only big enough to carry the marking
+      const h = face > 0 ? 0.34 : 0.82;
+      const p = MeshBuilder.CreatePlane("flap", { width: face > 0 ? 0.5 : 0.58, height: h, sideOrientation: Mesh.DOUBLESIDE }, scene);
       p.parent = hinge;
-      p.position.y = -0.41;
+      p.position.y = -h / 2;
       // the plane faces -Z; front flaps face forward, rear flaps backward. Text reads from outside.
       p.rotation.y = face > 0 ? Math.PI : 0;
-      if (face > 0) p.scaling.x = -1; // the front ones read mirrored without this
-      p.material = face > 0 && x > 0 ? plain : rubber; // marking on front-right and both rear flaps
-      if (face > 0 && x < 0) p.material = rubber;
+      p.material = face > 0 ? frontMat : rearMat; // every flap carries the marking
       p.isPickable = false;
       this.flaps.push({ hinge, face, s: { x: 0, v: 0 } });
     }
@@ -235,34 +250,41 @@ export function turretMarkings(scene, tank) {
   m.zOffset = -4; m.specularColor = new Color3(0, 0, 0); m.backFaceCulling = false;
 
   // big white tank number, as IDF tanks carry it on the turret sides and the back of the basket
-  const num = new DynamicTexture("turretNumber", { width: 256, height: 256 }, scene, true);
-  const lc = num.getContext();
-  lc.clearRect(0, 0, 256, 256);
-  lc.fillStyle = "rgba(236,232,220,0.93)";
-  lc.font = "bold 230px 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif";
-  lc.textAlign = "center"; lc.textBaseline = "middle";
-  lc.fillText("2", 128, 140);
-  num.hasAlpha = true; num.update(true);
+  const num = new DynamicTexture("turretNumber", { width: 512, height: 256 }, scene, true);
+  num.draw = (mark) => {
+    const lc = num.getContext();
+    lc.clearRect(0, 0, 512, 256);
+    lc.fillStyle = "rgba(236,232,220,1)";
+    lc.font = "bold 210px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+    lc.textAlign = "center"; lc.textBaseline = "middle"; lc.direction = "rtl";
+    lc.fillText(mark, 256, 140);
+    num.update(true);
+  };
+  num.hasAlpha = true; num.uScale = -1; num.draw(MARK); markTextures.push(num);
   const nm = m.clone("numberMat"); nm.diffuseTexture = num;
+  // cut-out instead of see-through: drawn with the solid parts, so it never flickers or vanishes behind dust
+  nm.transparencyMode = 1; nm.alphaCutOff = 0.5; nm.useAlphaFromDiffuseTexture = true; nm.zOffset = 0;
 
   const fromModel = (x) => x.getTotalVertices() > 0 && /^Object_/.test(x.name); // not the chains or other added parts
   const turretMeshes = tank.turret.getChildMeshes().filter(fromModel);
   const hullMeshes = tank.root.getChildMeshes().filter((x) => fromModel(x) && !turretMeshes.includes(x));
   tank.root.computeWorldMatrix(true);
   const wm = tank.root.getWorldMatrix();
-  const place = (local, dirLocal, size, material, meshes, parent, flat = false) => {
+  const place = (local, dirLocal, size, material, meshes, parent, flat = false, fallback = null) => {
     const origin = Vector3.TransformCoordinates(local, wm);
     const dir = Vector3.TransformNormal(dirLocal, wm).normalize();
     const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => meshes.includes(mm));
-    if (!hit?.hit) return;
     if (flat) { // a flat plate: the basket side is open mesh, too thin for a decal
-      const q = MeshBuilder.CreatePlane("marking", { size }, scene);
-      q.position.copyFrom(hit.pickedPoint.subtract(dir.scale(0.03)));
+      // if the ray misses (it slipped through the open basket), use the known outer face of the bustle
+      const at = hit?.hit ? hit.pickedPoint : Vector3.TransformCoordinates(fallback, wm);
+      const q = MeshBuilder.CreatePlane("marking", { width: size * 2, height: size }, scene);
+      q.position.copyFrom(at.subtract(dir.scale(0.04)));
       q.lookAt(q.position.add(dir)); // face out (the plane's front looks down -z)
-      q.scaling.x = -1; // seen from outside, not mirrored
+      // seen from outside, not mirrored: the texture is flipped (num.uScale) rather than the plate, so its lighting stays right
       q.material = material; q.isPickable = false; q.setParent(parent);
       return;
     }
+    if (!hit?.hit) return;
     const d = MeshBuilder.CreateDecal("marking", hit.pickedMesh, {
       position: hit.pickedPoint, normal: hit.getNormal(true), size: new Vector3(size, size, 0.6), angle: 0,
     });
@@ -271,10 +293,10 @@ export function turretMarkings(scene, tank) {
     d.setParent(parent);
   };
   for (const sx of [1, -1]) {
-    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.62, nm, turretMeshes, tank.turret, true); // number on the bustle side
+    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.5, nm, turretMeshes, tank.turret, true, new Vector3(sx * 1.47, 2.33, -2.25)); // number on the bustle side
     place(new Vector3(sx * 3.5, 1.0, 2.35), new Vector3(-sx, 0, 0), 0.55, m, hullMeshes, tank.root);        // chevron at the front of the skirt
   }
-  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.55, nm, turretMeshes, tank.turret, true);               // number on the back
+  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.45, nm, turretMeshes, tank.turret, true, new Vector3(0, 2.32, -3.82));               // number on the back
 }
 
 // ---------------------------------------------------------------- heavy chains
