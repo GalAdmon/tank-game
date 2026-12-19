@@ -96,6 +96,7 @@ export function initSound(game) {
     if (!ctx) {
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
       ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+      ctx.onstatechange = () => wake();
       S = build(ctx);
       api.ready = true;
       api.ctx = ctx;
@@ -103,7 +104,32 @@ export function initSound(game) {
     }
     if (ctx.state !== "running") ctx.resume();
   }
-  for (const ev of ["pointerdown", "keydown", "touchend"]) addEventListener(ev, unlock, { capture: true });
+  for (const ev of ["pointerdown", "keydown", "touchend", "touchstart"]) addEventListener(ev, unlock, { capture: true });
+  // iPhone pauses ("interrupts") web audio now and then: a call, a notification, the app switcher, the screen
+  // dimming. Wake it again as soon as possible, and also while a thumb is simply held on the joystick.
+  let lastTry = 0;
+  const wake = () => {
+    if (!ctx || ctx.state === "running" || ctx.state === "closed") return;
+    const t = performance.now(); if (t - lastTry < 500) return; lastTry = t;
+    ctx.resume().catch(() => {});
+  };
+  addEventListener("touchmove", wake, { capture: true, passive: true });
+  addEventListener("pointermove", wake, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+  addEventListener("pageshow", wake); addEventListener("focus", wake);
+  setInterval(wake, 1000);
+  // A broken number anywhere in the mix can silence everything for good (the shared limiter gets stuck).
+  // Check once a second, and if the output is broken, rebuild the whole sound system.
+  const probe = new Float32Array(256);
+  setInterval(() => {
+    if (!ctx || !S || ctx.state !== "running") return;
+    S.analyser.getFloatTimeDomainData(probe);
+    if (probe.some((x) => !Number.isFinite(x))) {
+      const old = ctx; ctx = null; S = null; api.ready = false;
+      old.close().catch(() => {});
+      unlock();
+    }
+  }, 1000);
   if (api.autostart) unlock();
   api.unlock = unlock;
 
