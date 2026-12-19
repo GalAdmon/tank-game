@@ -228,12 +228,15 @@ export class Weapons {
     // flash, light, recoil, blast
     this.flashTime = 0.09;
     this.flash.position.copyFrom(m.add(dir.scale(1.2)));
-    this.light.position.copyFrom(m); this.light.intensity = 9;
+    this.light.position.copyFrom(m.add(dir.scale(4)).add(new Vector3(0, -0.6, 0))); this.light.intensity = 18; // the fireball lights the sand and hull orange
+    this.light.range = 85;
     this.recoil = 1;
     this.shake = Math.max(this.shake, 0.35);
     this.onKick?.(1);
     window.__game?.sound?.cannon();
+    this._fireball(m, dir);
     this._muzzleBlast(m, dir);
+    this._wisps();
     if (this.ready === 0 && this.stowed > 0) this.refill = MAG_REFILL;
     return true;
   }
@@ -361,6 +364,73 @@ export class Weapons {
     });
   }
 
+  // From Gal's slow-motion video: a faint grey-pink puff leaves the muzzle first, then a huge white-yellow
+  // fireball (about twice the tank's height) rolls forward and down to the sand, turns orange and dies into
+  // grey-brown smoke within ~0.8 s.
+  _fireball(m, dir) {
+    const s = this.scene;
+    // precursor gas puff, pushed out just ahead of the flame
+    const pre = smokePS("precursor", 30, s);
+    pre.emitter = m.add(dir.scale(1.5));
+    pre.minEmitBox = pre.maxEmitBox = Vector3.Zero();
+    pre.direction1 = dir.scale(10).add(new Vector3(-1, -0.5, -1)); pre.direction2 = dir.scale(16).add(new Vector3(1, 0.8, 1));
+    pre.minEmitPower = pre.maxEmitPower = 1;
+    pre.addColorGradient(0, new Color4(1.15, 1.02, 1.0, 0.55)); pre.addColorGradient(1, new Color4(1.1, 1.05, 1.0, 0));
+    pre.addSizeGradient(0, 1.2); pre.addSizeGradient(1, 5);
+    pre.minLifeTime = 0.6; pre.maxLifeTime = 1.1;
+    pre.addDragGradient(0, 0.8); pre.addDragGradient(1, 0.98);
+    pre.manualEmitCount = Math.round(14 * Q.particles); pre.disposeOnStop = true; pre.targetStopDuration = 0.1;
+    pre.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    pre.start();
+    // the fireball: additive billows that bloom forward and spill down onto the sand
+    const fb = smokePS("fireball", 120, s);
+    fb.emitter = m.add(dir.scale(1.2));
+    fb.minEmitBox = new Vector3(-0.4, -0.4, -0.4); fb.maxEmitBox = new Vector3(0.4, 0.4, 0.4);
+    fb.direction1 = dir.scale(4).add(new Vector3(-7, -5, -7)); fb.direction2 = dir.scale(24).add(new Vector3(7, 1.5, 7)); // a wide, low bloom, not a ball
+    fb.minEmitPower = fb.maxEmitPower = 1;
+    // drawn as solid glowing billows (not additive: stacked additive puffs merged into one flat white disc)
+    fb.addColorGradient(0, new Color4(2.6, 2.3, 1.7, 0.95));    // white-yellow core
+    fb.addColorGradient(0.18, new Color4(2.4, 1.5, 0.6, 0.9));  // yellow-orange
+    fb.addColorGradient(0.5, new Color4(1.6, 0.75, 0.3, 0.7));  // orange, darkening
+    fb.addColorGradient(0.8, new Color4(0.95, 0.82, 0.7, 0.4)); // into grey-brown smoke
+    fb.addColorGradient(1, new Color4(0.9, 0.82, 0.72, 0));
+    fb.addSizeGradient(0, 1.2); fb.addSizeGradient(0.35, 4.2); fb.addSizeGradient(1, 6.5);
+    fb.minLifeTime = 0.45; fb.maxLifeTime = 0.9;
+    fb.addDragGradient(0, 0.75); fb.addDragGradient(0.3, 0.97); fb.addDragGradient(1, 0.99);
+    fb.gravity = new Vector3(0, -6, 0); // rolls down toward the ground as in the frames
+    fb.spriteCellChangeSpeed = 1.6;
+    fb.manualEmitCount = Math.round(70 * Math.max(0.5, Q.particles)); fb.disposeOnStop = true; fb.targetStopDuration = 0.15;
+    fb.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    fb.start();
+    // a short line of bright cores along the blast to give the first frames their punch
+    for (let i = 0; i < 3; i++) this._pooledFlash(m.add(dir.scale(2 + i * 2.6)).add(new Vector3(0, -0.25 * i, 0)), 3.5 + i * 1.3, 0.16 + i * 0.05, 12);
+  }
+
+  // Grey gas keeps curling out of the muzzle for a few seconds after the shot (bore evacuator venting).
+  _wisps() {
+    const s = this.scene;
+    const ps = smokePS("wisps", 70, s);
+    const at = this._gunWorld(this.muzzle).clone();
+    ps.emitter = at;
+    ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
+    ps.direction1 = new Vector3(-0.3, 0.4, -0.3); ps.direction2 = new Vector3(0.3, 1.1, 0.3);
+    ps.minEmitPower = ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(0.95, 0.92, 0.88, 0.45)); ps.addColorGradient(1, new Color4(1.05, 1.02, 0.98, 0));
+    ps.addSizeGradient(0, 0.3); ps.addSizeGradient(1, 2.2);
+    ps.minLifeTime = 1.5; ps.maxLifeTime = 2.8;
+    ps.gravity = WIND.scale(0.6).add(new Vector3(0, 0.4, 0));
+    ps.emitRate = 18 * Q.particles; ps.disposeOnStop = true; ps.targetStopDuration = 2.6;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
+    let t = 0;
+    const o = s.onBeforeRenderObservable.add(() => {
+      t += s.getEngine().getDeltaTime() / 1000;
+      at.copyFrom(this._gunWorld(this.muzzle)); // stays on the muzzle as the turret moves
+      ps.emitRate = 18 * Q.particles * Math.max(0, 1 - t / 2.6);
+      if (t > 2.7) s.onBeforeRenderObservable.remove(o);
+    });
+  }
+
   _muzzleBlast(m, dir) {
     const s = this.scene;
     // smoke and gas from the muzzle
@@ -369,7 +439,7 @@ export class Weapons {
     ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
     ps.direction1 = dir.scale(2).add(new Vector3(-1.5, 0.3, -1.5)); ps.direction2 = dir.scale(7).add(new Vector3(1.5, 1.5, 1.5));
     ps.minEmitPower = 0.8; ps.maxEmitPower = 1.6;
-    ps.addColorGradient(0, new Color4(1.15, 1.11, 1.03, 0.75)); ps.addColorGradient(1, new Color4(1.19, 1.15, 1.08, 0));
+    ps.addColorGradient(0, new Color4(0.85, 0.78, 0.7, 0.0)); ps.addColorGradient(0.08, new Color4(0.9, 0.82, 0.72, 0.75)); ps.addColorGradient(1, new Color4(1.12, 1.07, 1.0, 0)); // the fireball dies into grey-brown smoke
     ps.addSizeGradient(0, 1.5); ps.addSizeGradient(1, 8);
     ps.minLifeTime = 2.5; ps.maxLifeTime = 6;
     ps.addDragGradient(0, 0.5); ps.addDragGradient(0.2, 0.9); ps.addDragGradient(1, 0.98);
@@ -382,14 +452,14 @@ export class Weapons {
     const pd = smokePS("blastDust", 260, s);
     pd.emitter = ground;
     pd.minEmitBox = new Vector3(-2.5, 0, -2.5); pd.maxEmitBox = new Vector3(2.5, 0.4, 2.5);
-    pd.direction1 = new Vector3(-5, 0.4, -5).add(dir.scale(3)); pd.direction2 = new Vector3(5, 1.6, 5).add(dir.scale(6));
+    pd.direction1 = new Vector3(-5, 0.4, -5).add(dir.scale(1)); pd.direction2 = new Vector3(5, 2.2, 5).add(dir.scale(6));
     pd.minEmitPower = 0.7; pd.maxEmitPower = 1.3;
     pd.addColorGradient(0, new Color4(1.13, 1.05, 0.90, 0.0)); pd.addColorGradient(0.06, new Color4(1.13, 1.05, 0.90, 0.75));
     pd.addColorGradient(0.5, new Color4(1.17, 1.11, 0.97, 0.45)); pd.addColorGradient(1, new Color4(1.22, 1.16, 1.05, 0));
     pd.addSizeGradient(0, 2); pd.addSizeGradient(0.3, 7); pd.addSizeGradient(1, 13);
     pd.minLifeTime = 6; pd.maxLifeTime = 12;
     pd.addDragGradient(0, 0.4); pd.addDragGradient(0.2, 0.9); pd.addDragGradient(1, 0.98);
-    pd.gravity = WIND.scale(0.2).add(new Vector3(0, 0.06, 0)); // drifts off slowly on the breeze
+    pd.gravity = WIND.scale(0.2).add(new Vector3(0, 0.06, 0)).add(dir.scale(-0.9)); // the video: the dust cloud sweeps back along the hull, then drifts off
     pd.manualEmitCount = Math.round((190) * Q.particles); pd.disposeOnStop = true; pd.targetStopDuration = 0.4;
     pd.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     pd.start();
@@ -579,7 +649,7 @@ export class Weapons {
       this.flashLong.scaling.set(1.4 * k + 0.4, 5 * k + 1, 1);
       this.flashLong.position.copyFrom(this.muzzle.add(new Vector3(0, 0, 2.2 * k + 0.6)));
     }
-    this.light.intensity = Math.max(0, this.light.intensity - dt * 120);
+    this.light.intensity = Math.max(0, this.light.intensity - dt * (this.light.intensity > 6 ? 30 : 14)); // glow lingers ~0.6 s like the video
     this.mgFlashTime -= dt;
     this.mgFlash.isVisible = this.mgFlashTime > 0;
     if (this.mgFlash.isVisible) this.mgFlash.rotation.z = Math.random() * 6.3;

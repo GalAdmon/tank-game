@@ -33,7 +33,7 @@ export class TrackDust {
     this.tank = tank;
     const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
     this.systems = [];
-    const make = (name, cap, local, front) => {
+    const make = (name, cap, local, front, side = false) => {
       const em = new TransformNode(name, scene);
       em.parent = tank.root; em.position.copyFrom(local);
       const ps = new ParticleSystem(name, cap, scene, null, true);
@@ -50,9 +50,11 @@ export class TrackDust {
       ps.addColorGradient(0.05, new Color4(1.40, 1.27, 1.04, front ? 0.45 : 0.6));
       ps.addColorGradient(0.4, new Color4(1.46, 1.34, 1.12, 0.32));
       ps.addColorGradient(1, new Color4(1.50, 1.40, 1.20, 0.0));
-      if (front) { ps.addSizeGradient(0, 0.6); ps.addSizeGradient(0.3, 2.2); ps.addSizeGradient(1, 4); }
+      if (side) { ps.addSizeGradient(0, 1.2); ps.addSizeGradient(0.3, 4); ps.addSizeGradient(1, 8); }
+      else if (front) { ps.addSizeGradient(0, 0.6); ps.addSizeGradient(0.3, 2.2); ps.addSizeGradient(1, 4); }
       else { ps.addSizeGradient(0, 1.0); ps.addSizeGradient(0.25, 3.8); ps.addSizeGradient(1, 9); }
-      ps.minLifeTime = front ? 1.5 : 3.5; ps.maxLifeTime = front ? 3 : 8;
+      // video: the cloud stays low and wide and hangs for 5-10 s before the breeze thins it
+      ps.minLifeTime = front ? 1.5 : 4.5; ps.maxLifeTime = front ? 3 : 9;
       ps.addDragGradient(0, 0.0); ps.addDragGradient(0.3, 0.6); ps.addDragGradient(1, 0.9); // thrown hard, then hangs
       ps.gravity = new Vector3(1.6, 0.25, 0.55); // breeze carries it off; warm, fine dust even rises a little
       ps.minAngularSpeed = -0.5; ps.maxAngularSpeed = 0.5;
@@ -61,11 +63,13 @@ export class TrackDust {
       ps.emitRate = 0;
       ps.updateSpeed = 1 / 60;
       ps.start();
-      this.systems.push({ ps, em, left: local.x > 0, front });
+      this.systems.push({ ps, em, left: local.x > 0, front, side });
     };
     for (const sx of [1, -1]) {
       make(sx > 0 ? "dustL" : "dustR", 2600, new Vector3(sx * 1.5, 0.35, -3.6), false); // rear sprocket
       make(sx > 0 ? "dustFL" : "dustFR", 500, new Vector3(sx * 1.55, 0.2, 3.7), true);  // front of the track
+      // Gal's driving video: powder also boils out sideways from under the skirts along the whole track
+      make(sx > 0 ? "dustSL" : "dustSR", 900, new Vector3(sx * 2.1, 0.25, -0.6), false, true);
     }
     this._f = new Vector3(); this._r = new Vector3();
   }
@@ -81,13 +85,22 @@ export class TrackDust {
       s.ps.emitter = s.em.getAbsolutePosition().clone();
       // dust comes off the end of the track that is moving away: the rear going forward, the front in reverse
       const lead = s.front ? (sv < 0 ? 1 : 0.35) : (sv > 0 ? 1 : 0.35);
-      const minV = s.front ? 2.5 : 0.15;
-      s.ps.emitRate = v < minV ? 0 : (s.front ? (v - minV) * 9 : 10 + v * 15) * lead * Q.particles;
+      const minV = s.front ? 2.5 : s.side ? 1.5 : 0.15;
+      s.ps.emitRate = v < minV ? 0 : (s.side ? (v - minV) * 3.5 : s.front ? (v - minV) * 9 : 8 + v * 10.5) * (s.side ? 1 : lead) * Q.particles;
+      if (s.side) {
+        // rolls out low from the skirt, mostly sideways, trailing a little behind
+        const out = right.scale(s.left ? 1 : -1);
+        s.ps.minEmitBox.set(-0.9, 0, -0.9); s.ps.maxEmitBox.set(0.9, 0.2, 0.9);
+        s.ps.direction1 = out.scale(0.6).add(fwd.scale(-0.6)).add(new Vector3(0, 0.15, 0));
+        s.ps.direction2 = out.scale(1.6).add(fwd.scale(-0.1)).add(new Vector3(0, 0.6, 0));
+        s.ps.minEmitPower = 0.8 + v * 0.08; s.ps.maxEmitPower = 1.4 + v * 0.14;
+        continue;
+      }
       // thrown away from the tank along its length, up, and out to the side
       const away = fwd.scale(s.front ? 1 : -1), out = right.scale(s.left ? 1 : -1);
       const k = Math.min(1, v / 12);
       s.ps.direction1 = away.scale(0.6 + k * 1.2).add(out.scale(-0.2)).add(new Vector3(0, 0.5, 0));
-      s.ps.direction2 = away.scale(1.2 + k * 2.2).add(out.scale(0.9)).add(new Vector3(0, 1.4 + k * 1.2, 0));
+      s.ps.direction2 = away.scale(1.2 + k * 2.2).add(out.scale(1.2)).add(new Vector3(0, 1.1 + k * 1.0, 0)); // wide and low, as in the video
       s.ps.minEmitPower = 0.6 + v * 0.12;
       s.ps.maxEmitPower = 1.2 + v * 0.22;
     }
