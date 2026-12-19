@@ -89,6 +89,7 @@ function fadeFarClouds(cam) {
 export class Weapons {
   constructor(scene, tank, terrain, onKick) {
     this.scene = scene; this.tank = tank; this.terrain = terrain; this.onKick = onKick;
+    this.targets = []; // things that can be hit (the spider): hitTest(a, b) -> point or null, onHit(point, big, velocity)
     this.puff = puffTexture(scene);
     if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene); // load now, not on first shot
     // warm-up: draw each kind of smoke once, out of sight, so its shader is ready before the first shot
@@ -564,6 +565,7 @@ export class Weapons {
   // Within two or three seconds the trails merge into a white wall that hides the tank, then slowly drifts
   // away on the wind and thins out over about a minute.
   _smokeBurst(p) {
+    (this.smokeClouds ||= []).push({ p: p.clone(), born: performance.now() / 1000 }); // the spider can't see through these
     const s = this.scene;
     // the burst flash
     this._pooledFlash(p, 3, 0.12);
@@ -669,6 +671,9 @@ export class Weapons {
       const next = pr.p.add(pr.v.scale(dt));
       pr.v.y -= G * dt;
       pr.life -= dt;
+      let struck = null;
+      for (const tg of this.targets) { struck = tg.hitTest(pr.p, next); if (struck) { tg.onHit(struck, pr.big, pr.v); break; } }
+      if (struck) { if (pr.big) this._explode(struck, true); continue; }
       const gy = this.terrain.heightAt(next.x, next.z);
       if (next.y <= gy) {
         // find the crossing point between this frame and the last
@@ -677,6 +682,7 @@ export class Weapons {
         const hit = Vector3.Lerp(pr.p, next, Scalar.Clamp(t, 0, 1));
         hit.y = this.terrain.heightAt(hit.x, hit.z);
         this._explode(hit, pr.big);
+        if (pr.big) for (const tg of this.targets) tg.onBlast?.(hit, pr.v); // shells landing close still hurt
         if (pr.big && this.lastShot) this.lastShot.len = Vector3.Distance(this.lastShot.start, hit);
         continue;
       }

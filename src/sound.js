@@ -7,6 +7,10 @@ import reloadRecUrl from "./assets/cannon-reload.mp3?inline";
 import mgRecUrl from "./assets/mg-shot.mp3?inline";
 import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
 import turretRecUrl from "./assets/tank-turret.mp3?inline";
+import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
+import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
+import spiderBiteUrl from "./assets/spider-bite.mp3?inline"; // Gal's Pixabay swing whoosh metal hit (floraphonic), spider striking the tank
+import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
 // Real-world numbers it leans on:
@@ -69,7 +73,7 @@ function metalHit(d, sr, { freqs, decays, noise = 0.6, noiseDecay = 0.004, start
 export function initSound(game) {
   const api = {
     ready: false, muted: localStorage.getItem("tankSoundMuted") === "1", volume: 0.7,
-    cannon() {}, mg() {}, smoke() {}, impact() {},
+    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {},
   };
   game.sound = api;
   let ctx = null, S = null;
@@ -107,6 +111,7 @@ export function initSound(game) {
       api.ready = true;
       api.ctx = ctx;
       api._parts = S; // for testing the mix
+      setTimeout(() => { try { spiderBufs(); } catch { /* made on first use instead */ } }, 1200); // spider sounds made now, not mid-fight
     }
     if (ctx.state !== "running") ctx.resume();
   }
@@ -235,7 +240,7 @@ export function initSound(game) {
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
-    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec");
+    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -430,6 +435,62 @@ export function initSound(game) {
     const muffle = clamp(9000 * 80 / (dist + 80), 500, 9000); // distance eats the high sounds first
     if (big) play(S.cannonBuf, { at, dest: S.weapons, gain: clamp(60 / (dist + 30), 0.05, 0.8), rate: 0.8, send: 0.7, lowpass: muffle });
     else if (Math.random() < 0.5) play(S.mgBufs[0], { at, dest: S.weapons, gain: clamp(4 / (dist + 10), 0.005, 0.08), rate: 0.6, lowpass: Math.min(muffle, 1500) });
+  };
+
+  // ---------- the camel spider (spider.js) ----------
+  // Real solifuges make a rasping hiss by rubbing their jaws together (stridulation). Scaled up to a 15 m animal:
+  // a deep, slow rasp. Feet: soft heavy thumps in the powder. Bite: steel crunching under huge pincers.
+  let SP = null;
+  const spiderBufs = () => {
+    if (SP) return SP;
+    SP = {
+      // a soft, deep thud into powder: no click or ring (Gal: no wooden-chime sounds)
+      step: buffer(ctx, 0.5, (d, sr) => { let lp = 0, lp2 = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(120, sr); lp2 += (lp - lp2) * lpK(120, sr); const env = Math.min(1, t / 0.02) * Math.exp(-t / 0.12); d[i] = (lp2 * 6 + Math.sin(2 * Math.PI * 34 * t) * 0.5) * env; } normalize(d, 0.9); }),
+      hiss: buffer(ctx, 1.6, (d, sr) => {
+        let lp = 0, bp = 0;
+        for (let i = 0; i < d.length; i++) {
+          const t = i / sr, n = Math.random() * 2 - 1;
+          lp += (n - lp) * lpK(2600, sr); bp += (lp - bp) * lpK(500, sr);
+          const pulses = Math.pow(0.5 + 0.5 * Math.sin(2 * Math.PI * (16 + 6 * t) * t), 3); // the rasp: ridges rubbing
+          const env = Math.min(1, t / 0.08) * Math.exp(-Math.max(0, t - 0.9) / 0.25);
+          d[i] = (lp - bp) * pulses * env;
+        }
+        normalize(d, 0.9);
+      }),
+      bite: buffer(ctx, 1.2, (d, sr) => {
+        metalHit(d, sr, { freqs: [180, 410, 960, 1730], decays: [0.25, 0.14, 0.07, 0.04], noise: 1.2, noiseDecay: 0.03, gain: 1 });
+        metalHit(d, sr, { freqs: [95, 260, 640], decays: [0.3, 0.12, 0.06], noise: 0.9, noiseDecay: 0.05, start: 0.07, gain: 0.8 });
+        let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(900, sr); d[i] += lp * 1.5 * Math.exp(-t / 0.18) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 35 * t)); }
+        normalize(d, 0.95);
+      }),
+      tick: buffer(ctx, 0.1, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(700, sr); d[i] = lp * Math.exp(-t / 0.02); } normalize(d, 0.8); }), // dull thwack, no ringing tone
+    };
+    return SP;
+  };
+  api.spider = (kind, p, amount = 1) => {
+    if (!S) return;
+    const B = spiderBufs();
+    const tp = game.state?.pos;
+    const dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 50;
+    const at = ctx.currentTime + dist / 343;
+    const near = clamp(30 / (dist + 20), 0.03, 1);
+    const muffle = clamp(9000 * 60 / (dist + 60), 400, 9000);
+    if (kind === "step") play(B.step, { at, dest: S.weapons, gain: 0.3 * amount * near, rate: rnd(0.9, 1.1), lowpass: Math.min(muffle, 300) });
+    // Gal's recording for its voice (attack, hurt, death); the code-made rasp only if it hasn't loaded
+    else if (kind === "attack" || kind === "hiss") {
+      const rec = S.spiderRec;
+      const g = (kind === "attack" ? 0.9 : 0.4) * amount * near;
+      if (rec) play(rec, { at, dest: S.weapons, gain: g, rate: kind === "attack" ? rnd(0.95, 1.02) : rnd(0.85, 1.0), send: 0.3, lowpass: muffle });
+      else play(B.hiss, { at, dest: S.weapons, gain: g * 0.6, rate: rnd(0.85, 1.05), send: 0.3, lowpass: muffle });
+    }
+    else if (kind === "hurt") play(S.spiderHurt || S.spiderRec || B.hiss, { at, dest: S.weapons, gain: 0.7 * near, rate: S.spiderHurt ? rnd(0.95, 1.05) : 1.3, send: 0.3, lowpass: muffle });
+    else if (kind === "die") { play(S.spiderDeath || S.spiderRec || B.hiss, { at, dest: S.weapons, gain: 0.8 * near, rate: S.spiderDeath ? 1 : 0.7, send: 0.4, lowpass: muffle }); play(B.step, { at: at + 1.2, dest: S.weapons, gain: 0.6 * near, rate: 0.6 }); }
+    else if (kind === "bite") {
+      if (S.spiderBite) { play(S.spiderBite, { dest: S.weapons, gain: 0.8, rate: rnd(0.93, 1.05), send: 0.3 }); play(B.step, { dest: S.weapons, gain: 0.35, rate: 0.7 }); } // + a low thump through the hull
+      else play(B.bite, { dest: S.weapons, gain: 0.7, rate: rnd(0.9, 1.05), send: 0.3 });
+      jolt += 2;
+    }
+    else if (kind === "tick") play(B.tick, { at, dest: S.weapons, gain: 0.12 * near, rate: rnd(0.8, 1.2), lowpass: muffle });
   };
 
   // ---------- live mixing, every frame ----------
