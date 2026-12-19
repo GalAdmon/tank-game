@@ -116,7 +116,7 @@ const joyRest = () => { // park the ring where the left thumb naturally rests
   if (touch.joyId !== null) return;
   joyBase.classList.add("rest"); joyBase.style.opacity = "";
   joyBase.style.left = `${Math.max(90, innerWidth * 0.13)}px`; joyBase.style.top = `${innerHeight - Math.max(90, innerHeight * 0.3)}px`;
-  document.body.style.setProperty("--btnsBottom", `${innerHeight - joyBase.getBoundingClientRect().bottom}px`); // fire column ends level with the ring
+  document.body.style.setProperty("--btnsBottom", `${Math.max(90, innerHeight * 0.3) + 55 - (joyBase.offsetHeight || 114)}px`); // fire column ends level with the ring (by numbers: the ring is hidden in the lobby, so it cannot be measured then)
   joyKnob.style.transform = "translate(-50%,-50%)";
 };
 joyRest(); addEventListener("resize", joyRest);
