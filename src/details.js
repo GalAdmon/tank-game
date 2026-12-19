@@ -1,7 +1,7 @@
 // Things that make the tank look like a real IDF Merkava 4 in service:
 // Sinai-grey paint with desert dust, the "ball and chain" curtain under the turret bustle,
-// rubber mud flaps with the tank's Hebrew marking, chevron markings on the turret,
-// tow cables on the side skirts and antennas bent over and tied down with rope.
+// rubber mud flaps with the tank's Hebrew marking, chevrons and tank numbers,
+// heavy chains on the nose and side skirts and antennas bent over and tied down with rope.
 // Coordinates are the model's (front = +Z, left = +X, up = +Y), in metres.
 import {
   Vector3, Color3, Color4, Quaternion, Matrix, Axis, MeshBuilder, StandardMaterial, PBRMaterial,
@@ -201,6 +201,7 @@ export class MudFlaps {
       p.position.y = -0.41;
       // the plane faces -Z; front flaps face forward, rear flaps backward. Text reads from outside.
       p.rotation.y = face > 0 ? Math.PI : 0;
+      if (face > 0) p.scaling.x = -1; // the front ones read mirrored without this
       p.material = face > 0 && x > 0 ? plain : rubber; // marking on front-right and both rear flaps
       if (face > 0 && x < 0) p.material = rubber;
       p.isPickable = false;
@@ -231,69 +232,107 @@ export function turretMarkings(scene, tank) {
   t.hasAlpha = true; t.update(true);
   const m = new StandardMaterial("chevronMat", scene);
   m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true;
-  m.zOffset = -4; m.specularColor = new Color3(0, 0, 0);
+  m.zOffset = -4; m.specularColor = new Color3(0, 0, 0); m.backFaceCulling = false;
 
-  const letter = new DynamicTexture("letter", { width: 256, height: 256 }, scene, true);
-  const lc = letter.getContext();
+  // big white tank number, as IDF tanks carry it on the turret sides and the back of the basket
+  const num = new DynamicTexture("turretNumber", { width: 256, height: 256 }, scene, true);
+  const lc = num.getContext();
   lc.clearRect(0, 0, 256, 256);
-  lc.fillStyle = "rgba(236,232,220,0.92)";
-  lc.font = "bold 200px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
+  lc.fillStyle = "rgba(236,232,220,0.93)";
+  lc.font = "bold 230px 'Helvetica Neue', Helvetica, Arial, 'DejaVu Sans', sans-serif";
   lc.textAlign = "center"; lc.textBaseline = "middle";
-  lc.fillText("ג", 128, 140);
-  letter.hasAlpha = true; letter.update(true);
-  const lm = m.clone("letterMat"); lm.diffuseTexture = letter;
+  lc.fillText("2", 128, 140);
+  num.hasAlpha = true; num.update(true);
+  const nm = m.clone("numberMat"); nm.diffuseTexture = num;
 
-  const turretMeshes = tank.turret.getChildMeshes().filter((x) => x.getTotalVertices() > 0);
+  const fromModel = (x) => x.getTotalVertices() > 0 && /^Object_/.test(x.name); // not the chains or other added parts
+  const turretMeshes = tank.turret.getChildMeshes().filter(fromModel);
+  const hullMeshes = tank.root.getChildMeshes().filter((x) => fromModel(x) && !turretMeshes.includes(x));
   tank.root.computeWorldMatrix(true);
   const wm = tank.root.getWorldMatrix();
-  const place = (local, dirLocal, size, material) => {
+  const place = (local, dirLocal, size, material, meshes, parent, flat = false) => {
     const origin = Vector3.TransformCoordinates(local, wm);
     const dir = Vector3.TransformNormal(dirLocal, wm).normalize();
-    const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => turretMeshes.includes(mm));
+    const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => meshes.includes(mm));
     if (!hit?.hit) return;
+    if (flat) { // a flat plate: the basket side is open mesh, too thin for a decal
+      const q = MeshBuilder.CreatePlane("marking", { size }, scene);
+      q.position.copyFrom(hit.pickedPoint.subtract(dir.scale(0.03)));
+      q.lookAt(q.position.add(dir)); // face out (the plane's front looks down -z)
+      q.scaling.x = -1; // seen from outside, not mirrored
+      q.material = material; q.isPickable = false; q.setParent(parent);
+      return;
+    }
     const d = MeshBuilder.CreateDecal("marking", hit.pickedMesh, {
       position: hit.pickedPoint, normal: hit.getNormal(true), size: new Vector3(size, size, 0.6), angle: 0,
     });
     d.material = material;
     d.isPickable = false;
-    d.setParent(tank.turret);
+    d.setParent(parent);
   };
   for (const sx of [1, -1]) {
-    place(new Vector3(sx * 3.5, 2.5, -1.0), new Vector3(-sx, 0, 0), 0.75, m);    // chevron on the side
-    place(new Vector3(sx * 3.5, 2.5, -2.35), new Vector3(-sx, 0, 0), 0.5, lm);   // company letter behind it
+    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.62, nm, turretMeshes, tank.turret, true); // number on the bustle side
+    place(new Vector3(sx * 3.5, 1.0, 2.35), new Vector3(-sx, 0, 0), 0.55, m, hullMeshes, tank.root);        // chevron at the front of the skirt
   }
+  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.55, nm, turretMeshes, tank.turret, true);               // number on the back
 }
 
-// ---------------------------------------------------------------- tow cables on the side skirts
-export function towCables(scene, tank) {
-  const tex = new DynamicTexture("cableTex", { width: 64, height: 64 }, scene, true);
-  const c = tex.getContext();
-  c.fillStyle = "#8a867a"; c.fillRect(0, 0, 64, 64);
-  c.strokeStyle = "#5e5a50"; c.lineWidth = 5;
-  for (let i = -64; i < 128; i += 12) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 64, 64); c.stroke(); } // braid
-  tex.update(true);
-  tex.wrapU = tex.wrapV = Texture.WRAP_ADDRESSMODE;
-  const m = new StandardMaterial("cableMat", scene);
-  m.diffuseTexture = tex; m.specularColor = new Color3(0.15, 0.14, 0.12);
-  tex.uScale = 40; tex.vScale = 1;
-  const clampMat = mat(scene, "clampMat", [60, 58, 50], 0.7, 0.4);
-
-  for (const sx of [1, -1]) {
-    const x = sx * 2.07;
-    // a long loop: along the top of the skirt, round the eye at the front, back along lower down
-    const path = [];
-    const zA = -2.9, zB = 3.0, yHi = 1.42, yLo = 1.26;
-    for (let z = zA; z <= zB; z += 0.25) path.push(new Vector3(x, yHi + Math.sin((z - zA) * 0.9) * 0.005, z));
-    for (let a = 0; a <= Math.PI; a += Math.PI / 8) path.push(new Vector3(x + sx * 0.01, (yHi + yLo) / 2 + Math.cos(a) * (yHi - yLo) / 2, zB + Math.sin(a) * 0.09));
-    for (let z = zB; z >= zA; z -= 0.25) path.push(new Vector3(x + sx * 0.012, yLo, z));
-    for (let a = 0; a <= Math.PI; a += Math.PI / 8) path.push(new Vector3(x, (yHi + yLo) / 2 - Math.cos(a) * (yHi - yLo) / 2, zA - Math.sin(a) * 0.09));
-    const tube = MeshBuilder.CreateTube("towCable", { path, radius: 0.028, tessellation: 8, cap: Mesh.NO_CAP }, scene);
-    tube.material = m; tube.parent = tank.root; tube.isPickable = false;
-    for (const z of [-2.0, 0.0, 2.0]) { // clamps holding it on the skirt
-      const b = MeshBuilder.CreateBox("cableClamp", { width: 0.05, height: 0.24, depth: 0.08 }, scene);
-      b.position.set(x, (yHi + yLo) / 2, z); b.parent = tank.root; b.material = clampMat; b.isPickable = false;
+// ---------------------------------------------------------------- heavy chains
+// From Gal's reference photos: a towing chain hangs in a U between the two front tow hooks, and heavy
+// chain is draped in swags along the top of both side skirts.
+function chainLinks(scene, name, paths, material, parent) {
+  const LINK = 0.095; // link pitch, m: heavy towing chain
+  const link = MeshBuilder.CreateTorus(name, { diameter: 0.085, thickness: 0.022, tessellation: 8 }, scene);
+  link.scaling.set(1, 1, 1.45); link.bakeCurrentTransformIntoVertices(); // oval links
+  link.material = material; link.parent = parent; link.isPickable = false; link.alwaysSelectAsActiveMesh = true;
+  const mats = [];
+  for (const pts of paths) {
+    // walk the path at even steps
+    let acc = 0, n = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], seg = Vector3.Distance(a, b), dir = b.subtract(a).normalize();
+      while (acc <= seg) {
+        const p = a.add(dir.scale(acc));
+        // link lies along the chain, every other one turned 90 degrees round it
+        const q = Quaternion.FromLookDirectionLH(dir, Vector3.Up());
+        const roll = Quaternion.RotationAxis(Axis.Z, n % 2 ? Math.PI / 2 : 0);
+        mats.push(Matrix.Compose(Vector3.One(), q.multiply(roll), p));
+        acc += LINK; n++;
+      }
+      acc -= seg;
     }
   }
+  const buf = new Float32Array(mats.length * 16);
+  mats.forEach((mm, i) => mm.copyToArray(buf, i * 16));
+  link.thinInstanceSetBuffer("matrix", buf, 16, true);
+  return link;
+}
+const sag = (a, b, depth, steps = 16) => Array.from({ length: steps + 1 }, (_, k) => {
+  const t = k / steps;
+  return Vector3.Lerp(a, b, t).add(new Vector3(0, -depth * 4 * t * (1 - t), 0));
+});
+
+export function towCables(scene, tank) {
+  const chainMat = mat(scene, "chainMat", [74, 70, 60], 0.55, 0.55);
+  const hookMat = mat(scene, "hookMat", [60, 58, 50], 0.7, 0.4);
+  const paths = [];
+  // front: between the tow hooks on the nose plate
+  const hooks = [new Vector3(0.95, 1.12, 3.97), new Vector3(-0.95, 1.12, 3.97)];
+  paths.push(sag(hooks[0], hooks[1], 0.42, 24));
+  // (the model already has the hooks on its nose plate)
+  // sides: swags hooked on every ~1.2 m along the top of the skirt
+  const hookBoxes = [];
+  for (const sx of [1, -1]) {
+    const x = sx * 2.06, zs = [-2.85, -1.65, -0.45, 0.75, 1.95, 3.0];
+    for (let i = 1; i < zs.length; i++) paths.push(sag(new Vector3(x, 1.46, zs[i - 1]), new Vector3(x, 1.46, zs[i]), 0.17));
+    for (const z of zs) {
+      const b = MeshBuilder.CreateBox("chainHook", { width: 0.05, height: 0.09, depth: 0.06 }, scene);
+      b.position.set(x, 1.47, z); hookBoxes.push(b);
+    }
+  }
+  const hooksMesh = Mesh.MergeMeshes(hookBoxes, true); // one draw for all of them
+  hooksMesh.parent = tank.root; hooksMesh.material = hookMat; hooksMesh.isPickable = false;
+  chainLinks(scene, "heavyChain", paths, chainMat, tank.root);
 }
 
 // ---------------------------------------------------------------- antennas bent over and tied down
@@ -328,6 +367,13 @@ export class Antennas {
       }
       return it;
     });
+    // a green pennant tied on one whip, as in Gal's reference photo
+    const pm = new StandardMaterial("pennantMat", scene);
+    pm.diffuseColor = new Color3(0.12, 0.62, 0.32); pm.specularColor = new Color3(0, 0, 0); pm.backFaceCulling = false;
+    this.pennant = MeshBuilder.CreatePlane("pennant", { width: 0.22, height: 0.06 }, scene);
+    this.pennant.material = pm; this.pennant.parent = this.parent; this.pennant.isPickable = false;
+    this.pennant.setPivotPoint(new Vector3(-0.11, 0, 0));
+    this.flagOn = this.items[4];
   }
 
   // a whip 2 m long, rising from its base and arching over towards the anchor; sway bends the arc
@@ -353,6 +399,10 @@ export class Antennas {
 
   update(dt, accel, side) {
     this.turn = (this.turn || 0) + 1;
+    // pennant: rides the whip, streams back and flutters
+    const fp = this.flagOn.path[9], tm = performance.now() / 1000;
+    this.pennant.position.set(fp.x + 0.11, fp.y, fp.z);
+    this.pennant.rotation.set(Math.sin(tm * 9) * 0.5, Math.PI / 2 + 0.4 + Math.sin(tm * 5.3) * 0.25, Math.sin(tm * 13) * 0.15);
     for (const [i, it] of this.items.entries()) {
       const shake = Math.sin(performance.now() * 0.009 + it.phase) * 0.03 * Math.min(1, Math.abs(accel) * 0.3 + 0.2);
       spring(it.sz, Math.max(-0.35, Math.min(0.35, -accel * 0.03)) + shake, dt, 18, 2.2);

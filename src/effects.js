@@ -24,54 +24,72 @@ function softPuffTexture(scene) {
   return tex;
 }
 
+// Based on Gal's photos of Merkavas driving on powder: the dust boils out from the rear sprockets and is
+// thrown back and up into tall, billowing clouds that trail behind and drift wide; at speed the front of
+// the tracks sprays it forward and out as well. Uses the animated smoke sprite sheet (Babylon assets, CC BY)
+// so it churns like real dust rather than flat puffs.
 export class TrackDust {
   constructor(scene, tank) {
-    const tex = softPuffTexture(scene);
+    this.tank = tank;
+    const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
     this.systems = [];
-    for (const left of [true, false]) {
-      const em = new TransformNode(left ? "dustL" : "dustR", scene);
-      em.parent = tank.root;
-      em.position.set(left ? 1.5 : -1.5, 0.25, -3.6);
-      const ps = new ParticleSystem(left ? "dustL" : "dustR", 2600, scene);
-      ps.particleTexture = tex;
+    const make = (name, cap, local, front) => {
+      const em = new TransformNode(name, scene);
+      em.parent = tank.root; em.position.copyFrom(local);
+      const ps = new ParticleSystem(name, cap, scene, null, true);
+      ps.particleTexture = sheet;
+      ps.spriteCellWidth = ps.spriteCellHeight = 128;
+      ps.startSpriteCellID = 0; ps.endSpriteCellID = 63; ps.spriteRandomStartCell = true;
+      ps.spriteCellChangeSpeed = 0.35; ps.spriteCellLoop = true;
       ps.emitter = Vector3.Zero(); // set every frame from em
       ps.minEmitBox = new Vector3(-0.35, 0, -0.3);
-      ps.maxEmitBox = new Vector3(0.35, 0.15, 0.3);
-      ps.color1 = new Color4(0.86, 0.79, 0.66, 0.55);
-      ps.color2 = new Color4(0.78, 0.70, 0.57, 0.45);
-      ps.colorDead = new Color4(0.85, 0.79, 0.68, 0);
-      // powder dust: thick, pale and creamy, billows up and hangs in the air for a long time
-      ps.addColorGradient(0, new Color4(0.90, 0.85, 0.75, 0.0));
-      ps.addColorGradient(0.06, new Color4(0.90, 0.85, 0.75, 0.36));
-      ps.addColorGradient(0.45, new Color4(0.91, 0.87, 0.78, 0.2));
-      ps.addColorGradient(1, new Color4(0.92, 0.88, 0.80, 0.0));
-      ps.addSizeGradient(0, 0.8);
-      ps.addSizeGradient(0.4, 3.6);
-      ps.addSizeGradient(1, 5.5);
-      ps.minLifeTime = 2.5; ps.maxLifeTime = 5.5;
-      ps.minEmitPower = 0.3; ps.maxEmitPower = 1.2;
-      ps.direction1 = new Vector3(-0.8, 0.35, -0.5);
-      ps.direction2 = new Vector3(0.8, 0.8, 0.5);
-      ps.gravity = new Vector3(1.6, -0.02, 0.55); // breeze carries it off, very fine dust barely settles
-      ps.minAngularSpeed = -0.6; ps.maxAngularSpeed = 0.6;
+      ps.maxEmitBox = new Vector3(0.35, 0.3, 0.3);
+      // the sprite sheet is shaded grey, so the colour is pushed above 1 to come out pale sand
+      // powder dust: thick and pale, billows up and hangs in the air for a long time
+      ps.addColorGradient(0, new Color4(1.40, 1.27, 1.04, 0.0));
+      ps.addColorGradient(0.05, new Color4(1.40, 1.27, 1.04, front ? 0.45 : 0.6));
+      ps.addColorGradient(0.4, new Color4(1.46, 1.34, 1.12, 0.32));
+      ps.addColorGradient(1, new Color4(1.50, 1.40, 1.20, 0.0));
+      if (front) { ps.addSizeGradient(0, 0.6); ps.addSizeGradient(0.3, 2.2); ps.addSizeGradient(1, 4); }
+      else { ps.addSizeGradient(0, 1.0); ps.addSizeGradient(0.25, 3.8); ps.addSizeGradient(1, 9); }
+      ps.minLifeTime = front ? 1.5 : 3.5; ps.maxLifeTime = front ? 3 : 8;
+      ps.addDragGradient(0, 0.0); ps.addDragGradient(0.3, 0.6); ps.addDragGradient(1, 0.9); // thrown hard, then hangs
+      ps.gravity = new Vector3(1.6, 0.25, 0.55); // breeze carries it off; warm, fine dust even rises a little
+      ps.minAngularSpeed = -0.5; ps.maxAngularSpeed = 0.5;
       ps.minInitialRotation = 0; ps.maxInitialRotation = Math.PI * 2;
       ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
       ps.emitRate = 0;
       ps.updateSpeed = 1 / 60;
       ps.start();
-      this.systems.push({ ps, em, left });
+      this.systems.push({ ps, em, left: local.x > 0, front });
+    };
+    for (const sx of [1, -1]) {
+      make(sx > 0 ? "dustL" : "dustR", 2600, new Vector3(sx * 1.5, 0.35, -3.6), false); // rear sprocket
+      make(sx > 0 ? "dustFL" : "dustFR", 500, new Vector3(sx * 1.55, 0.2, 3.7), true);  // front of the track
     }
+    this._f = new Vector3(); this._r = new Vector3();
   }
 
-  // speed of each track in m/s
+  // speed of each track in m/s (signed)
   update(speedLeft, speedRight) {
+    const wm = this.tank.root.getWorldMatrix();
+    const fwd = Vector3.TransformNormalToRef(new Vector3(0, 0, 1), wm, this._f).normalize();
+    const right = Vector3.TransformNormalToRef(new Vector3(1, 0, 0), wm, this._r).normalize();
     for (const s of this.systems) {
-      const v = Math.abs(s.left ? speedLeft : speedRight);
+      const sv = s.left ? speedLeft : speedRight, v = Math.abs(sv);
       s.em.computeWorldMatrix(true);
       s.ps.emitter = s.em.getAbsolutePosition().clone();
-      s.ps.emitRate = v < 0.15 ? 0 : (10 + v * 13) * Q.particles;
-      s.ps.minEmitPower = 0.3 + v * 0.05;
-      s.ps.maxEmitPower = 1.0 + v * 0.12;
+      // dust comes off the end of the track that is moving away: the rear going forward, the front in reverse
+      const lead = s.front ? (sv < 0 ? 1 : 0.35) : (sv > 0 ? 1 : 0.35);
+      const minV = s.front ? 2.5 : 0.15;
+      s.ps.emitRate = v < minV ? 0 : (s.front ? (v - minV) * 9 : 10 + v * 15) * lead * Q.particles;
+      // thrown away from the tank along its length, up, and out to the side
+      const away = fwd.scale(s.front ? 1 : -1), out = right.scale(s.left ? 1 : -1);
+      const k = Math.min(1, v / 12);
+      s.ps.direction1 = away.scale(0.6 + k * 1.2).add(out.scale(-0.2)).add(new Vector3(0, 0.5, 0));
+      s.ps.direction2 = away.scale(1.2 + k * 2.2).add(out.scale(0.9)).add(new Vector3(0, 1.4 + k * 1.2, 0));
+      s.ps.minEmitPower = 0.6 + v * 0.12;
+      s.ps.maxEmitPower = 1.2 + v * 0.22;
     }
   }
 }
