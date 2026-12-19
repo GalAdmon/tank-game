@@ -5,6 +5,17 @@ import { CREDITS } from "./credits.js";
 
 const KEY = "tankSettings";
 const isTouch = matchMedia("(pointer: coarse)").matches;
+// iPhone/iPad Safari can't go full screen from a web page; opened from the home screen it runs like an app
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+const iosBrowser = isIOS && !standalone;
+
+// keep the screen from dimming or locking while playing (no web page can set the brightness itself)
+let wakeLock = null;
+const keepAwake = async () => {
+  try { if ("wakeLock" in navigator && !wakeLock && !document.hidden) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => (wakeLock = null)); } } catch { /* not allowed here */ }
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !document.body.classList.contains("lobby")) keepAwake(); });
 
 export function setupLobby(game, { quality, touch }) {
   const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
@@ -23,6 +34,7 @@ export function setupLobby(game, { quality, touch }) {
       <h1>MERKAVA</h1><p class="sub">An endless desert. One tank.</p>
       <button class="primary" data-go="play">Start playing</button>
       <div class="row"><button data-go="settings">Settings</button><button data-go="credits">Credits</button></div>
+      ${iosBrowser ? `<p class="tip">Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and open the game from there. Turn brightness up in Control Center.</p>` : ""}
     </div>
     <div class="page settings">
       <h2>Settings</h2>
@@ -66,8 +78,10 @@ export function setupLobby(game, { quality, touch }) {
     document.body.classList.remove("lobby"); el.style.display = "none";
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
     game.freezeTurret = false;
+    keepAwake();
     if (isTouch && touch?.startPlay) touch.startPlay(false); // tilt steering removed (Gal: confusing); the left thumb steers
     else game.canvas?.focus();
+    if (isTouch && !isIOS && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // Android etc.
   };
 
   el.addEventListener("click", (e) => {

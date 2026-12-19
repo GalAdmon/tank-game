@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <!-- opens full screen like an app when added to the home screen (iPhone: Share > Add to Home Screen) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Merkava" />
+  <meta name="theme-color" content="#2a241b" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>Tank game</title>
   <meta name="claude:search" content="A 3D tank driving game in the browser. You drive a Merkava tank across an endless pale powder-sand desert with dust clouds and track marks. Keyboard and mouse on a computer, thumb controls on a phone." />
   <style>
@@ -146,6 +154,12 @@
     #menuBtn svg { width: 18px; height: 18px; display: block; margin: auto; } #menuBtn path { stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; }
     #soundBtn { left: 48px !important; }
     body.touch.started #tiltCtl { left: 48px; } #tiltCtl, #tiltBar { display: none !important; } /* steering choice lives in Settings */
+    /* keep controls clear of the notch and rounded corners when full screen */
+    #menuBtn { left: calc(10px + env(safe-area-inset-left)) !important; }
+    body.touch #btns { right: calc(14px + env(safe-area-inset-right)) !important; }
+    #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
+    #lobby .page { left: calc(7vw + env(safe-area-inset-left)); }
+    #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>
 <body>
