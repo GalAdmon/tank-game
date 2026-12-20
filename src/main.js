@@ -3,6 +3,7 @@ import {
   UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial, DynamicTexture,
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
+import { Camp } from "./camp.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
@@ -222,6 +223,8 @@ windWisps(scene, wispCentre);
 // ---------- the enemy: a giant camel spider (spider.js). ?spider=0 turns it off ----------
 const spider = new CamelSpider(scene, terrain, window.__game = window.__game || {});
 spider.addShadows(shadowGen);
+const camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
+window.__game.camp = camp;
 weapons.targets.push(spider);
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -340,6 +343,7 @@ scene.onBeforeRenderObservable.add(() => {
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
   spider.update(dt, tank, state, view, rock);
+  camp.update(dt, state.pos);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {
     if (!p) return null;

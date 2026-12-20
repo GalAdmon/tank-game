@@ -1,0 +1,165 @@
+// The start point (Gal, 2026-12-20): a one-man IDF pup tent and a tall Armored Corps banner (green/black,
+// split on the diagonal) whose pole is lashed to a steel picket driven into the sand. References: Gal's photos
+// (olive A-frame "סיירים" tent with front pole and guy lines; a feather banner on a pole; the corps flag).
+// Once the tank has driven far enough that the dust has swallowed them, they are removed for good,
+// so the endless desert stays endless.
+import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode } from "@babylonjs/core";
+
+const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
+
+export class Camp {
+  constructor(scene, terrain, shadowGen) {
+    this.scene = scene;
+    this.root = new TransformNode("camp", scene);
+    this.parts = [];
+    this.t = 0;
+    const cloth = mat(scene, "tentCloth", new Color3(0.2, 0.22, 0.14));
+    const dark = mat(scene, "tentInside", new Color3(0.07, 0.07, 0.05));
+    const metal = mat(scene, "campMetal", new Color3(0.2, 0.21, 0.19));
+    const rope = mat(scene, "campRope", new Color3(0.42, 0.38, 0.29));
+
+    // ---------- pup tent: +X is the tank's left, so it shows on the left of the first view
+    const tx = 7.5, tz = 5, ty = terrain.heightAt(tx, tz);
+    const tent = new TransformNode("tent", scene); tent.parent = this.root;
+    tent.position.set(tx, ty - 0.02, tz); tent.rotation.y = 0.5;
+    this._tent(scene, tent, cloth, dark, metal, rope);
+
+    // ---------- banner on a pole, lashed to a steel picket
+    const fx = 4.6, fz = 8.2, fy = terrain.heightAt(fx, fz);
+    const flag = new TransformNode("flagPost", scene); flag.parent = this.root;
+    flag.position.set(fx, fy, fz);
+    this._flag(scene, flag, metal, rope);
+
+    // one mesh per material (except the waving banner): ~40 small parts would cost the phone ~30 extra draw calls
+    const groups = new Map();
+    for (const m of this.root.getChildMeshes()) {
+      if (m === this.banner) continue;
+      m.computeWorldMatrix(true);
+      const k = m.material; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m);
+    }
+    const finals = [this.banner];
+    for (const list of groups.values()) {
+      const merged = list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0];
+      merged.setParent(this.root); finals.push(merged);
+    }
+    for (const m of finals) {
+      m.receiveShadows = true;
+      if (shadowGen && m.material?.name !== "campRope") shadowGen.addShadowCaster(m, false);
+      this.parts.push(m);
+    }
+    this.gone = false;
+  }
+
+  _tent(scene, parent, cloth, dark, metal, rope) {
+    const L = 2.1, W = 1.25, H = 1.0; // one man, low, long
+    // two sagging roof panels: rows along the length, columns from ridge to ground
+    const nx = 10, ny = 6, pos = [], idx = [];
+    for (const side of [-1, 1]) {
+      const base = pos.length / 3;
+      for (let i = 0; i <= nx; i++) {
+        const z = -L / 2 + (L * i) / nx;
+        const ridgeSag = 0.08 * Math.sin((Math.PI * i) / nx); // the ridge droops between the poles
+        for (let j = 0; j <= ny; j++) {
+          const v = j / ny; // 0 ridge, 1 ground
+          const x = side * (W / 2) * v;
+          const y = (H - ridgeSag) * (1 - v) - 0.06 * Math.sin(Math.PI * v) * Math.sin((Math.PI * i) / nx);
+          pos.push(x, y, z);
+        }
+      }
+      for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+        const a = base + i * (ny + 1) + j, b = a + ny + 1;
+        if (side < 0) idx.push(a, b, a + 1, b, b + 1, a + 1); else idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    const roof = new Mesh("tentRoof", scene); const vd = new VertexData();
+    vd.positions = pos; vd.indices = idx; vd.normals = []; VertexData.ComputeNormals(pos, idx, vd.normals);
+    vd.applyToMesh(roof); roof.material = cloth; roof.parent = parent;
+    cloth.backFaceCulling = false;
+    // closed back, front flaps tied open on both sides showing the dark inside
+    const tri = (name, pts, m) => {
+      const mesh = new Mesh(name, scene); const d = new VertexData();
+      d.positions = pts.flat(); d.indices = [0, 1, 2]; d.normals = []; VertexData.ComputeNormals(d.positions, d.indices, d.normals);
+      d.applyToMesh(mesh); mesh.material = m; mesh.parent = parent; return mesh;
+    };
+    tri("tentBack", [[-W / 2, 0, -L / 2], [W / 2, 0, -L / 2], [0, H, -L / 2]], cloth);
+    tri("tentDoor", [[-W / 2 + 0.25, 0, L / 2 - 0.02], [W / 2 - 0.25, 0, L / 2 - 0.02], [0, H - 0.15, L / 2 - 0.02]], dark);
+    tri("tentFlapL", [[-W / 2, 0, L / 2], [-W / 2 + 0.3, 0, L / 2 + 0.12], [0, H, L / 2]], cloth);
+    tri("tentFlapR", [[W / 2, 0, L / 2], [W / 2 - 0.3, 0, L / 2 + 0.12], [0, H, L / 2]], cloth);
+    // front and back poles poke above the ridge; guy lines to stakes
+    for (const zs of [-1, 1]) {
+      const p = MeshBuilder.CreateCylinder("tentPole", { height: H + 0.12, diameter: 0.025, tessellation: 6 }, scene);
+      p.position.set(0, (H + 0.12) / 2, zs * (L / 2 + 0.01)); p.material = metal; p.parent = parent;
+      line(scene, parent, new Vector3(0, H + 0.08, zs * (L / 2)), new Vector3(0, 0, zs * (L / 2 + 1.0)), rope);
+      stake(scene, parent, new Vector3(0, 0, zs * (L / 2 + 1.0)), metal);
+    }
+    for (const xs of [-1, 1]) for (const zs of [-0.8, 0, 0.8]) stake(scene, parent, new Vector3(xs * (W / 2 + 0.05), 0, zs), metal);
+  }
+
+  _flag(scene, parent, metal, rope) {
+    // steel picket (Y-profile "בזנט") driven into the sand, about 1.1 m showing
+    const pk = MeshBuilder.CreateBox("picket", { width: 0.06, depth: 0.03, height: 1.1 }, scene);
+    pk.position.set(0.07, 0.55, 0); pk.material = metal; pk.parent = parent;
+    const pk2 = MeshBuilder.CreateBox("picketWeb", { width: 0.03, depth: 0.06, height: 1.1 }, scene);
+    pk2.position.set(0.07, 0.55, 0.01); pk2.material = metal; pk2.parent = parent;
+    // pole stood beside it, lashed with rope in two places
+    const PH = 4.2;
+    const pole = MeshBuilder.CreateCylinder("flagPole", { height: PH, diameter: 0.045, tessellation: 8 }, scene);
+    pole.position.set(0, PH / 2 - 0.15, 0); pole.material = metal; pole.parent = parent;
+    for (const y of [0.35, 0.95]) for (let k = 0; k < 3; k++) {
+      const r = MeshBuilder.CreateTorus("campRope", { diameter: 0.13, thickness: 0.016, tessellation: 10 }, scene);
+      r.position.set(0.035, y + k * 0.03, 0); r.rotation.z = 0.15; r.material = rope; r.parent = parent;
+    }
+    // tall vertical banner hanging from the pole top, green / black split on the diagonal
+    const tex = new DynamicTexture("corpsFlag", { width: 128, height: 320 }, scene, true);
+    const c = tex.getContext();
+    c.fillStyle = "#0a0a0a"; c.fillRect(0, 0, 128, 320);
+    c.fillStyle = "#127a1c"; c.beginPath(); c.moveTo(0, 0); c.lineTo(128, 320); c.lineTo(0, 320); c.closePath(); c.fill();
+    tex.update();
+    const fm = new StandardMaterial("flagMat", scene);
+    fm.diffuseTexture = tex; fm.specularColor = new Color3(0, 0, 0); fm.backFaceCulling = false;
+    fm.emissiveColor = new Color3(0.08, 0.08, 0.08);
+    const FW = 0.75, FH = 1.9, nx = 8, ny = 14;
+    const banner = MeshBuilder.CreateGround("flagBanner", { width: FW, height: FH, subdivisionsX: nx, subdivisionsY: ny, updatable: true }, scene);
+    banner.rotation.x = -Math.PI / 2; // stand it up: ground's z becomes up
+    banner.position.set(FW / 2 + 0.03, PH - 0.15 - FH / 2 - 0.05, 0);
+    banner.material = fm; banner.parent = parent;
+    this.banner = banner;
+    this.bannerBase = banner.getVerticesData("position").slice();
+    this.FW = FW;
+  }
+
+  update(dt, tankPos) {
+    if (this.gone) return;
+    this.t += dt;
+    if (tankPos.length() > HIDE_AT) { // swallowed by the dust: take them away for good
+      this.gone = true;
+      this.root.getChildMeshes().forEach((m) => m.dispose(false, true));
+      this.root.dispose();
+      return;
+    }
+    // banner stirs in the steady desert wind: more at the free edge
+    if ((this.frame = (this.frame || 0) + 1) % 2) return; // every other frame is plenty for a slow flutter
+    const p = this.bannerBase, out = this.bannerOut || (this.bannerOut = new Float32Array(p.length));
+    for (let i = 0; i < p.length; i += 3) {
+      const u = (p[i] + this.FW / 2) / this.FW; // 0 at the pole, 1 at the free edge
+      out[i] = p[i];
+      out[i + 1] = u * u * 0.12 * Math.sin(this.t * 3.1 - u * 4 + p[i + 2] * 1.5) + u * 0.04 * Math.sin(this.t * 7.3 + p[i + 2] * 3);
+      out[i + 2] = p[i + 2];
+    }
+    this.banner.updateVerticesData("position", out);
+  }
+}
+
+function mat(scene, name, color) {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = color; m.specularColor = new Color3(0.03, 0.03, 0.03);
+  return m;
+}
+function line(scene, parent, a, b, m) {
+  const c = MeshBuilder.CreateTube("campRope", { path: [a, b], radius: 0.006, tessellation: 4 }, scene);
+  c.parent = parent; c.material = m;
+}
+function stake(scene, parent, at, m) {
+  const s = MeshBuilder.CreateCylinder("tentStake", { height: 0.18, diameter: 0.018, tessellation: 5 }, scene);
+  s.position.set(at.x, 0.06, at.z); s.rotation.x = 0.3; s.material = m; s.parent = parent;
+}
