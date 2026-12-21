@@ -4,7 +4,7 @@
 // screen edge on that side, so the player always knows which way to turn.
 //   __game.markers.add("א", x, z)   ->  id      __game.markers.remove(id)
 // It is an overlay, not a thing in the world: always the same size. It hides while the tank is inside the
-// objective's area (radius, default 40 m) and shows again if the tank leaves; remove() ends it for good.
+// objective's area (radius, default 80 m: by then the objective itself is big enough to see on a phone) and shows again if the tank leaves; remove() ends it for good.
 import { Vector3, Matrix } from "@babylonjs/core";
 
 const BORDER = "rgb(205,142,72)"; // sampled border (the photo is blurred, lifted a touch)
@@ -22,7 +22,7 @@ export class Markers {
     document.head.appendChild(st);
   }
 
-  add(letter, x, z, radius = 40) {
+  add(letter, x, z, radius = 80) {
     const el = document.createElement("div");
     el.className = "objMark";
     // flat hexagon: points left and right, like the reference
@@ -53,13 +53,19 @@ export class Markers {
       if (m.hidden) continue;
       const to = m.pos.subtract(cam.position);
       const ahead = Vector3.Dot(to, fwd) > 0;
-      // project even when behind: there the picture is mirrored, so the side flips
-      const sp = Vector3.Project(m.pos, Matrix.IdentityReadOnly, tm, vp);
-      let x = sp.x * k, y = sp.y * k;
+      // Gal: the marker sits in the sky just above the horizon line over the objective, never on the ground.
+      // The horizon in that direction = a point very far away along the flat bearing, at eye height.
+      const flat = this._flat || (this._flat = new Vector3());
+      flat.set(to.x, 0, to.z).normalize().scaleInPlace(5000).addInPlace(cam.position);
+      const sp = Vector3.Project(flat, Matrix.IdentityReadOnly, tm, vp); // project even when behind: mirrored there, so the side flips
+      let x = sp.x * k, y = sp.y * k - H / 2 - 10; // its bottom just clears the horizon
       if (!ahead || x < EDGE || x > vw - EDGE) { // off to a side or behind: pin to the edge you should turn toward
         const right = ahead ? x > vw / 2 : x < vw / 2;
-        x = right ? vw - EDGE : EDGE;
-        if (!ahead) y = vh * 0.42;
+        x = right ? vw - 80 : EDGE; // right side: sits above the fire-button column instead of on it
+        if (!ahead) { // behind: the mirrored picture gives no height, so use the horizon straight ahead
+          flat.set(fwd.x, 0, fwd.z).normalize().scaleInPlace(5000).addInPlace(cam.position);
+          y = Vector3.Project(flat, Matrix.IdentityReadOnly, tm, vp).y * k - H / 2 - 10;
+        }
       }
       y = Math.min(Math.max(y, EDGE + 20), vh - EDGE - 60);
       if (Math.abs(x - (m.x ?? -1e9)) + Math.abs(y - (m.y ?? -1e9)) < 0.5) continue; // unchanged: no page work
