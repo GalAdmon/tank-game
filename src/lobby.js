@@ -31,7 +31,7 @@ export function setupLobby(game, { quality, touch }) {
   el.id = "lobby";
   el.innerHTML = `
     <div class="page main">
-      <h1>MERKAVA</h1><p class="sub">An endless desert. One tank.</p>
+      <h1 lang="he" dir="rtl">מרכבה</h1><p class="sub">An endless desert. One tank.</p>
       <button class="primary" data-go="play">Start playing</button>
       <div class="row"><button data-go="settings">Settings</button><button data-go="credits">Credits</button></div>
       ${iosBrowser ? `<p class="tip">Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and open the game from there. Turn brightness up in Control Center.</p>` : ""}

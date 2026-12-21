@@ -133,7 +133,9 @@
       font-family: -apple-system, system-ui, sans-serif; }
     #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; left: 7vw; top: 50%; transform: translateY(-50%);
       max-width: min(560px, 86vw); max-height: 88vh; }
-    #lobby h1 { margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: .18em; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.4); }
+    @font-face { font-family: "Rubik Glitch"; src: url("fonts/RubikGlitch.woff2") format("woff2"); font-display: swap; }
+    #lobby h1 { margin: 0; font-size: clamp(44px, 9vw, 84px); letter-spacing: .04em; font-weight: 400; font-family: "Rubik Glitch", system-ui, sans-serif;
+      text-shadow: 0 2px 12px rgba(0,0,0,.4); }
     #lobby h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: .08em; }
     #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 15px; }
     #lobby button { font: 600 15px -apple-system, system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
@@ -164,6 +166,7 @@
       bottom: var(--btnsBottom, 62px) !important; }
     body.touch #btns button { position: relative !important; right: auto !important; bottom: auto !important; }
     body.touch #btns #btnFire { width: 74px; height: 74px; }
+    body.lobby #btns { display: none !important; } /* the column rule above must not bring them into the lobby */
     /* same see-through dark fill on all three (Gal); the column sits as far from the right edge as the drive ring from the left */
     body.touch #btns button, body.touch #btns #btnFire, body.touch #btns #btnFire.wait { background: rgba(30,26,20,.24); }
     body.touch #btns #btnFire { color: #fffaf0; }

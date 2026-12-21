@@ -138,6 +138,14 @@ export const CREDITS = [
     changes: "Recoloured. (The cannon-shell and machine-gun icons are our own drawings, so they need no credit.)",
   },
   {
+    what: "Title font: Rubik Glitch",
+    by: "The Rubik Filtered Project Authors (NaN)",
+    source: "https://github.com/NaN-xyz/Rubik-Filtered (Google Fonts)",
+    license: "SIL Open Font License 1.1", licenseUrl: "https://openfontlicense.org",
+    why: "OFL: free to use in a game; the copyright and licence must travel with the font (public/fonts/RubikGlitch-OFL.txt).",
+    changes: "Cut down to Latin and Hebrew letters and converted to WOFF2 so it loads fast.",
+  },
+  {
     what: "Vite build tool",
     by: "Evan You and Vite contributors",
     source: "https://github.com/vitejs/vite",
