@@ -184,6 +184,13 @@
     #joyArrows path { fill: none; stroke: rgba(255,250,235,.8); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
     #lobby .page { right: calc(7vw + env(safe-area-inset-right)); }
+    /* opening screen laid out like Gal's mock-up (2026-12-21): top right, 5% in from the right edge, big square buttons */
+    #lobby .page.main { right: calc(5vw + env(safe-area-inset-right)); top: 11vh; transform: none; max-height: 86vh; }
+    #lobby .main h1 { line-height: 1; }
+    #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
+    #lobby .main .primary { height: 14vh; min-width: 21vw; padding: 0 3vw; font-size: 5.2vh; margin-bottom: 3vh; }
+    #lobby .main .row { gap: 1.25vw; }
+    #lobby .main .row button { height: 11vh; min-width: 10.5vw; padding: 0 2.4vw; font-size: 4.4vh; }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>
