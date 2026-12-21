@@ -31,7 +31,7 @@ export function setupLobby(game, { quality, touch }) {
   el.id = "lobby";
   el.innerHTML = `
     <div class="page main" dir="rtl">
-      <h1 lang="he" dir="rtl">מרכבה</h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
+      <h1 lang="he" dir="rtl" class="glitch" data-text="מרכבה">מרכבה<span class="noise" aria-hidden="true">מרכבה</span></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
       <button class="primary" data-go="play">פעל</button>
       <div class="row"><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לוחצים על שיתוף, ואז <b>הוספה למסך הבית</b>, ופותחים את המשחק משם. את הבהירות מגבירים במרכז הבקרה.</p>` : ""}

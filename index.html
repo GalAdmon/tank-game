@@ -202,6 +202,24 @@
     /* opening screen laid out like Gal's mock-up (2026-12-21): top right, 5% in from the right edge, big square buttons */
     #lobby .page.main { right: calc(5vw + env(safe-area-inset-right)); top: 11vh; transform: none; max-height: 86vh; }
     #lobby .main h1 { line-height: 1; }
+    /* title glitch (Gal 2026-12-21): light RGB channel split, faint static in the letters, rare jitter blips */
+    #lobby h1.glitch { position: relative; isolation: isolate; animation: tJit 5.3s steps(1) infinite; }
+    #lobby h1.glitch::before, #lobby h1.glitch::after { content: attr(data-text); position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+    #lobby h1.glitch::before { color: rgba(255,45,70,.7); animation: tRed 4.1s steps(1) infinite; }
+    #lobby h1.glitch::after { color: rgba(0,220,255,.7); animation: tCyan 4.1s steps(1) infinite; }
+    #lobby h1.glitch .noise { position: absolute; inset: 0; color: transparent; pointer-events: none; opacity: .32; mix-blend-mode: multiply;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.35'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+      -webkit-background-clip: text; background-clip: text; animation: tNoise .45s steps(4) infinite, tNoiseBlip 5.3s steps(1) infinite; }
+    @keyframes tRed { 0% { transform: translate(-1.5px, 0); } 46% { transform: translate(-5px, 1px); clip-path: inset(18% 0 52% 0); }
+      48% { transform: translate(3px, -1px); clip-path: inset(60% 0 12% 0); } 50% { transform: translate(-1.5px, 0); clip-path: none; }
+      83% { transform: translate(-7px, 0); clip-path: inset(40% 0 35% 0); } 84.5% { transform: translate(-1.5px, 0); clip-path: none; } }
+    @keyframes tCyan { 0% { transform: translate(1.5px, 0); } 46% { transform: translate(5px, -1px); clip-path: inset(55% 0 20% 0); }
+      48% { transform: translate(-3px, 1px); clip-path: inset(10% 0 66% 0); } 50% { transform: translate(1.5px, 0); clip-path: none; }
+      83% { transform: translate(6px, 0); clip-path: inset(8% 0 70% 0); } 84.5% { transform: translate(1.5px, 0); clip-path: none; } }
+    @keyframes tJit { 0% { transform: none; } 61% { transform: translate(2px, 0) skewX(-4deg); } 62% { transform: translate(-1px, 0); } 63% { transform: none; } }
+    @keyframes tNoise { 0% { background-position: 0 0; } 25% { background-position: -37px 21px; } 50% { background-position: 53px -11px; } 75% { background-position: -14px -45px; } }
+    @keyframes tNoiseBlip { 0% { opacity: .32; } 61% { opacity: .75; } 63.5% { opacity: .32; } }
+    @media (prefers-reduced-motion: reduce) { #lobby h1.glitch, #lobby h1.glitch::before, #lobby h1.glitch::after, #lobby h1.glitch .noise { animation: none; } }
     #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
     /* (Gal, later the same day) one vertical column, all buttons the same size, light see-through fill, text in the
        sights' green; only the main button "פעל" has a border */
