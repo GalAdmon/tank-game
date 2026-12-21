@@ -95,7 +95,7 @@ export class Quality {
     const chip = document.createElement("div");
     chip.id = "perfChip";
     // small and quiet: the player rarely needs it (Gal: keep the phone screen clean)
-    chip.style.cssText = "position:fixed;right:10px;top:6px;z-index:5;font:600 11px -apple-system,system-ui,sans-serif;color:rgba(255,250,240,.85);" +
+    chip.style.cssText = "position:fixed;right:10px;top:6px;z-index:5;font:600 13px 'Handjet',system-ui,sans-serif;color:rgba(255,250,240,.85);" +
       "text-shadow:0 1px 2px rgba(0,0,0,.5);padding:4px 6px;border-radius:8px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:pre;text-align:right;line-height:1.45";
     document.body.appendChild(chip);
     this.chip = chip;
@@ -112,8 +112,8 @@ export class Quality {
     let t = `<span style="color:${colour}">${Math.round(s.fps)} fps</span>`;
     this.chip.style.background = this.open ? "rgba(40,34,26,.6)" : "none";
     if (this.open) {
-      t += ` · ${this.level}${this.forced ? " (fixed)" : ""}\nframe ${s.ms.toFixed(1)} ms · logic ${s.logic.toFixed(1)} ms\nworst ${Math.round(this.worstFrame)} ms` +
-        `\ndraw calls ${s.draws} · triangles ${(s.tris / 1e3).toFixed(0)}k\nparticles ${s.particles}\nresolution ${(s.pixels / 1e6).toFixed(2)} MP`;
+      t += ` · ${{ low: "נמוכה", medium: "בינונית", high: "גבוהה" }[this.level] || this.level}${this.forced ? " (קבועה)" : ""}\nפריים ${s.ms.toFixed(1)} ms · לוגיקה ${s.logic.toFixed(1)} ms\nהכי איטי ${Math.round(this.worstFrame)} ms` +
+        `\nציורים ${s.draws} · משולשים ${(s.tris / 1e3).toFixed(0)}k\nחלקיקים ${s.particles}\nרזולוציה ${(s.pixels / 1e6).toFixed(2)} MP`;
     }
     this.chip.innerHTML = t;
   }

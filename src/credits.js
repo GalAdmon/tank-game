@@ -146,6 +146,14 @@ export const CREDITS = [
     changes: "Cut down to Latin and Hebrew letters and converted to WOFF2 so it loads fast.",
   },
   {
+    what: "Menu and in-game text font: Handjet",
+    by: "The Handjet Project Authors (Rosetta Type, David Březina)",
+    source: "https://github.com/rosettatype/Handjet (Google Fonts)",
+    license: "SIL Open Font License 1.1", licenseUrl: "https://openfontlicense.org",
+    why: "OFL: free to use in a game; the copyright and licence must travel with the font (public/fonts/Handjet-OFL.txt).",
+    changes: "Fixed the two decorative style settings at their defaults, cut down to Latin and Hebrew letters and converted to WOFF2 so it loads fast.",
+  },
+  {
     what: "Vite build tool",
     by: "Evan You and Vite contributors",
     source: "https://github.com/vitejs/vite",

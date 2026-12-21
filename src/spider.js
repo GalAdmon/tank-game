@@ -374,6 +374,7 @@ export class CamelSpider {
     if (near) this._damage(25, true, p, v);
   }
   _damage(n, big, p, v) {
+    this.game.hitMark?.(big); // hit marker on the sight (Gal)
     this.hp = Math.max(0, this.hp - n);
     this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     // a shot gives the tank away: it knows where the shot came from, even through smoke

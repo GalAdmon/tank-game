@@ -368,6 +368,8 @@ scene.onBeforeRenderObservable.add(() => {
     range: want ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
+    // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
+    aimAngles: { view: { yaw: view.yaw, pitch: view.pitch }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
   });
 });
 
@@ -383,7 +385,8 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = Object.assign(spider.game, { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider });
+window.__game = Object.assign(spider.game, { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
+  hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
 initSound(window.__game);
 window.__game.canvas = canvas;
 window.__game.lobby = setupLobby(window.__game, { quality, touch });

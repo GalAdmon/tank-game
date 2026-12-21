@@ -1,6 +1,6 @@
 {
-  "name": "Merkava",
-  "short_name": "Merkava",
+  "name": "מרכבה",
+  "short_name": "מרכבה",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "landscape",

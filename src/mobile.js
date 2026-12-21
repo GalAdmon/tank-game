@@ -19,9 +19,9 @@ export function setupMobile(touch) {
   const body = document.body;
   const ui = document.createElement("div");
   ui.innerHTML = `
-    <div id="rotate"><div class="phone"></div><p>Turn your phone sideways</p></div>
+    <div id="rotate"><div class="phone"></div><p dir="rtl">סובבו את הטלפון לרוחב</p></div>
     <div id="tiltBar"><i></i></div>
-    <div id="tiltCtl"><button id="tiltToggle" title="Tilt steering on / off" aria-label="Tilt steering on / off"></button><button id="tiltCenter" title="Re-centre steering" aria-label="Re-centre steering"></button></div>
+    <div id="tiltCtl"><button id="tiltToggle" title="היגוי בהטיה" aria-label="היגוי בהטיה"></button><button id="tiltCenter" title="Re-centre steering" aria-label="Re-centre steering"></button></div>
     <div id="toast"></div>`;
   body.append(...ui.children);
   const $ = (id) => document.getElementById(id);
@@ -66,19 +66,19 @@ export function setupMobile(touch) {
     body.classList.toggle("tilt", on);
     $("tiltToggle").classList.toggle("off", !on);
     const help = $("touchHelp");
-    if (help) help.textContent = on ? "Tilt: steer · Left thumb: gas / reverse · Right thumb: look · Buttons: fire"
-      : "Left thumb: drive · Right thumb: look and aim · Buttons: fire";
+    if (help) help.textContent = on ? "הטיה: היגוי · אגודל שמאל: גז / אחורה · אגודל ימין: הסתכלות · כפתורים: ירי"
+      : "אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי";
   };
 
   const enableTilt = async () => {
     clearTimeout(enableTilt.t);
     enableTilt.t = setTimeout(() => { // nothing arrived: fall back to the thumb
-      if (!tilt.live) { say("This phone or page doesn't share tilt, so you steer with your left thumb"); setOn(false); }
+      if (!tilt.live) { say("הטלפון לא משתף הטיה, אז מנווטים עם אגודל שמאל"); setOn(false); }
     }, 4000);
     try {
       if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
         const r = await DeviceOrientationEvent.requestPermission();
-        if (r !== "granted") { clearTimeout(enableTilt.t); say("Tilt wasn't allowed, so you steer with your left thumb"); setOn(false); return; }
+        if (r !== "granted") { clearTimeout(enableTilt.t); say("ההטיה לא אושרה, אז מנווטים עם אגודל שמאל"); setOn(false); return; }
       }
     } catch { /* not allowed here (e.g. inside another page): fall back below */ }
     addEventListener("deviceorientation", onOrient);
@@ -104,7 +104,7 @@ export function setupMobile(touch) {
   };
   $("tiltToggle").innerHTML = ICONS.tilt; $("tiltCenter").innerHTML = ICONS.recentre;
   $("tiltToggle").addEventListener("click", (e) => { e.stopPropagation(); if (tilt.on) setOn(false); else enableTilt(); });
-  $("tiltCenter").addEventListener("click", (e) => { e.stopPropagation(); tilt.neutral = null; say("Steering re-centred"); });
+  $("tiltCenter").addEventListener("click", (e) => { e.stopPropagation(); tilt.neutral = null; say("ההיגוי אופס"); });
   for (const id of ["tiltToggle", "tiltCenter"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 
   // turning the phone round resets the centre

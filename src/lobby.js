@@ -30,21 +30,21 @@ export function setupLobby(game, { quality, touch }) {
   const el = document.createElement("div");
   el.id = "lobby";
   el.innerHTML = `
-    <div class="page main">
-      <h1 lang="he" dir="rtl">מרכבה</h1><p class="sub">An endless desert. One tank.</p>
-      <button class="primary" data-go="play">Start playing</button>
-      <div class="row"><button data-go="settings">Settings</button><button data-go="credits">Credits</button></div>
-      ${iosBrowser ? `<p class="tip">Full screen on iPhone: tap Share, then <b>Add to Home Screen</b>, and open the game from there. Turn brightness up in Control Center.</p>` : ""}
+    <div class="page main" dir="rtl">
+      <h1 lang="he" dir="rtl">מרכבה</h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
+      <button class="primary" data-go="play">התחל לשחק</button>
+      <div class="row"><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
+      ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לוחצים על שיתוף, ואז <b>הוספה למסך הבית</b>, ופותחים את המשחק משם. את הבהירות מגבירים במרכז הבקרה.</p>` : ""}
     </div>
-    <div class="page settings">
-      <h2>Settings</h2>
-      <label>Sound</label>${seg("sound", [["on", "On"], ["off", "Off"]], game.sound?.muted ? "off" : "on")}
-      <label>Volume</label><input type="range" min="0" max="1" step="0.05" value="${set.volume}" id="setVol">
-      <label>Graphics</label>${seg("graphics", [["auto", "Auto"], ["low", "Low"], ["medium", "Medium"], ["high", "High"]], set.graphics)}
-      <label>FPS meter</label>${seg("fps", [["on", "Show"], ["off", "Hide"]], set.fps ? "on" : "off")}
-      <button class="back" data-go="main">Back</button>
+    <div class="page settings" dir="rtl">
+      <h2>הגדרות</h2>
+      <label>סאונד</label>${seg("sound", [["on", "פועל"], ["off", "כבוי"]], game.sound?.muted ? "off" : "on")}
+      <label>עוצמה</label><input type="range" min="0" max="1" step="0.05" value="${set.volume}" id="setVol">
+      <label>גרפיקה</label>${seg("graphics", [["auto", "אוטומטי"], ["low", "נמוכה"], ["medium", "בינונית"], ["high", "גבוהה"]], set.graphics)}
+      <label>מד FPS</label>${seg("fps", [["on", "הצג"], ["off", "הסתר"]], set.fps ? "on" : "off")}
+      <button class="back" data-go="main">חזרה</button>
     </div>
-    <div class="page credits">
+    <div class="page credits" dir="ltr" lang="en">
       <h2>Credits</h2>
       <p class="why">Made with things other people shared for free. Their licences ask us to name them:</p>
       <div class="list">${CREDITS.map((c) => `<div class="item"><b>${esc(c.what)}</b> by ${esc(c.by)}<br>
@@ -54,7 +54,7 @@ export function setupLobby(game, { quality, touch }) {
     </div>`;
   document.body.appendChild(el);
   const menuBtn = document.createElement("button");
-  menuBtn.id = "menuBtn"; menuBtn.title = "Menu"; menuBtn.setAttribute("aria-label", "Menu");
+  menuBtn.id = "menuBtn"; menuBtn.title = "תפריט"; menuBtn.setAttribute("aria-label", "תפריט");
   menuBtn.innerHTML = `<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>`;
   document.body.appendChild(menuBtn);
 

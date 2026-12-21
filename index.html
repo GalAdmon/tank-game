@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="he">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
@@ -7,14 +7,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Merkava" />
+  <meta name="apple-mobile-web-app-title" content="מרכבה" />
   <meta name="theme-color" content="#2a241b" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-  <title>Tank game</title>
+  <title>מרכבה</title>
   <meta name="claude:search" content="A 3D tank driving game in the browser. You drive a Merkava tank across an endless pale powder-sand desert with dust clouds and track marks. Keyboard and mouse on a computer, thumb controls on a phone." />
   <style>
-    html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: -apple-system, system-ui, sans-serif; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: "Handjet", system-ui, sans-serif; font-size: 17px; }
     #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
     #loading {
       position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -79,24 +79,32 @@
     #aim, body.touch #gunStatus { display: none !important; }
     #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
     #aimRing { width: 130px; height: 65px; margin: -32.5px 0 0 -65px; } /* smaller: Gal found it too big on a phone */
-    #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.2px rgba(255,250,235,.75)); }
-    #aimRing .ticks { stroke: rgba(22,20,16,.9); stroke-width: 1.8; fill: none; }
-    #aimRing .stadia { stroke: rgba(22,20,16,.7); stroke-width: 1.6; fill: none; }
-    #aimRing .base { stroke: rgba(22,20,16,.25); stroke-width: 2.5; }
-    #aimRing .arc { stroke: rgba(22,20,16,.85); stroke-width: 2.5; }
+    #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.6px rgba(0,0,0,.7)); } /* white sight (Gal), dark edge so it reads on pale sand */
+    #aimRing .ticks { stroke: #fffaf0; stroke-width: 1.8; fill: none; }
+    #aimRing .stadia { stroke: rgba(255,250,240,.85); stroke-width: 1.6; fill: none; }
+    #aimRing .base { stroke: rgba(255,250,240,.3); stroke-width: 2.5; }
+    #aimRing .arc { stroke: #fffaf0; stroke-width: 2.5; }
     #aimRing.loading .arc { stroke: #e8892c; }
-    #aimRing.lock .ticks { stroke: #1f8a3a; }
-    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 11px -apple-system, system-ui, sans-serif; color: #2a261e;
+    #aimRing.lock .ticks { stroke: #7dff9a; }
+    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0; text-shadow: 0 0 2px rgba(0,0,0,.6);
       text-shadow: 0 0 3px rgba(255,250,235,.9); white-space: nowrap; }
+    #hitMark { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 3; opacity: 0; }
+    #hitMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.6px rgba(0,0,0,.7)); }
+    #hitMark path { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+    #hitMark.pop svg { animation: hitPop .45s ease-out forwards; } #hitMark.pop.big svg { animation-duration: .7s; }
+    #hitMark.pop { opacity: 1; }
+    @keyframes hitPop { 0% { transform: scale(1.5); opacity: 1; } 25% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+    #hitMark.big svg { width: 140%; height: 140%; margin: -20%; }
+    body.lobby #hitMark { display: none; }
     #gunMark { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
-    #gunMark path { stroke: #c0601a; stroke-width: 1.4; fill: none; }
-    #gunMark.lock path { stroke: rgba(22,20,16,.95); }
+    #gunMark path { stroke: #fffaf0; stroke-width: 1.4; fill: none; }
+    #gunMark.lock path { stroke: #7dff9a; }
     #dial { position: fixed; left: 50%; bottom: 8px; width: 76px; height: 76px; margin-left: -38px; pointer-events: none; z-index: 3; }
     #dial svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.5)); }
     #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
     #dial .hull .body { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
     #dial .turret circle { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .turret path { stroke: #fffaf0; stroke-width: 2.4; stroke-linecap: round; }
-    #dialSpeed { position: absolute; left: 84px; top: 28px; font: 600 12px -apple-system, system-ui, sans-serif; color: #fffaf0;
+    #dialSpeed { position: absolute; left: 84px; top: 28px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0;
       text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; } #dialSpeed b { font-size: 17px; }
     #speed { display: none !important; }
     body.touch.tilt #tiltBar { bottom: 80px; }
@@ -130,19 +138,20 @@
     /* ---- lobby (src/lobby.js) ---- */
     #lobby { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
       background: linear-gradient(90deg, rgba(30,26,20,.72) 0%, rgba(30,26,20,.35) 55%, rgba(30,26,20,0) 100%); color: #fffaf0;
-      font-family: -apple-system, system-ui, sans-serif; }
+      font-family: "Handjet", system-ui, sans-serif; }
     #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; left: 7vw; top: 50%; transform: translateY(-50%);
       max-width: min(560px, 86vw); max-height: 88vh; }
+    @font-face { font-family: "Handjet"; src: url("fonts/Handjet.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     @font-face { font-family: "Rubik Glitch"; src: url("fonts/RubikGlitch.woff2") format("woff2"); font-display: swap; }
     #lobby h1 { margin: 0; font-size: clamp(44px, 9vw, 84px); letter-spacing: .04em; font-weight: 400; font-family: "Rubik Glitch", system-ui, sans-serif;
       text-shadow: 0 2px 12px rgba(0,0,0,.4); }
     #lobby h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: .08em; }
-    #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 15px; }
-    #lobby button { font: 600 15px -apple-system, system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
+    #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 18px; }
+    #lobby button { font: 600 19px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
       border: 1px solid rgba(255,250,235,.5); border-radius: 24px; padding: 10px 22px; cursor: pointer; }
     #lobby button.primary { font-size: 19px; padding: 15px 44px; background: #b4552e; border-color: #e0875f; margin-bottom: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
     #lobby .row { display: flex; gap: 10px; }
-    #lobby label { font-size: 12px; text-transform: uppercase; letter-spacing: .1em; opacity: .75; margin: 10px 0 5px; }
+    #lobby label { font-size: 15px; letter-spacing: .04em; opacity: .75; margin: 10px 0 5px; }
     #lobby .seg { display: flex; gap: 4px; flex-wrap: wrap; } #lobby .seg button { padding: 7px 14px; font-size: 13px; }
     #lobby .seg button.on { background: #fffaf0; color: #2a241b; }
     #lobby input[type=range] { width: 240px; accent-color: #e0875f; }
@@ -180,23 +189,23 @@
 </head>
 <body>
   <canvas id="game" tabindex="0"></canvas>
-  <div id="loading">Loading the tank…<div class="bar"><i id="loadbar"></i></div></div>
-  <div id="hint">Click the game to aim with the mouse · Esc lets the mouse go</div>
-  <div id="hud">
-    <b>W / S</b> drive forward / back<br />
-    <b>A / D</b> turn (also on the spot)<br />
-    <b>Mouse</b> look around and aim the turret<br />
-    <b>Scroll</b> zoom the camera in and out<br />
-    <b>Click / Space</b> fire the 120 mm gun<br />
-    <b>Right mouse / F</b> (hold) coaxial machine gun<br />
-    <b>G</b> smoke grenades
+  <div id="loading">טוען את הטנק…<div class="bar"><i id="loadbar"></i></div></div>
+  <div id="hint" dir="rtl">לחצו על המשחק כדי לכוון עם העכבר · Esc משחרר את העכבר</div>
+  <div id="hud" dir="rtl">
+    <b>W / S</b> נסיעה קדימה / אחורה<br />
+    <b>A / D</b> פנייה (גם במקום)<br />
+    <b>עכבר</b> הסתכלות וכיוון הצריח<br />
+    <b>גלגלת</b> זום למצלמה<br />
+    <b>קליק / רווח</b> ירי תותח 120 מ״מ<br />
+    <b>לחצן ימני / F</b> (בהחזקה) מקלע מקביל<br />
+    <b>G</b> רימוני עשן
   </div>
   <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
-  <div id="touchHelp">Left thumb: drive · Right thumb: look and aim · Buttons: fire</div>
+  <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
   <div id="aim"></div>
-  <div id="gunStatus"></div>
-  <div id="btns"><button id="btnSmoke" aria-label="Smoke"></button><button id="btnMg" aria-label="Machine gun"></button><button id="btnFire" aria-label="Fire"></button></div>
-  <div id="speed"><span id="kmh">0</span><small>km/h</small></div>
+  <div id="gunStatus" dir="rtl"></div>
+  <div id="btns"><button id="btnSmoke" aria-label="עשן"></button><button id="btnMg" aria-label="מקלע"></button><button id="btnFire" aria-label="ירי"></button></div>
+  <div id="speed"><span id="kmh">0</span><small>קמ״ש</small></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
