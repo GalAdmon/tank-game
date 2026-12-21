@@ -3,7 +3,8 @@
 // (olive A-frame "סיירים" tent with front pole and guy lines; a feather banner on a pole; the corps flag).
 // Once the tank has driven far enough that the dust has swallowed them, they are removed for good,
 // so the endless desert stays endless.
-import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode } from "@babylonjs/core";
+import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "@babylonjs/core";
+import { sunDirection } from "./lighting.js";
 
 const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
 
@@ -29,6 +30,7 @@ export class Camp {
     const fx = 4.6, fz = 8.2, fy = terrain.heightAt(fx, fz);
     const flag = new TransformNode("flagPost", scene); flag.parent = this.root;
     flag.position.set(fx, fy, fz);
+    flag.rotation.y = 0.35; // banner streams toward the camera's right at an angle: its face shows and it throws a real shadow
     this._flag(scene, flag, metal, rope);
 
     // one mesh per material (except the waving banner): ~40 small parts would cost the phone ~30 extra draw calls
@@ -43,10 +45,26 @@ export class Camp {
       const merged = list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0];
       merged.setParent(this.root); finals.push(merged);
     }
+    // Shadows (Gal: every object casts a proper shadow). The live shadow map only covers ~14 m around the tank, so
+    // the camp would lose its shadows the moment the tank drove off. The sun never moves and neither does the camp,
+    // so each part's shadow is cast once: its shape projected along the sunlight onto the sand, crisp like real
+    // desert sun. The tank's own shadow still falls on the tent (receiveShadows).
+    const shadeMat = new StandardMaterial("campShadow", scene);
+    shadeMat.diffuseColor = new Color3(0, 0, 0); shadeMat.specularColor = new Color3(0, 0, 0);
+    shadeMat.emissiveColor = new Color3(0.2, 0.17, 0.12); shadeMat.disableLighting = true;
+    shadeMat.alpha = 0.5; shadeMat.backFaceCulling = false; shadeMat.zOffset = -2;
+    shadeMat.depthFunction = Constants.LESS; // overlapping parts of one shadow draw once, so it stays one even tone
+    const sun = sunDirection(), shades = [];
     for (const m of finals) {
       m.receiveShadows = true;
-      if (shadowGen && m.material?.name !== "campRope") shadowGen.addShadowCaster(m, false);
       this.parts.push(m);
+      if (m.material?.name === "campRope") continue;
+      const sh = projectShadow(scene, m, sun, terrain, m === this.banner ? this.bannerBase : null);
+      if (sh) shades.push(sh);
+    }
+    if (shades.length) { // one mesh, one draw call
+      const sh = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0];
+      sh.material = shadeMat; sh.parent = this.root; sh.isPickable = false; this.parts.push(sh);
     }
     this.gone = false;
   }
@@ -175,6 +193,23 @@ function dusty(pos, H) {
     out.push(olive[0] + (sand[0] - olive[0]) * d, olive[1] + (sand[1] - olive[1]) * d, olive[2] + (sand[2] - olive[2]) * d, 1);
   }
   return out;
+}
+
+// flatten a mesh onto the sand along the sunlight (world space), a few mm above the ground
+function projectShadow(scene, mesh, sun, terrain, basePositions) {
+  const pos = basePositions || mesh.getVerticesData("position"), idx = mesh.getIndices();
+  if (!pos || !idx) return null;
+  const wm = mesh.computeWorldMatrix(true), out = new Float32Array(pos.length), v = new Vector3(), w = new Vector3();
+  for (let i = 0; i < pos.length; i += 3) {
+    Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], wm, w);
+    const g = terrain.heightAt(w.x, w.z), t = Math.max(0, (w.y - g) / -sun.y);
+    v.set(w.x + sun.x * t, 0, w.z + sun.z * t);
+    out[i] = v.x; out[i + 1] = terrain.heightAt(v.x, v.z) + 0.02; out[i + 2] = v.z;
+  }
+  const sh = new Mesh(mesh.name + "Shadow", scene), d = new VertexData();
+  d.positions = out; d.indices = idx; d.applyToMesh(sh);
+  sh.isPickable = false;
+  return sh;
 }
 
 function mat(scene, name, color) {
