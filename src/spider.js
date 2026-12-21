@@ -141,6 +141,7 @@ export class CamelSpider {
     mat.specularColor = new Color3(0.12, 0.11, 0.1); mat.specularPower = 24;
     mat.backFaceCulling = false;
     this.mat = mat;
+    this.flash = 0; this.knock = new Vector3(); // hit feedback (Gal): white flash on any hit, a small shove back from a shell
     const eyeMat = new StandardMaterial("spiderEye", scene);
     eyeMat.diffuseColor = new Color3(0.02, 0.02, 0.025); eyeMat.specularColor = new Color3(1, 1, 1); eyeMat.specularPower = 180;
 
@@ -375,6 +376,8 @@ export class CamelSpider {
   }
   _damage(n, big, p, v) {
     this.game.hitMark?.(big); // hit marker on the sight (Gal)
+    this.flash = big ? 1 : Math.max(this.flash, 0.5);
+    if (big && v) { const k = new Vector3(v.x, 0, v.z); if (k.lengthSquared() > 1e-6) this.knock.copyFrom(k.normalize().scale(7)); } // under 1 m shove along the shell's path
     this.hp = Math.max(0, this.hp - n);
     this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     // a shot gives the tank away: it knows where the shot came from, even through smoke
@@ -550,6 +553,11 @@ export class CamelSpider {
     const k = 1 - Math.exp(-dt * (wantSpeed === 0 ? 6 : 3.5));
     this.vel.x += (wantVel.x - this.vel.x) * k; this.vel.z += (wantVel.z - this.vel.z) * k;
     this.pos.addInPlace(this.vel.scale(dt));
+    if (this.knock.lengthSquared() > 1e-4) { this.pos.addInPlace(this.knock.scale(dt)); this.knock.scaleInPlace(Math.exp(-dt * 9)); }
+    if (this.flash > 0 || this._flashOn) { // brief white flash, gone in about a tenth of a second
+      this.flash = Math.max(0, this.flash - dt * 8);
+      const f = this.flash; this.mat.emissiveColor.set(f, f, f); this._flashOn = f > 0;
+    }
     // never inside the tank
     const away = new Vector3(this.pos.x - tp.x, 0, this.pos.z - tp.z), ad = away.length(), minD = 9.2 * S;
     if (ad < minD && this.mode !== "dead") this.pos.addInPlace(away.scale((minD - ad) / Math.max(ad, 0.01)));

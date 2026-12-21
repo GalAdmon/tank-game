@@ -137,9 +137,9 @@
     body.touch #touchHelp { top: 48px; font-size: 12px; background: rgba(30,26,20,.4); color: #fffaf0; }
     /* ---- lobby (src/lobby.js) ---- */
     #lobby { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center;
-      background: linear-gradient(90deg, rgba(30,26,20,.72) 0%, rgba(30,26,20,.35) 55%, rgba(30,26,20,0) 100%); color: #fffaf0;
+      background: linear-gradient(270deg, rgba(30,26,20,.72) 0%, rgba(30,26,20,.35) 55%, rgba(30,26,20,0) 100%); color: #fffaf0;
       font-family: "Handjet", system-ui, sans-serif; }
-    #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; left: 7vw; top: 50%; transform: translateY(-50%);
+    #lobby .page { display: none; flex-direction: column; align-items: flex-start; position: absolute; right: 7vw; top: 50%; /* Hebrew: menu on the right (Gal) */ transform: translateY(-50%);
       max-width: min(560px, 86vw); max-height: 88vh; }
     @font-face { font-family: "Handjet"; src: url("fonts/Handjet.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
     @font-face { font-family: "Rubik Glitch"; src: url("fonts/RubikGlitch.woff2") format("woff2"); font-display: swap; }
@@ -147,14 +147,14 @@
       text-shadow: 0 2px 12px rgba(0,0,0,.4); }
     #lobby h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: .08em; }
     #lobby .sub { margin: 4px 0 26px; opacity: .85; font-size: 18px; }
-    #lobby button { font: 600 19px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.45);
-      border: 1px solid rgba(255,250,235,.5); border-radius: 24px; padding: 10px 22px; cursor: pointer; }
-    #lobby button.primary { font-size: 19px; padding: 15px 44px; background: #b4552e; border-color: #e0875f; margin-bottom: 12px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+    #lobby button { font: 600 19px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.24); /* square, same outline + fill as the fire buttons (Gal) */
+      border: 1.5px solid rgba(255,250,235,.55); border-radius: 0; padding: 10px 22px; cursor: pointer; }
+    #lobby button.primary { font-size: 22px; padding: 14px 44px; margin-bottom: 12px; }
     #lobby .row { display: flex; gap: 10px; }
     #lobby label { font-size: 15px; letter-spacing: .04em; opacity: .75; margin: 10px 0 5px; }
-    #lobby .seg { display: flex; gap: 4px; flex-wrap: wrap; } #lobby .seg button { padding: 7px 14px; font-size: 13px; }
+    #lobby .seg { display: flex; gap: 4px; flex-wrap: wrap; } #lobby .seg button { padding: 7px 14px; font-size: 16px; }
     #lobby .seg button.on { background: #fffaf0; color: #2a241b; }
-    #lobby input[type=range] { width: 240px; accent-color: #e0875f; }
+    #lobby input[type=range] { width: 240px; accent-color: #fffaf0; }
     #lobby .back { margin-top: 16px; }
     #lobby .why { margin: 0 0 8px; font-size: 13px; opacity: .85; }
     #lobby .list { overflow-y: auto; font-size: 12px; line-height: 1.45; padding-right: 8px; }
@@ -183,7 +183,7 @@
     #joyArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #joyArrows path { fill: none; stroke: rgba(255,250,235,.8); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
-    #lobby .page { left: calc(7vw + env(safe-area-inset-left)); }
+    #lobby .page { right: calc(7vw + env(safe-area-inset-right)); }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>

@@ -68,6 +68,11 @@ export class Markers {
         }
       }
       y = Math.min(Math.max(y, EDGE + 20), vh - EDGE - 60);
+      // never on top of the phone's fire buttons: over that column it rises to sit just above it
+      const now = performance.now();
+      if (!this.btnRect || now - this.btnT > 1000) { this.btnT = now; const b = document.getElementById("btns"); this.btnRect = b ? b.getBoundingClientRect() : null; }
+      const br = this.btnRect;
+      if (br && br.width && x + W / 2 > br.left - 6 && x - W / 2 < br.right + 6 && y + H / 2 > br.top - 6) y = br.top - H / 2 - 10;
       if (Math.abs(x - (m.x ?? -1e9)) + Math.abs(y - (m.y ?? -1e9)) < 0.5) continue; // unchanged: no page work
       m.x = x; m.y = y;
       m.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

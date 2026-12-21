@@ -13,9 +13,10 @@ export class Camp {
     this.root = new TransformNode("camp", scene);
     this.parts = [];
     this.t = 0;
-    const cloth = mat(scene, "tentCloth", new Color3(0.2, 0.22, 0.14));
+    // the cloth colour lives in vertex colours: olive canvas under a coat of poodra, heavy near the sand (Gal)
+    const cloth = mat(scene, "tentCloth", new Color3(1, 1, 1));
     const dark = mat(scene, "tentInside", new Color3(0.07, 0.07, 0.05));
-    const metal = mat(scene, "campMetal", new Color3(0.2, 0.21, 0.19));
+    const metal = mat(scene, "campMetal", new Color3(0.36, 0.34, 0.3)); // dusty steel
     const rope = mat(scene, "campRope", new Color3(0.42, 0.38, 0.29));
 
     // ---------- pup tent: +X is the tank's left, so it shows on the left of the first view
@@ -73,12 +74,13 @@ export class Camp {
     }
     const roof = new Mesh("tentRoof", scene); const vd = new VertexData();
     vd.positions = pos; vd.indices = idx; vd.normals = []; VertexData.ComputeNormals(pos, idx, vd.normals);
-    vd.applyToMesh(roof); roof.material = cloth; roof.parent = parent;
+    vd.colors = dusty(pos, H); vd.applyToMesh(roof); roof.material = cloth; roof.parent = parent;
     cloth.backFaceCulling = false;
     // closed back, front flaps tied open on both sides showing the dark inside
     const tri = (name, pts, m) => {
       const mesh = new Mesh(name, scene); const d = new VertexData();
       d.positions = pts.flat(); d.indices = [0, 1, 2]; d.normals = []; VertexData.ComputeNormals(d.positions, d.indices, d.normals);
+      if (m === cloth) d.colors = dusty(d.positions, H);
       d.applyToMesh(mesh); mesh.material = m; mesh.parent = parent; return mesh;
     };
     tri("tentBack", [[-W / 2, 0, -L / 2], [W / 2, 0, -L / 2], [0, H, -L / 2]], cloth);
@@ -114,6 +116,18 @@ export class Camp {
     const c = tex.getContext();
     c.fillStyle = "#0a0a0a"; c.fillRect(0, 0, 128, 320);
     c.fillStyle = "#127a1c"; c.beginPath(); c.moveTo(0, 0); c.lineTo(128, 320); c.lineTo(0, 320); c.closePath(); c.fill();
+    // sun-faded and caked with poodra: a pale veil all over, heavier toward the bottom edge, blotches and specks
+    c.fillStyle = "rgba(205,190,160,0.3)"; c.fillRect(0, 0, 128, 320);
+    const g = c.createLinearGradient(0, 70, 0, 320);
+    g.addColorStop(0, "rgba(214,200,170,0)"); g.addColorStop(1, "rgba(214,200,170,0.72)");
+    c.fillStyle = g; c.fillRect(0, 70, 128, 250);
+    let seed = 7; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 90; i++) {
+      const y = 320 * Math.sqrt(r()); // more toward the bottom
+      c.fillStyle = `rgba(220,206,176,${(0.08 + 0.2 * r()).toFixed(2)})`;
+      c.beginPath(); c.ellipse(r() * 128, y, 3 + r() * 14, 2 + r() * 8, r() * 3, 0, 7); c.fill();
+    }
+    for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(230,218,190,${(0.2 + 0.4 * r()).toFixed(2)})`; c.fillRect(r() * 128, r() * 320, 1, 1); }
     tex.update();
     const fm = new StandardMaterial("flagMat", scene);
     fm.diffuseTexture = tex; fm.specularColor = new Color3(0, 0, 0); fm.backFaceCulling = false;
@@ -148,6 +162,19 @@ export class Camp {
     }
     this.banner.updateVerticesData("position", out);
   }
+}
+
+// olive canvas -> pale powder: dust settles thickest low down, where it blows up off the sand, with soft patches
+function dusty(pos, H) {
+  const olive = [0.2, 0.22, 0.14], sand = [0.78, 0.72, 0.6], out = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    const low = Math.pow(1 - Math.min(1, Math.max(0, y / H)), 1.6);
+    const patch = 0.5 + 0.5 * Math.sin(x * 7.1 + z * 4.3) * Math.sin(z * 5.7 - x * 3.1);
+    const d = Math.min(0.85, 0.22 + 0.5 * low + 0.15 * patch);
+    out.push(olive[0] + (sand[0] - olive[0]) * d, olive[1] + (sand[1] - olive[1]) * d, olive[2] + (sand[2] - olive[2]) * d, 1);
+  }
+  return out;
 }
 
 function mat(scene, name, color) {
