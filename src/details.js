@@ -154,10 +154,64 @@ export class Chains {
 
 // ---------------------------------------------------------------- mud flaps with the tank's marking
 // The tank's marking (number + Hebrew letter) shows the commander's rank. In the game it is the player's level:
-// start at 3ב, then 2ב, 1ב, ב and up. Same marking on the turret and the mud flaps.
-export const RANKS = ["3ב", "2ב", "1ב", "ב"];
+// start at 3ד (Gal, 2026-12-21; was 3ב), then 2ד, 1ד, ד and up. Same marking on the turret and the mud flaps.
+export const RANKS = ["3ד", "2ד", "1ד", "ד"];
 let MARK = RANKS[0];
 const markTextures = []; // every texture that shows the marking, redrawn when the rank changes
+// Hand-painted marking (Gal 2026-12-21): white brushed frame, white letters with a thinner black outline,
+// uneven paint edges and streaks, then a poodra dust film over it all, but still readable.
+function paintMark(c, mark, box, font, cx, cy) {
+  const [x0, y0, w, h] = box, fs = parseFloat(font.match(/(\d+)px/)[1]);
+  const wob = () => (Math.random() - 0.5) * fs * 0.025;
+  // brushed frame: a few slightly wobbly passes, not a ruler-straight line
+  c.save(); c.lineCap = "round"; c.lineJoin = "round";
+  for (let pass = 0; pass < 3; pass++) {
+    c.strokeStyle = `rgba(238,234,222,${pass ? 0.35 : 0.85})`;
+    c.lineWidth = fs * (pass ? 0.035 : 0.06);
+    c.beginPath();
+    const pts = [[x0, y0], [x0 + w, y0], [x0 + w, y0 + h], [x0, y0 + h], [x0, y0]];
+    pts.forEach(([px, py], i) => {
+      if (!i) { c.moveTo(px + wob(), py + wob()); return; }
+      const [qx, qy] = pts[i - 1];
+      for (let k = 1; k <= 6; k++) c.lineTo(qx + (px - qx) * k / 6 + wob(), qy + (py - qy) * k / 6 + wob());
+    });
+    c.stroke();
+  }
+  c.restore();
+  // letters on their own layer, so brush streaks only thin the paint and never the plate
+  const L = document.createElement("canvas"); L.width = c.canvas.width; L.height = c.canvas.height;
+  const l = L.getContext("2d");
+  l.font = font; l.textAlign = "center"; l.textBaseline = "middle"; l.direction = "rtl"; l.lineJoin = "round";
+  l.strokeStyle = "rgba(14,13,11,0.9)"; l.lineWidth = fs * 0.07; // thin black outline, thinner than the frame
+  l.strokeText(mark, cx, cy);
+  for (let k = 0; k < 4; k++) { // uneven brushed edge: a few slightly shifted coats
+    l.fillStyle = `rgba(240,236,224,${k ? 0.35 : 1})`;
+    l.fillText(mark, cx + wob() * 1.2, cy + wob() * 1.2);
+  }
+  l.globalCompositeOperation = "destination-out"; // dry-brush streaks across the strokes
+  for (let k = 0; k < 18; k++) {
+    l.fillStyle = `rgba(0,0,0,${0.08 + Math.random() * 0.15})`;
+    l.fillRect(cx - fs * 1.4 + Math.random() * fs * 2.8, cy - fs * 0.6 + Math.random() * fs * 1.2, fs * (0.2 + Math.random() * 0.6), Math.max(1, fs * 0.012));
+  }
+  c.drawImage(L, 0, 0);
+}
+function dustOver(c, W, H) {
+  c.fillStyle = "rgba(214,200,172,0.16)"; c.fillRect(0, 0, W, H); // fine powder film
+  const g = c.createLinearGradient(0, H * 0.45, 0, H);
+  g.addColorStop(0, "rgba(214,200,172,0)"); g.addColorStop(1, "rgba(214,200,172,0.42)");
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 7; k++) { // soft blotches
+    const x = Math.random() * W, y = Math.random() * H, r = (0.1 + Math.random() * 0.2) * Math.min(W, H);
+    const b = c.createRadialGradient(x, y, 0, x, y, r);
+    b.addColorStop(0, "rgba(214,200,172,0.22)"); b.addColorStop(1, "rgba(214,200,172,0)");
+    c.fillStyle = b; c.fillRect(0, 0, W, H);
+  }
+  for (let k = 0; k < W * H / 260; k++) { // specks
+    c.fillStyle = `rgba(${Math.random() < 0.7 ? "220,206,178" : "70,62,50"},${0.15 + Math.random() * 0.3})`;
+    c.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random(), 1 + Math.random());
+  }
+}
+
 function flapTexture(scene, text, short = false) {
   const W = 128, H = short ? 96 : 192;
   const t = new DynamicTexture("flapTex", { width: W, height: H }, scene, true);
@@ -166,16 +220,9 @@ function flapTexture(scene, text, short = false) {
     c.fillStyle = "#26231f"; c.fillRect(0, 0, W, H);
     // rubber texture: faint ribs and dust settled at the bottom
     for (let y = 0; y < H; y += 6) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 12 ? 0 : 0.02)})`; c.fillRect(0, y, W, 2); }
-    const g = c.createLinearGradient(0, H * 0.35, 0, H);
-    g.addColorStop(0, "rgba(214,200,172,0)"); g.addColorStop(1, "rgba(214,200,172,0.55)");
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    if (mark) {
-      c.fillStyle = "#e9e2cf";
-      c.font = "bold 60px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
-      c.textAlign = "center"; c.textBaseline = "middle";
-      c.direction = "rtl";
-      c.fillText(mark, W / 2, short ? H * 0.52 : H * 0.42);
-    }
+    const cy = short ? H * 0.52 : H * 0.42;
+    if (mark) paintMark(c, mark, [10, cy - 38, W - 20, 76], "bold 56px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif", W / 2, cy + 2);
+    dustOver(c, W, H);
     t.update(true);
   };
   t.draw(text);
@@ -255,11 +302,8 @@ export function turretMarkings(scene, tank) {
     const lc = num.getContext();
     // Gal's photos: a green plate with the marking in white
     lc.fillStyle = "#64724b"; lc.fillRect(0, 0, 512, 256);
-    lc.strokeStyle = "rgba(236,232,220,0.85)"; lc.lineWidth = 10; lc.strokeRect(12, 12, 488, 232);
-    lc.fillStyle = "rgba(236,232,220,1)";
-    lc.font = "bold 190px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif";
-    lc.textAlign = "center"; lc.textBaseline = "middle"; lc.direction = "rtl";
-    lc.fillText(mark, 256, 140);
+    paintMark(lc, mark, [20, 20, 472, 216], "bold 170px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif", 256, 136);
+    dustOver(lc, 512, 256);
     num.update(true);
   };
   num.wrapU = 1; num.uScale = -1; num.draw(MARK); markTextures.push(num);
