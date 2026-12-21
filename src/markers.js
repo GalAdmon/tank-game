@@ -29,7 +29,7 @@ export class Markers {
     el.innerHTML = `<svg viewBox="0 0 46 40" width="${W}" height="${H}"><polygon points="12,2 34,2 44,20 34,38 12,38 2,20"
       fill="${FILL}" stroke="${BORDER}" stroke-width="3.5" stroke-linejoin="round"/>
       <text x="23" y="21" text-anchor="middle" dominant-baseline="central" fill="${BORDER}"
-      style="font: 700 20px -apple-system, system-ui, 'Arial Hebrew', sans-serif"></text></svg>`;
+      style="font: 700 24px 'Handjet', system-ui, sans-serif"></text></svg>`;
     el.querySelector("text").textContent = letter;
     document.body.appendChild(el);
     const id = this.next++;
