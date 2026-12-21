@@ -31,7 +31,7 @@ export function setupLobby(game, { quality, touch }) {
   el.id = "lobby";
   el.innerHTML = `
     <div class="page main" dir="rtl">
-      <h1 lang="he" dir="rtl" class="glitch" data-text="מרכבה">מרכבה<span class="noise" aria-hidden="true">מרכבה</span></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
+      <h1 lang="he" class="glitch" aria-label="מרכבה"><svg class="gR" viewBox="-0.3 -0.3 53.2 10.6" aria-hidden="true"><path d="M1.4 1.4H7V8.6M1.4 4.9V8.6M12.2 1.4H17.8V8.6M12 8.6H19M23 1.4H28.6V8.6H23M33.8 1.4H39.4V8.6M44.6 1.4H50.2V8.6H47.1M44.6 1.4V6.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><svg class="gC" viewBox="-0.3 -0.3 53.2 10.6" aria-hidden="true"><path d="M1.4 1.4H7V8.6M1.4 4.9V8.6M12.2 1.4H17.8V8.6M12 8.6H19M23 1.4H28.6V8.6H23M33.8 1.4H39.4V8.6M44.6 1.4H50.2V8.6H47.1M44.6 1.4V6.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><svg class="gM" viewBox="-0.3 -0.3 53.2 10.6" aria-hidden="true"><path d="M1.4 1.4H7V8.6M1.4 4.9V8.6M12.2 1.4H17.8V8.6M12 8.6H19M23 1.4H28.6V8.6H23M33.8 1.4H39.4V8.6M44.6 1.4H50.2V8.6H47.1M44.6 1.4V6.3" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/></svg><i class="noise" aria-hidden="true"></i></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
       <button class="primary" data-go="play">פעל</button>
       <div class="row"><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לוחצים על שיתוף, ואז <b>הוספה למסך הבית</b>, ופותחים את המשחק משם. את הבהירות מגבירים במרכז הבקרה.</p>` : ""}
