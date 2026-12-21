@@ -80,25 +80,25 @@
     #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
     #aimRing { width: 130px; height: 65px; margin: -32.5px 0 0 -65px; } /* smaller: Gal found it too big on a phone */
     #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.6px rgba(0,0,0,.7)); } /* white sight (Gal), dark edge so it reads on pale sand */
-    #aimRing .ticks { stroke: #fffaf0; stroke-width: 1.8; fill: none; }
-    #aimRing .stadia { stroke: rgba(255,250,240,.85); stroke-width: 1.6; fill: none; }
-    #aimRing .base { stroke: rgba(255,250,240,.3); stroke-width: 2.5; }
-    #aimRing .arc { stroke: #fffaf0; stroke-width: 2.5; }
+    #aimRing .ticks { stroke: #7dff9a; stroke-width: 1.8; fill: none; }
+    #aimRing .stadia { stroke: rgba(125,255,154,.85); stroke-width: 1.6; fill: none; }
+    #aimRing .base { stroke: rgba(125,255,154,.3); stroke-width: 2.5; }
+    #aimRing .arc { stroke: #7dff9a; stroke-width: 2.5; }
     #aimRing.loading .arc { stroke: #e8892c; }
-    #aimRing.lock .ticks { stroke: #7dff9a; }
-    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0; text-shadow: 0 0 2px rgba(0,0,0,.6);
+    #aimRing.lock .ticks { stroke-width: 2.6; } /* whole sight is green (Gal); on target the crosses get bolder */
+    #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 14px "Handjet", system-ui, sans-serif; color: #7dff9a; text-shadow: 0 0 2px rgba(0,0,0,.6);
       text-shadow: 0 0 3px rgba(255,250,235,.9); white-space: nowrap; }
     #hitMark { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 3; opacity: 0; }
     #hitMark svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.6px rgba(0,0,0,.7)); }
-    #hitMark path { stroke: #fff; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+    #hitMark path { stroke: #fff; stroke-width: 1.1; stroke-linecap: round; fill: none; }
     #hitMark.pop svg { animation: hitPop .45s ease-out forwards; } #hitMark.pop.big svg { animation-duration: .7s; }
     #hitMark.pop { opacity: 1; }
     @keyframes hitPop { 0% { transform: scale(1.5); opacity: 1; } 25% { transform: scale(1); opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
     #hitMark.big svg { width: 140%; height: 140%; margin: -20%; }
     body.lobby #hitMark { display: none; }
     #gunMark { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
-    #gunMark path { stroke: #fffaf0; stroke-width: 1.4; fill: none; }
-    #gunMark.lock path { stroke: #7dff9a; }
+    #gunMark path { stroke: #7dff9a; stroke-width: 1.4; fill: none; }
+    #gunMark.lock path { stroke-width: 2; }
     #dial { position: fixed; left: 50%; bottom: 8px; width: 76px; height: 76px; margin-left: -38px; pointer-events: none; z-index: 3; }
     #dial svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 1.5px rgba(0,0,0,.5)); }
     #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
