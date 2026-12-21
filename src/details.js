@@ -178,16 +178,46 @@ function paintMark(c, mark, box, font, cx, cy) {
     c.stroke();
   }
   c.restore();
-  // letters on their own layer, so brush streaks only thin the paint and never the plate
+  // letters on their own layer, so brush streaks only thin the paint and never the plate.
+  // Each glyph is drawn alone and scaled to ONE height (Arial digits stand taller than Hebrew letters),
+  // then sliced into strips nudged sideways and slightly softened: a hand-painted, not printed, look.
   const L = document.createElement("canvas"); L.width = c.canvas.width; L.height = c.canvas.height;
   const l = L.getContext("2d");
-  l.font = font; l.textAlign = "center"; l.textBaseline = "middle"; l.direction = "rtl"; l.lineJoin = "round";
-  l.strokeStyle = "rgba(14,13,11,0.9)"; l.lineWidth = fs * 0.07; // thin black outline, thinner than the frame
-  l.strokeText(mark, cx, cy);
-  for (let k = 0; k < 4; k++) { // uneven brushed edge: a few slightly shifted coats
-    l.fillStyle = `rgba(240,236,224,${k ? 0.35 : 1})`;
-    l.fillText(mark, cx + wob() * 1.2, cy + wob() * 1.2);
+  const chars = [...mark].reverse(); // Hebrew reads right to left: first character sits rightmost
+  const capH = fs * 0.62, gap = fs * 0.1;
+  const glyphs = chars.map((ch) => {
+    const G = document.createElement("canvas"), pad = Math.ceil(fs * 0.25);
+    const g = G.getContext("2d"); g.font = font;
+    const m = g.measureText(ch), gh = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const gw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const k = capH / Math.max(1, gh);
+    G.width = Math.ceil(gw * k + pad * 2); G.height = Math.ceil(capH + pad * 2);
+    g.font = font; g.lineJoin = "round"; g.lineCap = "round";
+    g.setTransform(k, 0, 0, k, pad + m.actualBoundingBoxLeft * k, pad + m.actualBoundingBoxAscent * k);
+    g.strokeStyle = "rgba(14,13,11,0.9)"; g.lineWidth = fs * 0.07 / k; // thin black outline, thinner than the frame
+    g.strokeText(ch, 0, 0);
+    for (let n = 0; n < 4; n++) { // uneven brushed edge: a few slightly shifted coats
+      g.fillStyle = `rgba(240,236,224,${n ? 0.35 : 1})`;
+      g.fillText(ch, wob() * 1.5 / k, wob() * 1.5 / k);
+    }
+    return { G, w: gw * k, pad };
+  });
+  const total = glyphs.reduce((t, q) => t + q.w, 0) + gap * (glyphs.length - 1);
+  let x = cx - total / 2;
+  l.filter = `blur(${Math.max(0.6, fs * 0.006)}px)`; // softer, less razor-sharp edges
+  for (const q of glyphs) {
+    const tilt = (Math.random() - 0.5) * 0.05, gy = cy - capH / 2 + wob();
+    l.save(); l.translate(x + q.w / 2, cy); l.rotate(tilt); l.translate(-(x + q.w / 2), -cy);
+    // the hand wavers a little down each stroke: thin strips on a smooth wave, no steps
+    const amp = fs * 0.014, f1 = 6 + Math.random() * 4, f2 = 15 + Math.random() * 8, ph = Math.random() * 6.3;
+    for (let sy = 0; sy < q.G.height; sy += 2) {
+      const v = sy / q.G.height, dx = amp * (Math.sin(v * f1 + ph) + 0.4 * Math.sin(v * f2 + ph * 2));
+      l.drawImage(q.G, 0, sy, q.G.width, 2, Math.round((x - q.pad + dx) * 2) / 2, Math.round(gy - q.pad) + sy, q.G.width, 2);
+    }
+    l.restore();
+    x += q.w + gap;
   }
+  l.filter = "none";
   l.globalCompositeOperation = "destination-out"; // dry-brush streaks across the strokes
   for (let k = 0; k < 18; k++) {
     l.fillStyle = `rgba(0,0,0,${0.08 + Math.random() * 0.15})`;
