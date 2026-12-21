@@ -4,6 +4,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
+import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
@@ -225,6 +226,8 @@ const spider = new CamelSpider(scene, terrain, window.__game = window.__game || 
 spider.addShadows(shadowGen);
 const camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
 window.__game.camp = camp;
+const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
+markers.add("א", 0, 400); // first objective (Gal): straight ahead of the start, far enough to make you drive
 weapons.targets.push(spider);
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -344,6 +347,7 @@ scene.onBeforeRenderObservable.add(() => {
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
   spider.update(dt, tank, state, view, rock);
   camp.update(dt, state.pos);
+  markers.update(state.pos);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {
     if (!p) return null;
