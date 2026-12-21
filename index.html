@@ -188,9 +188,12 @@
     #lobby .page.main { right: calc(5vw + env(safe-area-inset-right)); top: 11vh; transform: none; max-height: 86vh; }
     #lobby .main h1 { line-height: 1; }
     #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
-    #lobby .main .primary { height: 14vh; min-width: 21vw; padding: 0 3vw; font-size: 5.2vh; margin-bottom: 3vh; }
-    #lobby .main .row { gap: 1.25vw; }
-    #lobby .main .row button { height: 11vh; min-width: 10.5vw; padding: 0 2.4vw; font-size: 4.4vh; }
+    /* (Gal, later the same day) one vertical column, all buttons the same size, light see-through fill, text in the
+       sights' green; only the main button "פעל" has a border */
+    #lobby .main .row { flex-direction: column; gap: 2vh; }
+    #lobby .main button { width: 21vw; height: 12vh; padding: 0; font-size: 5vh; margin: 0;
+      background: rgba(255,250,235,.16); color: #7dff9a; border: 1.5px solid transparent; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+    #lobby .main button.primary { border-color: #7dff9a; margin-bottom: 2vh; }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>
