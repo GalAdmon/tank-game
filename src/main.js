@@ -1,3 +1,5 @@
+import { initRadio } from "./radio.js";
+import { initHaptics } from "./haptics.js";
 import {
   Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight,
   UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial, DynamicTexture,
@@ -388,5 +390,7 @@ addEventListener("resize", () => engine.resize());
 window.__game = Object.assign(spider.game, { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
   hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
 initSound(window.__game);
+initRadio(window.__game);
+initHaptics(window.__game);
 window.__game.canvas = canvas;
 window.__game.lobby = setupLobby(window.__game, { quality, touch });

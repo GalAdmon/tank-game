@@ -17,7 +17,7 @@ export class Markers {
     this.list = new Map(); this.next = 1;
     const st = document.createElement("style");
     st.textContent = `.objMark { position: fixed; left: 0; top: 0; width: ${W}px; height: ${H}px; margin: ${-H / 2}px 0 0 ${-W / 2}px;
-      pointer-events: none; z-index: 4; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); will-change: transform; }
+      pointer-events: none; z-index: 4; will-change: transform; }
       body.lobby .objMark { display: none; }`;
     document.head.appendChild(st);
   }

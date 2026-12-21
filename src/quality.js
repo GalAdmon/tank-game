@@ -96,7 +96,7 @@ export class Quality {
     chip.id = "perfChip";
     // small and quiet: the player rarely needs it (Gal: keep the phone screen clean)
     chip.style.cssText = "position:fixed;right:10px;top:6px;z-index:5;font:600 13px 'Handjet',system-ui,sans-serif;color:rgba(255,250,240,.85);" +
-      "text-shadow:0 1px 2px rgba(0,0,0,.5);padding:4px 6px;border-radius:8px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:pre;text-align:right;line-height:1.45";
+      "padding:4px 6px;border-radius:8px;cursor:pointer;user-select:none;-webkit-user-select:none;white-space:pre;text-align:right;line-height:1.45";
     document.body.appendChild(chip);
     this.chip = chip;
     this.open = params.has("perf");
