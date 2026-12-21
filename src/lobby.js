@@ -53,6 +53,42 @@ export function setupLobby(game, { quality, touch }) {
       <button class="back" data-go="main">Back</button>
     </div>`;
   document.body.appendChild(el);
+  // title glitch bursts (Gal 2026-12-21): calm most of the time; every few seconds a short TV-style tear
+  {
+    const h = el.querySelector("h1.glitch"), main = h.querySelector(".gM"), R = h.querySelector(".gR"), C = h.querySelector(".gC");
+    const NS = 7, slices = [];
+    for (let i = 0; i < NS; i++) { // each band is an HTML box holding a copy (clip-path on the svg itself is unreliable)
+      const box = document.createElement("i"); box.className = "slice";
+      const c = main.cloneNode(true); c.removeAttribute("class"); box.appendChild(c); h.appendChild(box); slices.push(box);
+    }
+    const scan = document.createElement("i"); scan.className = "scan"; h.appendChild(scan);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frame = () => {
+      // random band edges top to bottom; most bands stay put, a few jump sideways
+      const cuts = [0, ...Array.from({ length: NS - 1 }, () => Math.random() * 100).sort((a, b) => a - b), 100];
+      const w = h.offsetWidth;
+      slices.forEach((sl, i) => {
+        const jump = Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * w * (0.012 + Math.random() * 0.035) : 0;
+        sl.style.clipPath = `inset(${cuts[i]}% -10% ${100 - cuts[i + 1]}% -10%)`;
+        sl.style.transform = `translateX(${jump.toFixed(1)}px)`;
+      });
+      const tear = (Math.random() * 3 + 2).toFixed(1);
+      R.style.transform = `translate(-${tear}px, ${(Math.random() - 0.5) * 2}px)`;
+      C.style.transform = `translate(${tear}px, ${(Math.random() - 0.5) * 2}px)`;
+      h.style.transform = `translateX(${((Math.random() - 0.5) * 4).toFixed(1)}px)`;
+    };
+    const burst = () => {
+      if (!calm && el.style.display !== "none" && !document.hidden) {
+        h.classList.add("burst");
+        const n = 3 + Math.floor(Math.random() * 4);
+        for (let k = 0; k < n; k++) setTimeout(frame, k * 55);
+        setTimeout(() => { if (h._hold) return; h.classList.remove("burst"); R.style.transform = C.style.transform = h.style.transform = ""; }, n * 55 + 30);
+      }
+      setTimeout(burst, 2500 + Math.random() * 4500);
+    };
+    setTimeout(burst, 1800);
+    h._glitchFrame = frame; // for tests
+  }
   const menuBtn = document.createElement("button");
   menuBtn.id = "menuBtn"; menuBtn.title = "תפריט"; menuBtn.setAttribute("aria-label", "תפריט");
   menuBtn.innerHTML = `<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>`;

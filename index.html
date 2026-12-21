@@ -16,6 +16,13 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: "Handjet", system-ui, sans-serif; font-size: 17px; }
     #game { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+    /* no accidental browser gestures (Gal 2026-12-21): no double-tap zoom, pinch, long-press selection or callout,
+       pull-to-refresh or grey tap flash; only the game's own controls react */
+    html, body { touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+      -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    * { -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #lobby .page { touch-action: pan-y; } /* long credits page can still scroll */
+    input, input[type=range] { -webkit-user-select: auto; user-select: auto; touch-action: manipulation; }
     #loading {
       position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: #cdbd9f; color: #4a3f30; font-size: 18px; letter-spacing: .04em; transition: opacity .6s;
@@ -97,7 +104,7 @@
     body.lobby #hitMark { display: none; }
     /* radio bar (Gal's sketch): top right, long rounded pill, fire-button fill, voice bars inside */
     #radioBar { position: fixed; top: max(28px, 5vh); right: calc(var(--btnsRight, 40px) + env(safe-area-inset-right));
-      width: min(34vw, 340px); height: max(30px, 6.5vh); border-radius: 999px; background: rgba(30,26,20,.24);
+      width: min(34vw, 340px); height: max(30px, 6.5vh); border-radius: 999px; background: rgba(30,26,20,.16);
       z-index: 6; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; }
     #radioBar.on { opacity: 1; transform: none; }
     #radioBar canvas { width: 100%; height: 100%; display: block; }
@@ -188,12 +195,23 @@
     body.touch #btns #btnFire { color: #fffaf0; }
     body.touch #btns { right: var(--btnsRight, 40px) !important; }
     /* one interface set (Gal 2026-12-21): drive ring uses the fire buttons' outline, fill, white and line widths */
-    body.touch #joy { background: rgba(30,26,20,.24); border: 1.5px solid rgba(255,250,235,.55); }
-    body.touch #joyKnob { background: rgba(30,26,20,.24); border: 1.5px solid rgba(255,250,235,.55); box-sizing: border-box; }
+    body.touch #joy { background: rgba(30,26,20,.16); border: 1px solid rgba(255,250,235,.5); }
+    body.touch #joyKnob { background: rgba(30,26,20,.16); border: 1px solid rgba(255,250,235,.5); box-sizing: border-box; }
     body.touch.started #joy.rest { opacity: 1; }
     /* thinner icon lines, bigger cloud, numbers in the running-text font */
     body.touch #btns #btnSmoke > svg:not(.rl) { width: 60%; height: 60%; transform: translateY(-5px); }
     #btns button .n { font: 600 14px "Handjet", system-ui, sans-serif !important; letter-spacing: .02em; }
+    /* fire buttons (Gal 2026-12-21): all one size, thinner outline, lighter see-through fill so they draw less
+       attention; while loading/overheated the fill empties and rises back from the bottom, no extra colour */
+    body.touch #btns button, body.touch #btns #btnFire, body.touch #btns #btnFire.wait, body.touch #btns button.wait {
+      width: 58px; height: 58px; background: transparent; border: 1px solid rgba(255,250,235,.5); isolation: isolate; overflow: hidden; }
+    body.touch #btns button::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1;
+      height: calc(var(--fill, 1) * 100%); background: rgba(30,26,20,.16); }
+    body.touch #btns button.wait > svg:not(.rl), body.touch #btns button.wait .n { opacity: .45; }
+    #btns button .rl { display: none !important; }
+    #btns #btnMg .n { display: none; }
+    body.touch #btns #btnFire > svg:not(.rl) { width: 50%; height: 50%; }
+    body.touch #btns #btnMg > svg:not(.rl) { width: 48%; height: 48%; transform: translateY(-2px); }
     #joyArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #joyArrows path { fill: none; stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
@@ -203,15 +221,15 @@
     #lobby .main h1 { line-height: 1; }
     /* title glitch (Gal 2026-12-21): light RGB channel split, faint static in the letters, rare jitter blips */
     #lobby h1.glitch { position: relative; isolation: isolate; display: block; width: max-content; margin-inline-start: auto;
-      height: clamp(30px, 6.5vw, 62px); aspect-ratio: 1120 / 173; animation: tJit 5.3s steps(1) infinite; }
+      height: clamp(30px, 6.5vw, 62px); aspect-ratio: 1120 / 173; }
     #lobby h1.glitch svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     #lobby h1.glitch .gM { color: #f3eee2; }
-    #lobby h1.glitch .gR { color: rgba(255,45,70,.7); animation: tRed 4.1s steps(1) infinite; }
-    #lobby h1.glitch .gC { color: rgba(0,220,255,.7); animation: tCyan 4.1s steps(1) infinite; }
+    #lobby h1.glitch .gR { color: rgba(255,45,70,.7); transform: translateX(-1.5px); }
+    #lobby h1.glitch .gC { color: rgba(0,220,255,.7); transform: translateX(1.5px); }
     #lobby h1.glitch .noise { position: absolute; inset: 0; pointer-events: none; opacity: .32; mix-blend-mode: multiply;
       -webkit-mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%201120%20173%27%3E%3Cpath%20d%3D%27M1062%200h58v173h-58zM136%200h58v173h-58zM838%200h58v173h-58zM614%200h58v173h-58zM360%200h58v173h-58zM1014%20115h101v58h-101zM926%200h141v58h-141zM0%200h141v58h-141zM702%200h141v58h-141zM478%200h141v58h-141zM224%200h141v58h-141zM478%20115h141v58h-141zM224%20115h224v58h-224zM926%200h58v173h-58zM0%2088h58v85h-58z%27%20fill%3D%27black%27/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%201120%20173%27%3E%3Cpath%20d%3D%27M1062%200h58v173h-58zM136%200h58v173h-58zM838%200h58v173h-58zM614%200h58v173h-58zM360%200h58v173h-58zM1014%20115h101v58h-101zM926%200h141v58h-141zM0%200h141v58h-141zM702%200h141v58h-141zM478%200h141v58h-141zM224%200h141v58h-141zM478%20115h141v58h-141zM224%20115h224v58h-224zM926%200h58v173h-58zM0%2088h58v85h-58z%27%20fill%3D%27black%27/%3E%3C/svg%3E") center / 100% 100% no-repeat;
       background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.35'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-      animation: tNoise .45s steps(4) infinite, tNoiseBlip 5.3s steps(1) infinite; }
+      animation: tNoise .45s steps(4) infinite; }
     @keyframes tRed { 0% { transform: translate(-1.5px, 0); } 46% { transform: translate(-5px, 1px); clip-path: inset(18% 0 52% 0); }
       48% { transform: translate(3px, -1px); clip-path: inset(60% 0 12% 0); } 50% { transform: translate(-1.5px, 0); clip-path: none; }
       83% { transform: translate(-7px, 0); clip-path: inset(40% 0 35% 0); } 84.5% { transform: translate(-1.5px, 0); clip-path: none; } }
@@ -221,6 +239,14 @@
     @keyframes tJit { 0% { transform: none; } 61% { transform: translate(2px, 0) skewX(-4deg); } 62% { transform: translate(-1px, 0); } 63% { transform: none; } }
     @keyframes tNoise { 0% { background-position: 0 0; } 25% { background-position: -37px 21px; } 50% { background-position: 53px -11px; } 75% { background-position: -14px -45px; } }
     @keyframes tNoiseBlip { 0% { opacity: .32; } 61% { opacity: .75; } 63.5% { opacity: .32; } }
+    /* glitch bursts (Gal's references): now and then the letters are cut into horizontal bands that jump sideways,
+       colour layers tear further, TV scanlines flash; driven from src/lobby.js, calm in between */
+    #lobby h1.glitch .slice { position: absolute; inset: 0; color: #f3eee2; display: none; }
+    #lobby h1.glitch.burst .gM { visibility: hidden; }
+    #lobby h1.glitch.burst .slice { display: block; }
+    #lobby h1.glitch .scan { position: absolute; inset: -8% -2%; pointer-events: none; opacity: 0;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+    #lobby h1.glitch.burst .scan { opacity: 1; }
     @media (prefers-reduced-motion: reduce) { #lobby h1.glitch, #lobby h1.glitch svg, #lobby h1.glitch .noise { animation: none; } }
     #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
     /* (Gal, later the same day) one vertical column, all buttons the same size, light see-through fill, text in the

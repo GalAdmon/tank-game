@@ -22,6 +22,22 @@ import {
 import { Q } from "./quality.js";
 
 const S = 15 / 16; // the whole animal scaled so jaw tip to tail is ~15 m
+
+// The tank as a solid box (hull + turret): nothing of the spider may pass through it (Gal 2026-12-21).
+const TANK_HW = 1.95, TANK_HL = 4.9, TANK_TOP = 3.0; // half width, half length (m), top above the tank's base
+function outOfTank(p, state, margin, minHeight = -1) {
+  const th = state.heading, c = Math.cos(th), s = Math.sin(th);
+  const dx = p.x - state.pos.x, dz = p.z - state.pos.z;
+  const lx = dx * c - dz * s, lz = dx * s + dz * c; // into the tank's own frame (x = side, z = forward)
+  const hw = TANK_HW + margin, hl = TANK_HL + margin;
+  if (Math.abs(lx) >= hw || Math.abs(lz) >= hl) return false;
+  if (minHeight >= 0 && p.y > state.y + TANK_TOP + margin) return false; // above the roof is fine
+  const px = hw - Math.abs(lx), pz = hl - Math.abs(lz); // shortest way out
+  let nx = lx, nz = lz;
+  if (px < pz) nx = Math.sign(lx || 1) * hw; else nz = Math.sign(lz || 1) * hl;
+  p.x = state.pos.x + nx * c + nz * s; p.z = state.pos.z - nx * s + nz * c;
+  return true;
+}
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -554,6 +570,10 @@ export class CamelSpider {
     const k = 1 - Math.exp(-dt * (wantSpeed === 0 ? 6 : 3.5));
     this.vel.x += (wantVel.x - this.vel.x) * k; this.vel.z += (wantVel.z - this.vel.z) * k;
     this.pos.addInPlace(this.vel.scale(dt));
+    { // body is solid against the tank: slide around it, never through
+      const st = this.game.state, before = this.pos.clone();
+      if (st && outOfTank(this.pos, st, 2.6 * S)) { const n = this.pos.subtract(before); n.y = 0; if (n.lengthSquared() > 0) { n.normalize(); const vn = Vector3.Dot(this.vel, n); if (vn < 0) this.vel.subtractInPlace(n.scale(vn)); } }
+    }
     if (this.knock.lengthSquared() > 1e-4) { this.pos.addInPlace(this.knock.scale(dt)); this.knock.scaleInPlace(Math.exp(-dt * 9)); }
     if (this.flash > 0 || this._flashOn) { // brief white flash, gone in about a tenth of a second
       this.flash = Math.max(0, this.flash - dt * 8);
@@ -638,6 +658,7 @@ export class CamelSpider {
           const tuck = Vector3.TransformCoordinates(new Vector3(L.rootL.x * 2.2, -1.2 * S, L.rootL.z * 0.6), wm);
           want.x = lerp(want.x, tuck.x, c); want.z = lerp(want.z, tuck.z, c);
         }
+        if (this.game.state) outOfTank(want, this.game.state, 0.5); // feet step around the tank, not into it
         want.y = T.heightAt(want.x, want.z);
         if (L.curl > 0) want.y = lerp(want.y, Vector3.TransformCoordinates(new Vector3(L.rootL.x * 2.2, -0.6 * S, 0), wm).y, L.curl);
         if (snap) { L.foot.copyFrom(want); L.stepT = 1; }
@@ -679,6 +700,7 @@ export class CamelSpider {
           L.curl = Math.min(1, L.curl + dt * 0.7);
         }
         foot = Vector3.TransformCoordinates(local, wm);
+        if (this.game.state) outOfTank(foot, this.game.state, 0.25, 0); // tips touch the armour, never sink into it
         const gy = T.heightAt(foot.x, foot.z) + 0.2;
         if (foot.y < gy) foot.y = gy;
         if (snap) L.foot.copyFrom(foot);
@@ -690,7 +712,12 @@ export class CamelSpider {
       const ankle = foot.add(up.scale(c * 0.8)).add(outward.scale(c * (L.def.walk ? 0.45 : 0.0)));
       if (!L.def.walk) ankle.copyFrom(foot.subtract(Vector3.TransformNormal(new Vector3(0, -0.25, 1), wm).normalize().scale(c)));
       const pole = up.scale(1.6).add(outward).normalize();
-      const { knee, end } = ik2(root, ankle, a, b, pole);
+      let { knee, end } = ik2(root, ankle, a, b, pole);
+      const st = this.game.state;
+      if (st && outOfTank(knee.clone(), st, 0.3, 0)) { // knee would be inside the hull: bend it up and out over the tank
+        const r2 = ik2(root, ankle, a, b, up.scale(4).add(outward).normalize()); knee = r2.knee; end = r2.end;
+        if (knee.y < st.y + TANK_TOP + 0.3 && outOfTank(knee.clone(), st, 0.3, 0)) outOfTank(knee, st, 0.3, 0);
+      }
       placeSeg(L.meshes[0], root, knee, up);
       placeSeg(L.meshes[1], knee, end, up);
       placeSeg(L.meshes[2], end, end.add(foot.subtract(ankle)), up);

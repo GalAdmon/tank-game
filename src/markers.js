@@ -27,11 +27,22 @@ export class Markers {
     el.className = "objMark";
     // flat hexagon: points left and right, like the reference
     el.innerHTML = `<svg viewBox="0 0 46 40" width="${W}" height="${H}"><polygon points="12,2 34,2 44,20 34,38 12,38 2,20"
-      fill="${FILL}" stroke="${BORDER}" stroke-width="3.5" stroke-linejoin="round"/>
+      fill="${FILL}" stroke="${BORDER}" stroke-width="2" stroke-linejoin="round"/>
       <text x="23" y="21" text-anchor="middle" dominant-baseline="central" fill="${BORDER}"
       style="font: 700 24px 'Handjet', system-ui, sans-serif"></text></svg>`;
-    el.querySelector("text").textContent = letter;
+    const t = el.querySelector("text");
+    t.textContent = letter;
     document.body.appendChild(el);
+    // centre the letter's ink (not its text box) in the hexagon, once the font is in (Gal: letter must sit in the middle)
+    const centre = () => {
+      const c = document.createElement("canvas").getContext("2d");
+      c.font = "700 24px 'Handjet', system-ui, sans-serif";
+      const m = c.measureText(letter);
+      t.setAttribute("dominant-baseline", "alphabetic");
+      t.setAttribute("y", (20 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2).toFixed(2));
+      t.setAttribute("x", (23 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2 + m.width / 2).toFixed(2));
+    };
+    centre(); document.fonts?.ready.then(centre);
     const id = this.next++;
     this.list.set(id, { el, radius, hidden: false, pos: new Vector3(x, this.terrain.heightAt(x, z) + 3, z) });
     return id;

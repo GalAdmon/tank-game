@@ -205,6 +205,23 @@ canvas.addEventListener("mousedown", (e) => {
 });
 addEventListener("mouseup", (e) => { if (e.button === 2) mouseMg = false; });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+// iPhone Safari ignores user-scalable=no, so block its pinch and double-tap zoom, long-press menus and text selection by hand
+for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+document.addEventListener("selectstart", (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
+let lastTouchEnd = 0;
+document.addEventListener("touchend", (e) => { // a second tap within 300 ms would zoom on older iOS
+  const now = performance.now();
+  if (now - lastTouchEnd < 300 && !(e.target.closest && e.target.closest("button, input, #btns, #joy"))) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+document.addEventListener("touchmove", (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false }); // no pinch
+// desktop too (Gal): no right-click menu (above), no ctrl+wheel / ctrl +/- zoom, no dragging pictures, no middle-click autoscroll
+addEventListener("wheel", (e) => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) e.preventDefault(); });
+document.addEventListener("dragstart", (e) => e.preventDefault());
+document.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });
 const press = (el, down, up) => {
   el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); el.classList.add("on"); down(); });
   const end = () => { el.classList.remove("on"); up?.(); };

@@ -11,9 +11,11 @@ const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
 const READY_ROUNDS = 10;      // rounds in the ready magazine
-const TOTAL_ROUNDS = 48;
+const TOTAL_ROUNDS = 30;      // fewer than a real load (48), so finding ammo later matters (Gal 2026-12-21)
 const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
 const MG_RATE = 11;           // rounds per second
+const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats (no round count: Gal 2026-12-21)
+const MG_COOL_TIME = 4;       // s to cool down once overheated
 const MG_SPEED = 820;
 const SMOKE_SALVOS = 3;
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
@@ -186,7 +188,7 @@ export class Weapons {
     // ---- state the HUD shows ----
     this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS;
     this.reload = 0; this.refill = 0;
-    this.mgAmmo = 3000; this.mgCooldown = 0; this.mgCount = 0;
+    this.mgHeat = 0; this.mgOverheat = false; this.mgCooldown = 0; this.mgCount = 0;
     this.smoke = SMOKE_SALVOS; this.smokeCooldown = 0;
     this.shake = 0;
   }
@@ -497,7 +499,7 @@ export class Weapons {
     ps.minEmitBox = new Vector3(-0.6, 0, -0.6).scale(n * 2); ps.maxEmitBox = new Vector3(0.6, 0.5, 0.6).scale(n * 2);
     ps.direction1 = new Vector3(-4, 10, -4).scale(n > 0.5 ? 1 : 0.4); ps.direction2 = new Vector3(4, 22, 4).scale(n > 0.5 ? 1 : 0.4);
     ps.minEmitPower = 0.6; ps.maxEmitPower = 1.6;
-    ps.addColorGradient(0, new Color4(0.81, 0.72, 0.59, 0.9)); ps.addColorGradient(0.2, new Color4(1.07, 0.99, 0.85, 0.7));
+    ps.addColorGradient(0, new Color4(0.95, 0.87, 0.73, 0.9)); ps.addColorGradient(0.2, new Color4(1.1, 1.02, 0.88, 0.7)); // pale sand, never dark
     ps.addColorGradient(1, new Color4(1.17, 1.12, 1.01, 0));
     ps.addSizeGradient(0, big ? 2 : 0.4); ps.addSizeGradient(1, big ? 14 : 1.8);
     ps.minLifeTime = big ? 3 : 0.8; ps.maxLifeTime = big ? 9 : 1.8;
@@ -507,16 +509,22 @@ export class Weapons {
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.start();
     if (!big) return;
-    // dark clods thrown out
-    const pc = new ParticleSystem("clods", 120, s);
-    pc.particleTexture = this.puff; pc.emitter = p.clone(); keepTexture(pc);
-    pc.direction1 = new Vector3(-9, 12, -9); pc.direction2 = new Vector3(9, 20, 9);
-    pc.minEmitPower = 0.5; pc.maxEmitPower = 1;
-    pc.color1 = new Color4(0.35, 0.3, 0.24, 1); pc.color2 = new Color4(0.45, 0.38, 0.3, 1); pc.colorDead = new Color4(0.45, 0.38, 0.3, 0);
-    pc.minSize = 0.15; pc.maxSize = 0.45; pc.minLifeTime = 1.5; pc.maxLifeTime = 2.5;
-    pc.gravity = new Vector3(0, -G, 0);
-    pc.manualEmitCount = Math.round((80) * Q.particles); pc.disposeOnStop = true; pc.targetStopDuration = 0.3;
-    pc.start();
+    // sand thrown up (Gal 2026-12-21: not dark balls; a real shell in fine sand throws thousands of pale grains):
+    // a fast narrow jet of grains straight up, a wider spray of grains out to the sides, both falling back as sand rain
+    const grains = (name, count, d1, d2, pMin, pMax, life) => {
+      const g = new ParticleSystem(name, count, s);
+      g.particleTexture = this.puff; g.emitter = p.clone(); keepTexture(g);
+      g.minEmitBox = new Vector3(-0.8, 0, -0.8); g.maxEmitBox = new Vector3(0.8, 0.3, 0.8);
+      g.direction1 = d1; g.direction2 = d2; g.minEmitPower = pMin; g.maxEmitPower = pMax;
+      g.color1 = new Color4(0.93, 0.86, 0.72, 1); g.color2 = new Color4(0.8, 0.72, 0.58, 1); g.colorDead = new Color4(0.9, 0.84, 0.7, 0);
+      g.minSize = 0.05; g.maxSize = 0.16; g.minLifeTime = life * 0.6; g.maxLifeTime = life;
+      g.gravity = new Vector3(WIND.x * 0.3, -G, WIND.z * 0.3);
+      g.addDragGradient(0, 0.02); g.addDragGradient(1, 0.25);
+      g.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      g.manualEmitCount = Math.round(count * 0.85 * Q.particles); g.disposeOnStop = true; g.targetStopDuration = 0.25;
+      g.start();
+    };
+    grains("sandGrains", 140, new Vector3(-9, 12, -9), new Vector3(9, 30, 9), 0.55, 1.05, 2.8); // one system (same cost as the old clods)
     // crater left in the sand
     const size = 4.5 + Math.random();
     Matrix.ComposeToRef(new Vector3(size, 1, size), Quaternion.RotationAxis(Vector3.Up(), Math.random() * 6.3),
@@ -537,7 +545,6 @@ export class Weapons {
     this.projectiles.push({ p: m.clone(), v, life: 3, big: false, tracer: this.mgCount % 3 === 0 }); // every third round a tracer
     this.mgFlashTime = 0.04;
     this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
-    this.mgAmmo--;
     window.__game?.sound?.mg();
   }
 
@@ -640,9 +647,16 @@ export class Weapons {
 
     // machine gun
     this.mgCooldown -= dt;
-    if (mgHeld && this.mgAmmo > 0) {
+    const firing = mgHeld && !this.mgOverheat;
+    if (firing) {
       while (this.mgCooldown <= 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
-    } else if (this.mgCooldown < 0) this.mgCooldown = 0;
+      this.mgHeat = Math.min(1, this.mgHeat + dt / MG_HEAT_TIME);
+      if (this.mgHeat >= 1) this.mgOverheat = true; // barrel too hot: stop and let it cool
+    } else {
+      if (this.mgCooldown < 0) this.mgCooldown = 0;
+      this.mgHeat = Math.max(0, this.mgHeat - dt / (this.mgOverheat ? MG_COOL_TIME : MG_COOL_TIME * 1.5));
+      if (this.mgHeat <= 0) this.mgOverheat = false;
+    }
 
     // barrel recoil: slams back, then runs out again
     if (this.recoil > 0) this.recoil = Math.max(0, this.recoil - dt * 1.6);

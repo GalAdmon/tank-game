@@ -103,17 +103,18 @@ export class Hud {
     this._set("lbl", this.lbl, "textContent", txt);
 
     const f = this.btn.btnFire, m = this.btn.btnMg, s = this.btn.btnSmoke;
-    f.rl.style.strokeDashoffset = (RING * (1 - loading)).toFixed(1);
-    f.el.classList.toggle("wait", !ready);
-    this._set("nf", f.n, "textContent", `${w.ready}+${w.stowed}`);
-    this._set("nm", m.n, "textContent", String(w.mgAmmo));
+    // loading = the button goes empty, then fills back up from the bottom in its normal colour (Gal 2026-12-21)
+    const fill = (b, wait, k) => { b.el.classList.toggle("wait", wait); const v = wait ? Math.max(0, Math.min(1, k)).toFixed(2) : "1"; if (this.last["fill" + b.el.id] !== v) { this.last["fill" + b.el.id] = v; b.el.style.setProperty("--fill", v); } };
+    fill(f, !ready, loading);
+    fill(m, w.mgOverheat, 1 - w.mgHeat);
+    const smokeWait = w.smoke <= 0 || w.smokeCooldown > 0;
+    fill(s, smokeWait, w.smoke > 0 ? 1 - w.smokeCooldown / 3 : 0);
+    this._set("nf", f.n, "textContent", String(w.ready + w.stowed)); // one total
     this._set("ns", s.n, "textContent", String(w.smoke));
-    s.el.classList.toggle("wait", w.smoke <= 0 || w.smokeCooldown > 0);
-    s.rl.style.strokeDashoffset = (RING * (w.smokeCooldown > 0 ? w.smokeCooldown / 3 : 0)).toFixed(1);
 
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready}+${w.stowed} · <b>מקלע</b> ${w.mgAmmo} · <b>עשן</b> ${w.smoke}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.mgOverheat ? "מתקרר" : Math.round(w.mgHeat * 100) + "%"} · <b>עשן</b> ${w.smoke}`);
   }
 }
