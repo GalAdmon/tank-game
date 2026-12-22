@@ -1,6 +1,7 @@
 // Endless desert floor: one grid of ground that quietly re-centres itself under the tank.
 // Heights come from a fixed noise function of world position, so the ground is always the same
 // at the same place, and the tank can ask for the exact height anywhere (heightAt).
+import { extraHeight } from "./berms.js";
 import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "@babylonjs/core";
 
 const CELL = 2;          // metres between grid points
@@ -186,9 +187,11 @@ export class Terrain {
     const fx = gx - i, fz = gz - j;
     const h = (ii, jj) => rawHeight(ii * CELL, jj * CELL);
     const ha = h(i, j), hd = h(i + 1, j + 1);
-    if (fx >= fz) { const hb = h(i + 1, j); return ha + (hb - ha) * fx + (hd - hb) * fz; }
-    const hc = h(i, j + 1); return ha + (hc - ha) * fz + (hd - hc) * fx;
+    if (fx >= fz) { const hb = h(i + 1, j); return ha + (hb - ha) * fx + (hd - hb) * fz + extraHeight(x, z); }
+    const hc = h(i, j + 1); return ha + (hc - ha) * fz + (hd - hc) * fx + extraHeight(x, z);
   }
+  // the bare ground, without the start compound's berms
+  groundAt(x, z) { return this.heightAt(x, z) - extraHeight(x, z); }
 
   // The re-centre is spread over a few frames (the tank is still far from the edge), so it never
   // makes one frame slow enough to feel as a stutter on a phone.

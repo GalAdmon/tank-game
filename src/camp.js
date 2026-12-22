@@ -5,6 +5,8 @@
 // so the endless desert stays endless.
 import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "@babylonjs/core";
 import { sunDirection } from "./lighting.js";
+import { Magnan } from "./magnan.js";
+import { buildTower } from "./tower.js";
 
 const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
 
@@ -21,26 +23,36 @@ export class Camp {
     const rope = mat(scene, "campRope", new Color3(0.42, 0.38, 0.29));
 
     // ---------- pup tent: +X is the tank's left, so it shows on the left of the first view
-    const tx = 7.5, tz = 5, ty = terrain.heightAt(tx, tz);
+    // (Gal 2026-12-22) in the front-left corner of the compound yard, near the exit, in view from the start
+    const tx = 13.5, tz = 23, ty = terrain.heightAt(tx, tz);
     const tent = new TransformNode("tent", scene); tent.parent = this.root;
-    tent.position.set(tx, ty - 0.02, tz); tent.rotation.y = 0.5;
+    tent.position.set(tx, ty - 0.02, tz); tent.rotation.y = -2.3; // opening turned toward the yard
     this._tent(scene, tent, cloth, dark, metal, rope);
 
     // ---------- banner on a pole, lashed to a steel picket
-    const fx = 4.6, fz = 8.2, fy = terrain.heightAt(fx, fz);
-    const flag = new TransformNode("flagPost", scene); flag.parent = this.root;
-    flag.position.set(fx, fy, fz);
-    flag.rotation.y = 0.35; // banner streams toward the camera's right at an angle: its face shows and it throws a real shadow
-    this._flag(scene, flag, metal, rope);
+    // (Gal 2026-12-22) one on each side of the compound exit, as if welcoming you in
+    this.banners = [];
+    for (const fx of [8, -8]) {
+      const fz = 31, fy = terrain.heightAt(fx, fz);
+      const flag = new TransformNode("flagPost", scene); flag.parent = this.root;
+      flag.position.set(fx, fy, fz);
+      flag.rotation.y = 0.35; // banner streams toward the camera's right at an angle: its face shows and it throws a real shadow
+      this.banners.push(this._flag(scene, flag, metal, rope));
+    }
+
+    // ---------- empty old guard tower just outside the front-right corner of the compound berms (Gal)
+    { const tw = new TransformNode("tower", scene); tw.parent = this.root;
+      tw.position.set(-47, terrain.heightAt(-47, 47) - 0.05, 47); tw.rotation.y = Math.PI * 0.75; // ladder side toward the compound
+      buildTower(scene, tw); }
 
     // one mesh per material (except the waving banner): ~40 small parts would cost the phone ~30 extra draw calls
     const groups = new Map();
     for (const m of this.root.getChildMeshes()) {
-      if (m === this.banner) continue;
+      if (this.banners.includes(m)) continue;
       m.computeWorldMatrix(true);
       const k = m.material; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(m);
     }
-    const finals = [this.banner];
+    const finals = [...this.banners];
     for (const list of groups.values()) {
       const merged = list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0];
       merged.setParent(this.root); finals.push(merged);
@@ -59,13 +71,14 @@ export class Camp {
       m.receiveShadows = true;
       this.parts.push(m);
       if (m.material?.name === "campRope") continue;
-      const sh = projectShadow(scene, m, sun, terrain, m === this.banner ? this.bannerBase : null);
+      const sh = projectShadow(scene, m, sun, terrain, this.banners.includes(m) ? this.bannerBase : null);
       if (sh) shades.push(sh);
     }
     if (shades.length) { // one mesh, one draw call
       const sh = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0];
       sh.material = shadeMat; sh.parent = this.root; sh.isPickable = false; this.parts.push(sh);
     }
+    this.magnan = new Magnan(scene, terrain); // the berms, old tracks out and the sand blowing off the tops
     this.gone = false;
   }
 
@@ -155,9 +168,9 @@ export class Camp {
     banner.rotation.x = -Math.PI / 2; // stand it up: ground's z becomes up
     banner.position.set(FW / 2 + 0.03, PH - 0.15 - FH / 2 - 0.05, 0);
     banner.material = fm; banner.parent = parent;
-    this.banner = banner;
     this.bannerBase = banner.getVerticesData("position").slice();
     this.FW = FW;
+    return banner;
   }
 
   update(dt, tankPos) {
@@ -167,8 +180,10 @@ export class Camp {
       this.gone = true;
       this.root.getChildMeshes().forEach((m) => m.dispose(false, true));
       this.root.dispose();
+      this.magnan.dispose();
       return;
     }
+    this.magnan.update(dt);
     // banner stirs in the steady desert wind: more at the free edge
     if ((this.frame = (this.frame || 0) + 1) % 2) return; // every other frame is plenty for a slow flutter
     const p = this.bannerBase, out = this.bannerOut || (this.bannerOut = new Float32Array(p.length));
@@ -178,12 +193,20 @@ export class Camp {
       out[i + 1] = u * u * 0.12 * Math.sin(this.t * 3.1 - u * 4 + p[i + 2] * 1.5) + u * 0.04 * Math.sin(this.t * 7.3 + p[i + 2] * 3);
       out[i + 2] = p[i + 2];
     }
-    this.banner.updateVerticesData("position", out);
+    this.banners[0].updateVerticesData("position", out);
+    // the second flag flutters a beat behind the first
+    const out2 = this.bannerOut2 || (this.bannerOut2 = new Float32Array(p.length));
+    for (let i = 0; i < p.length; i += 3) {
+      const u = (p[i] + this.FW / 2) / this.FW, t = this.t + 1.7;
+      out2[i] = p[i]; out2[i + 2] = p[i + 2];
+      out2[i + 1] = u * u * 0.12 * Math.sin(t * 3.1 - u * 4 + p[i + 2] * 1.5) + u * 0.04 * Math.sin(t * 7.3 + p[i + 2] * 3);
+    }
+    this.banners[1].updateVerticesData("position", out2);
   }
 }
 
 // olive canvas -> pale powder: dust settles thickest low down, where it blows up off the sand, with soft patches
-function dusty(pos, H) {
+export function dusty(pos, H) {
   const olive = [0.2, 0.22, 0.14], sand = [0.78, 0.72, 0.6], out = [];
   for (let i = 0; i < pos.length; i += 3) {
     const x = pos[i], y = pos[i + 1], z = pos[i + 2];
@@ -196,7 +219,7 @@ function dusty(pos, H) {
 }
 
 // flatten a mesh onto the sand along the sunlight (world space), a few mm above the ground
-function projectShadow(scene, mesh, sun, terrain, basePositions) {
+export function projectShadow(scene, mesh, sun, terrain, basePositions) {
   const pos = basePositions || mesh.getVerticesData("position"), idx = mesh.getIndices();
   if (!pos || !idx) return null;
   const wm = mesh.computeWorldMatrix(true), out = new Float32Array(pos.length), v = new Vector3(), w = new Vector3();
@@ -212,7 +235,7 @@ function projectShadow(scene, mesh, sun, terrain, basePositions) {
   return sh;
 }
 
-function mat(scene, name, color) {
+export function mat(scene, name, color) {
   const m = new StandardMaterial(name, scene);
   m.diffuseColor = color; m.specularColor = new Color3(0.03, 0.03, 0.03);
   return m;

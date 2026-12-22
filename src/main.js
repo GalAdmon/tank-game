@@ -6,6 +6,8 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
+import { bermHeight, RAMPS } from "./berms.js";
+import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
@@ -246,7 +248,10 @@ spider.addShadows(shadowGen);
 const camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
 window.__game.camp = camp;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
-markers.add("א", 0, 400); // first objective (Gal): straight ahead of the start, far enough to make you drive
+// first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
+markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
+const range = new FiringRange(scene, terrain, window.__game);
+weapons.targets.push(range);
 weapons.targets.push(spider);
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -289,6 +294,19 @@ scene.onBeforeRenderObservable.add(() => {
 
   const fwd = new Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
   state.pos.addInPlace(fwd.scale(state.speed * dt));
+  { // compound berms (berms.js): the tank climbs their soft foot, but ~40 deg loose sand is steeper than a
+    // Merkava can climb (~31 deg), so it stalls against them and slides back a little
+    const sideV = new Vector3(-fwd.z, 0, fwd.x), lead = Math.sign(state.speed) || 1;
+    const worstAt = (px, pz) => {
+      let w = 0;
+      for (const [f, sd] of [[4.4 * lead, 0], [4.4 * lead, 1.6], [4.4 * lead, -1.6], [0, 1.9], [0, -1.9]])
+        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd));
+      return w;
+    };
+    const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
+    // only stop a move that goes further up the berm: backing away or turning off it always works
+    if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
+  }
 
   // sit on the sand: sample under the front, back and both sides
   const right = new Vector3(-fwd.z, 0, fwd.x); // points to the tank's right (-X local)
@@ -366,6 +384,7 @@ scene.onBeforeRenderObservable.add(() => {
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
   spider.update(dt, tank, state, view, rock);
   camp.update(dt, state.pos);
+  range.update(dt, state.pos);
   markers.update(state.pos);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {

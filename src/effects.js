@@ -157,10 +157,8 @@ export function windWisps(scene, centre) {
 }
 
 // Marks pressed into the sand behind each track. A fixed pool of flat strips that get reused.
-export class TrackMarks {
-  constructor(scene, terrain) {
-    this.terrain = terrain;
-    this.max = 1400;
+// The tread print texture + material, shared with the old track marks at the start compound (magnan.js).
+export function treadMaterial(scene, name = "treadMat") {
     const tex = new DynamicTexture("treads", { width: 64, height: 64 }, scene, false);
     const ctx = tex.getContext();
     ctx.clearRect(0, 0, 64, 64);
@@ -179,13 +177,21 @@ export class TrackMarks {
     tex.hasAlpha = true;
     tex.wrapV = Texture.WRAP_ADDRESSMODE;
 
-    const mat = new StandardMaterial("treadMat", scene);
+    const mat = new StandardMaterial(name, scene);
     mat.diffuseTexture = tex;
     mat.useAlphaFromDiffuseTexture = true;
     mat.specularColor = new Color3(0, 0, 0);
     mat.zOffset = -2;
     mat.backFaceCulling = false;
     mat.disableLighting = false;
+    return mat;
+}
+
+export class TrackMarks {
+  constructor(scene, terrain) {
+    this.terrain = terrain;
+    this.max = 1400;
+    const mat = treadMaterial(scene);
 
     this.mesh = MeshBuilder.CreateGround("treadMark", { width: 0.62, height: 0.62 }, scene);
     this.mesh.material = mat;

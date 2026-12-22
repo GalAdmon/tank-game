@@ -1,0 +1,90 @@
+// Shape of the start compound ("magnan", Gal 2026-12-22): a rectangle of bulldozed sand berms around a
+// tank laager, with one exit gap facing the way the tank looks (+Z). The berms are part of the ground:
+// Terrain.heightAt adds them, so the tank climbs their foot, shells hit them and enemies walk over them.
+//
+// Sizes (research): a Merkava 4 is ~9 m long with the gun, 3.7 m wide and ~2.7 m to the turret roof.
+// Gal: the berms are a bit higher than the tank, so they really shield it from direct fire -> ~3.3 m.
+// Bulldozed loose sand stands at roughly its angle of repose (~33-40 deg), so the base is ~13 m wide.
+// Inside: room for 4 tanks parked side by side (10 m apart) with room to drive and reverse, and for
+// tents and a command tent: ~50 x 44 m.
+
+export const BERM_H = 3.3;       // crest height, m (the tank is ~2.7 m)
+export const HALF_BASE = 7;      // centre of the crest to the foot, m
+// inner foot of the berms (the usable yard inside)
+export const YARD = { x0: -30, x1: 20, z0: -14, z1: 30 };
+export const GAP = 6.5;          // half-width of the exit at ground level, m
+const cx0 = YARD.x0 - HALF_BASE, cx1 = YARD.x1 + HALF_BASE, cz0 = YARD.z0 - HALF_BASE, cz1 = YARD.z1 + HALF_BASE;
+// crest lines (each berm is a straight pile pushed up by a dozer, rounded at its ends)
+export const SEGMENTS = [
+  [cx0, cz0, cx1, cz0],                 // back
+  [cx1, cz0, cx1, cz1],                 // left (+X is the tank's left)
+  [cx0, cz0, cx0, cz1],                 // right
+  [cx1, cz1, GAP + HALF_BASE, cz1],     // front, left of the exit
+  [cx0, cz1, -GAP - HALF_BASE, cz1],    // front, right of the exit
+];
+export const BOUNDS = { x0: cx0 - HALF_BASE - 1, x1: cx1 + HALF_BASE + 1, z0: cz0 - HALF_BASE - 1, z1: cz1 + HALF_BASE + 1 };
+
+let on = true; // the compound is taken away for good once the dust has swallowed it (see Magnan)
+export function removeBerms() { on = false; }
+
+// lumpy like a real dozer pile: the crest rises and dips, the sides bulge in and out
+const lump = (u) => 0.5 * Math.sin(u * 0.21) + 0.3 * Math.sin(u * 0.53 + 1.7) + 0.2 * Math.sin(u * 1.31 + 0.4);
+
+export function bermHeight(x, z) {
+  if (!on || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return 0;
+  let best = 0;
+  for (let i = 0; i < SEGMENTS.length; i++) {
+    const [ax, az, bx, bz] = SEGMENTS[i];
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    const px = ax + dx * t - x, pz = az + dz * t - z;
+    const d = Math.sqrt(px * px + pz * pz);
+    const u = t * Math.sqrt(L2) + i * 37; // metres along the berm
+    const hb = HALF_BASE * (1 + 0.025 * lump(u + 11)); // (a wobbling slope made the shady side blotchy)
+    if (d >= hb) continue;
+    const s = 1 - d / hb; // 0 at the foot, 1 on the crest line
+    // flattish top (the dozer blade), steep sides, a soft foot where loose sand has slid down
+    const sm = s < 0.88 ? (s / 0.88) : 1;
+    const prof = sm * sm * (3 - 2 * sm);
+    const h = BERM_H * (1 + 0.06 * lump(u)) * prof;
+    if (h > best) best = h;
+  }
+  return best;
+}
+
+// inside the compound yard (plus a little margin): enemies never attack here (Gal: compounds are always safe)
+export function inYard(x, z, margin = 0) {
+  return on && x > YARD.x0 - margin && x < YARD.x1 + margin && z > YARD.z0 - margin && z < YARD.z1 + margin;
+}
+// the whole compound, berms included: enemies keep out of it
+export function inCompound(x, z, margin = 0) {
+  return on && x > BOUNDS.x0 - margin && x < BOUNDS.x1 + margin && z > BOUNDS.z0 - margin && z < BOUNDS.z1 + margin;
+}
+
+// ---------- firing positions (Gal 2026-12-22): to the right of the compound, in view from its exit.
+// Each is a sand ramp a little wider than the tank and ~1.5 tanks long. The tank drives up it; at the top
+// the last stretch is almost flat, so the hull levels out and the gun (Merkava: down to about -7 deg)
+// can still aim a little below the horizon at the range ahead. After firing it backs down behind the mound.
+// Four in a row, about two tank-widths apart.
+export const RAMP = { len: 13, top: 1.55, half: 2.9, fall: 2.6, drop: 2.6 };
+export const RAMPS = [-95, -83, -71, -59].map((x) => ({ x, z: 60 })); // x of the centre line, z of the back foot (faces +Z)
+export const RAMP_BOUNDS = { x0: -95 - RAMP.half - RAMP.fall - 1, x1: -59 + RAMP.half + RAMP.fall + 1, z0: 59, z1: 60 + RAMP.len + RAMP.drop + 1 };
+let rampsOn = true;
+export function removeRamps() { rampsOn = false; }
+const sstep = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+export function rampHeight(x, z) {
+  if (!rampsOn || x < RAMP_BOUNDS.x0 || x > RAMP_BOUNDS.x1 || z < RAMP_BOUNDS.z0 || z > RAMP_BOUNDS.z1) return 0;
+  let best = 0;
+  for (const r of RAMPS) {
+    const a = z - r.z, b = Math.abs(x - r.x);
+    if (a <= 0 || b > RAMP.half + RAMP.fall) continue;
+    // ~9 deg up the first 9 m, nearly level for the last 4 m, then a short steep front face
+    let h = a < 9 ? 1.45 * (a / 9) - 0.25 * Math.sin((Math.PI * a) / 9) * (a / 9) : 1.45 + 0.1 * Math.min(1, (a - 9) / 4);
+    if (a > RAMP.len) h = RAMP.top * (1 - sstep((a - RAMP.len) / RAMP.drop));
+    h *= 1 - sstep((b - RAMP.half) / RAMP.fall); // the sides slope away
+    if (h > best) best = h;
+  }
+  return best;
+}
+// everything added to the bare desert (the ground height uses this)
+export function extraHeight(x, z) { return Math.max(bermHeight(x, z), rampHeight(x, z)); }

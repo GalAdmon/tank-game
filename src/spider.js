@@ -15,6 +15,8 @@
 //
 // Built here in code (no model file) so the walk can plant every foot on the sand in real time,
 // and so it stays light on phones: every part is a bone of ONE mesh (one draw call), coloured by vertex colours.
+import { inYard, inCompound, YARD } from "./berms.js";
+const COMPOUND_C = { x: (YARD.x0 + YARD.x1) / 2, z: (YARD.z0 + YARD.z1) / 2 };
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, Mesh, VertexData, StandardMaterial, TransformNode,
   ParticleSystem, Texture, MeshBuilder, DynamicTexture, Skeleton, Bone,
@@ -468,8 +470,13 @@ export class CamelSpider {
     this.hpBar.style.opacity = alive && this.aggro && this.visible ? 1 : 0;
     this.hpFill.style.width = `${this.hp}%`;
 
+    // the tank is in a compound: enemies never attack there. It loses interest and walks off.
+    if (alive && inYard(tp.x, tp.z, 6) && !["wander", "retreat", "dying", "dead"].includes(this.mode)) { this.aggro = false; this._go("wander"); }
     switch (this.mode) {
       case "wait":
+        // compounds are safe ground (Gal 2026-12-22): no new enemy is born while the tank is inside one,
+        // so nothing piles up waiting outside; the first spider comes only after the tank has driven out
+        if (inCompound(tp.x, tp.z)) return;
         this.wait -= dt;
         if (this.wait <= 0) this._spawn(tp, view.yaw);
         return;
@@ -558,6 +565,10 @@ export class CamelSpider {
         break;
     }
 
+    // and it keeps out of the compound itself: turns away from it
+    if (alive && inCompound(this.pos.x + this.vel.x, this.pos.z + this.vel.z, 4)) {
+      wantDir = new Vector3(this.pos.x - COMPOUND_C.x, 0, this.pos.z - COMPOUND_C.z).normalize(); wantSpeed = Math.max(wantSpeed, 6); face = true;
+    }
     // turning and moving
     if (face) {
       const wantYaw = Math.atan2(wantDir.x, wantDir.z);
