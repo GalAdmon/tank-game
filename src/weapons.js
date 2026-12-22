@@ -488,6 +488,7 @@ export class Weapons {
   _explode(p, big) {
     const s = this.scene;
     window.__game?.sound?.impact(p, big);
+    if (!big) window.__game?.sound?.sand?.(p, 0.25); // rounds kicking up the poodra
     if (big) {
       // flash
       this._pooledFlash(p.add(new Vector3(0, 1.2, 0)), 9, 0.18, 30);

@@ -9,13 +9,17 @@ export const TOWER_BREAK = 1.3, TOWER_FOOT = 2.3, TOWER_TOP = 1.15, TOWER_H = 7.
 export function buildTower(scene, parent) {
   // one material for all the bare steel, rust and glass (colours ride on the vertices): fewer draw calls on a phone
   const metal = new StandardMaterial("towerSteel", scene);
-  metal.diffuseColor = new Color3(1, 1, 1); metal.specularColor = new Color3(0.04, 0.04, 0.03);
+  // Painted structural steel (Gal: it read as plastic): a worn-paint texture over the vertex colours (chipped
+  // paint showing grey bare metal, scratches, rust pits, a film of poodra) and a dull metallic sheen that
+  // catches the sun on the edges, kept low because dust takes the gloss off
+  metal.diffuseColor = new Color3(1, 1, 1); metal.diffuseTexture = steelTexture(scene);
+  metal.specularColor = new Color3(0.32, 0.3, 0.26); metal.specularPower = 28;
   metal.emissiveColor = new Color3(0.2, 0.17, 0.13); // light bounced off the pale sand all around fills the shade
   const tint = (m, c) => { const n = m.getTotalVertices(), col = []; for (let i = 0; i < n; i++) col.push(c[0], c[1], c[2], 1); m.setVerticesData("color", col); m.material = metal; return m; };
   const STEEL = [0.78, 0.7, 0.52], RUST = [0.45, 0.29, 0.17], GLASS = [0.16, 0.16, 0.14]; // faded sand paint; rust; dirty dark glass
   const steel = STEEL, rust = RUST, glass = GLASS;
   const panel = new StandardMaterial("towerPanel", scene);
-  panel.diffuseTexture = paintTexture(scene); panel.specularColor = new Color3(0.04, 0.04, 0.03); panel.emissiveColor = new Color3(0.2, 0.18, 0.14);
+  panel.diffuseTexture = paintTexture(scene); panel.specularColor = new Color3(0.26, 0.24, 0.2); panel.specularPower = 22; panel.backFaceCulling = false; // seen from inside through the open windows panel.emissiveColor = new Color3(0.2, 0.18, 0.14);
 
   const beam = (a, b, t, m = steel) => {
     const d = b.subtract(a), L = d.length();
@@ -59,7 +63,7 @@ export function buildTower(scene, parent) {
   const W = 2.5, y0 = H + 0.1;
   box("towerFloor", W + 0.4, 0.14, W + 0.4, 0, H + 0.03, 0, steel);
   box("towerLow", W, 1.1, W, 0, y0 + 0.55, 0, panel);                        // solid lower walls
-  box("towerGlass", W - 0.06, 0.85, W - 0.06, 0, y0 + 1.1 + 0.425, 0, glass); // window band
+  // window band: open (the glass long gone), so you see through the cabin to the sky behind
   for (const [sx, sz] of C) box("towerPost", 0.1, 0.85, 0.1, sx * (W / 2 - 0.05), y0 + 1.525, sz * (W / 2 - 0.05), steel);
   for (const x of [-0.42, 0.42]) { box("towerMull", 0.07, 0.85, W + 0.01, x, y0 + 1.525, 0, steel); box("towerMull", W + 0.01, 0.85, 0.07, 0, y0 + 1.525, x, steel); }
   box("towerHigh", W, 0.35, W, 0, y0 + 1.95 + 0.175, 0, panel);
@@ -100,6 +104,20 @@ export function buildTower(scene, parent) {
     const k0 = 2.2 / H, z0 = lb.z + (lt.z - lb.z) * k0;
     beam(new Vector3(x, 2.2, z0 + dz), new Vector3(x, H, lt.z + dz), 0.03); // cage uprights
   }
+}
+
+// worn paint on steel members: the faded sand paint is tinted by the vertex colour; here, chips through to grey
+// metal, rust pits with runs, long scratches along the member and fine dust specks
+function steelTexture(scene) {
+  const S = 128, t = new DynamicTexture("towerSteelTex", { width: S, height: S * 2 }, scene, true), c = t.getContext();
+  c.fillStyle = "#ffffff"; c.fillRect(0, 0, S, S * 2);
+  let seed = 11; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(${150 + r() * 40 | 0},${150 + r() * 35 | 0},${145 + r() * 30 | 0},${(0.25 + r() * 0.35).toFixed(2)})`; c.beginPath(); c.ellipse(r() * S, r() * S * 2, 1 + r() * 7, 1 + r() * 4, r() * 3, 0, 7); c.fill(); } // paint chips: bare steel
+  for (let i = 0; i < 25; i++) { const x = r() * S, y = r() * S * 2, L = 6 + r() * 30; c.fillStyle = `rgba(120,62,30,${(0.35 + r() * 0.4).toFixed(2)})`; c.beginPath(); c.arc(x, y, 0.8 + r() * 2.2, 0, 7); c.fill(); const g = c.createLinearGradient(0, y, 0, y + L); g.addColorStop(0, "rgba(120,62,30,0.4)"); g.addColorStop(1, "rgba(120,62,30,0)"); c.fillStyle = g; c.fillRect(x - 0.5, y, 1 + r(), L); } // rust pits and runs
+  c.lineWidth = 0.7; for (let i = 0; i < 30; i++) { const x = r() * S, y = r() * S * 2; c.strokeStyle = `rgba(${r() < 0.5 ? "90,85,78" : "235,228,210"},${(0.3 + r() * 0.4).toFixed(2)})`; c.beginPath(); c.moveTo(x, y); c.lineTo(x + (r() - 0.5) * 8, y + 10 + r() * 40); c.stroke(); } // scratches
+  for (let i = 0; i < 700; i++) { c.fillStyle = `rgba(${r() < 0.6 ? "238,226,198" : "120,108,90"},${(0.2 + 0.4 * r()).toFixed(2)})`; c.fillRect(r() * S, r() * S * 2, 1, 1); } // grit
+  t.update();
+  return t;
 }
 
 // faded sand-yellow sheet steel: sun-bleached, powder caked heaviest at the bottom, rust bleeding from seams

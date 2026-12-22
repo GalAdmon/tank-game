@@ -127,7 +127,7 @@ export class FiringRange {
     if (this._flag) { this._flag = false; this.breakables.onHit(p, big, v); return; }
     const t = this._last; if (!t) return;
     this.game.hitMark?.(big);
-    if (big) { t.fall = 1; t.down = 0.001; t.upAt = 8; } else t.shake = Math.min(1, t.shake + 0.35);
+    if (big) { t.fall = 1; t.down = 0.001; t.upAt = 8; } else { t.shake = Math.min(1, t.shake + 0.35); this.game.sound?.ping?.(p); }
   }
 
   update(dt, tankPos) {

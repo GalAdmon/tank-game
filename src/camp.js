@@ -57,7 +57,7 @@ export class Camp {
       // Rammed at the legs' weak points it falls like a felled tree: the legs snap at hull height, it
       // hinges on its far side and comes down away from the tank, onto the sand
       const hingeOut = TOWER_FOOT + (TOWER_TOP - TOWER_FOOT) * (TOWER_BREAK / TOWER_H);
-      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.5,
+      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.9,
         hinge: { out: hingeOut, y: TOWER_BREAK }, solid: true, onSettled: (it) => this._landed(it) }));
       // the four leg stubs left in the sand; the tank can flatten those too as it drives through
       const stubs = [];
@@ -195,8 +195,10 @@ export class Camp {
     // steel picket (Y-profile "בזנט") driven into the sand, about 1.1 m showing
     const pk = MeshBuilder.CreateBox("picket", { width: 0.06, depth: 0.03, height: 1.1 }, scene);
     pk.position.set(0.07, 0.55, 0); pk.material = metal; pk.parent = parent;
+    pk.metadata = { stub: "picket" }; // stays driven in the sand when the pole is knocked down
     const pk2 = MeshBuilder.CreateBox("picketWeb", { width: 0.03, depth: 0.06, height: 1.1 }, scene);
     pk2.position.set(0.07, 0.55, 0.01); pk2.material = metal; pk2.parent = parent;
+    pk2.metadata = { stub: "picket" };
     // pole stood beside it, lashed with rope in two places
     const PH = 4.2;
     const pole = MeshBuilder.CreateCylinder("flagPole", { height: PH, diameter: 0.045, tessellation: 8 }, scene);

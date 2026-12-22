@@ -57,22 +57,20 @@ export class Breakables {
     return Math.abs(lx) < hw + it.radius && Math.abs(lz) < hl + it.radius;
   }
 
-  // solid things (the tower) can't be driven through, standing, falling or lying in a heap: true if the hull,
-  // where it is now, overlaps one
+  // solid things (the tower) can't be driven through, standing, falling or lying in a heap: true if any part of
+  // it (as it is drawn now) is inside the hull, below the hull's roof
   blocks(st, hw = 1.95, hl = 4.9) {
     const c = Math.cos(st.heading), s = Math.sin(st.heading);
-    const inside = (x, z, r) => {
-      const dx = x - st.pos.x, dz = z - st.pos.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
-      return Math.abs(lx) < hw + r && Math.abs(lz) < hl + r;
-    };
     for (const it of this.items) {
-      if (!it.solid) continue;
-      if (it.state !== "down") { if (inside(it.foot.x, it.foot.z, it.radius - 0.15)) return true; continue; }
-      // lying on the sand: a row of circles from the hinge out to the cabin
-      const h = it.hinge ? it.hinge.out : 0;
-      for (let d = 0; d <= it.height; d += 1.5) {
-        const k = h + d * Math.sin(it.a);
-        if (inside(it.foot.x + it.dir.x * k, it.foot.z + it.dir.z * k, 1.4)) return true;
+      if (!it.solid || it.state === "up") continue; // standing: ramming it snaps the legs (bump) instead
+      for (const r of it.ranges) {
+        const b = r.mesh._breakBase, p = b.livePos, step = Math.max(1, Math.floor(r.count / 600));
+        for (let i = r.start; i < r.start + r.count; i += step) {
+          const j = i * 3;
+          if (p[j + 1] > st.y + 2.6) continue; // the hull can pass under a part that's high enough
+          const dx = p[j] - st.pos.x, dz = p[j + 2] - st.pos.z;
+          if (Math.abs(dx * c - dz * s) < hw && Math.abs(dx * s + dz * c) < hl) return true;
+        }
       }
     }
     return false;
@@ -145,8 +143,9 @@ export class Breakables {
       }
       it.hinge.out = far + 0.05;
     }
+    if (it.solid) window.__game?.sound?.bend?.(it.foot); // steel tower: the frame groans and bends as it goes
     it.onBreak?.(it);
-    if (it.kind === "crush") window.__game?.weapons?.dustPuff?.(it.foot, 0.5); // poodra squeezed out from under the canvas
+    if (it.kind === "crush") { window.__game?.weapons?.dustPuff?.(it.foot, 0.5); window.__game?.sound?.sand?.(it.foot, 0.6); } // poodra squeezed out from under the canvas
   }
 
   update(dt) {
@@ -232,6 +231,7 @@ export class Breakables {
       const b = r.mesh._breakBase, step = Math.max(1, Math.floor(r.count / 400)); // a few hundred points are enough
       for (let i = r.start; i < r.start + r.count; i += step) {
         const j = i * 3;
+        if (b.pos[j + 1] < it.foot.y + 0.25) continue; // the foot of a pole starts in the sand: it's the rest that lands
         Vector3.TransformCoordinatesFromFloatsToRef(b.pos[j], b.pos[j + 1], b.pos[j + 2], M, v);
         if (v.y < this.terrain.heightAt(v.x, v.z) - SINK - 0.02) return true;
       }
@@ -265,6 +265,7 @@ export class Breakables {
       const tip = it.foot.add(it.dir.scale(it.height * 0.8));
       window.__game?.weapons?.dustPuff?.(tip, 0.35);
     }
+    if (it.kind === "topple") window.__game?.sound?.sand?.(it.foot.add(it.dir.scale(it.height * 0.6)), Math.min(1, it.height / 8)); // it lands in the sand
     it.onSettled?.(it);
     this.onSettled?.(it);
   }

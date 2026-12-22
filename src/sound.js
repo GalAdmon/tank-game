@@ -7,6 +7,9 @@ import reloadRecUrl from "./assets/cannon-reload.mp3?inline";
 import mgRecUrl from "./assets/mg-shot.mp3?inline";
 import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
 import turretRecUrl from "./assets/tank-turret.mp3?inline";
+import bendRecUrl from "./assets/tower-bend.mp3?inline"; // Gal's freesound "Bending Metal" (NachtmahrTV, CC0): steel structure collapsing
+import sandRecUrl from "./assets/sand-hit.mp3?inline"; // Gal's Pixabay "sand walk" (freesound_community): small things hitting the sand
+import metalRecUrl from "./assets/metal-hit.mp3?inline"; // Gal's Pixabay "bullet metal impact" (dragon-studio): MG rounds ringing off a range target
 import chainRecUrl from "./assets/tank-chains.mp3?inline"; // Gal's heavy chain rattle (freesound, lepainmaudit), trimmed and evened out
 import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
 import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
@@ -74,7 +77,7 @@ function metalHit(d, sr, { freqs, decays, noise = 0.6, noiseDecay = 0.004, start
 export function initSound(game) {
   const api = {
     ready: false, muted: localStorage.getItem("tankSoundMuted") === "1", volume: 0.7,
-    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {},
+    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {}, bend() {}, sand() {}, ping() {},
   };
   game.sound = api;
   let ctx = null, S = null;
@@ -241,7 +244,7 @@ export function initSound(game) {
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
-    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec");
+    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -467,6 +470,37 @@ export function initSound(game) {
       tick: buffer(ctx, 0.1, (d, sr) => { let lp = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(700, sr); d[i] = lp * Math.exp(-t / 0.02); } normalize(d, 0.8); }), // dull thwack, no ringing tone
     };
     return SP;
+  };
+  // steel giving way (the guard tower's legs snapping and the frame bending as it goes over)
+  api.bend = (p) => {
+    if (!S || !S.bendRec) return;
+    const tp = game.state?.pos, dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 20;
+    play(S.bendRec, { at: ctx.currentTime + dist / 343, dest: S.weapons, gain: 0.75 * clamp(30 / (dist + 20), 0.05, 1), rate: rnd(0.95, 1.03), send: 0.35, lowpass: clamp(9000 * 60 / (dist + 60), 400, 9000) });
+  };
+  // a soft crunch of poodra: one footstep-sized grain of Gal's sand recording (tent crushed, a pole or the
+  // tower's legs hitting the sand, machine-gun rounds landing in it). size 0..1 = how much sand moves
+  const SAND_HITS = [0.19, 0.99, 1.15, 1.74, 2.45, 3.04, 3.75, 4.49, 5.11];
+  let sandNext = 0;
+  api.sand = (p, size = 0.5) => {
+    if (!S || !S.sandRec || ctx.currentTime < sandNext) return;
+    sandNext = ctx.currentTime + 0.05; // a long MG burst doesn't pile up into a roar
+    const tp = game.state?.pos, dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 20;
+    if (dist > 160) return;
+    const off = SAND_HITS[Math.floor(Math.random() * SAND_HITS.length)], len = 0.3;
+    const src = ctx.createBufferSource(); src.buffer = S.sandRec; src.playbackRate.value = rnd(0.75, 1.05) - size * 0.2; // bigger = lower
+    const g = ctx.createGain(), at = ctx.currentTime + dist / 343, v = (0.25 + 0.6 * size) * clamp(30 / (dist + 20), 0.04, 1);
+    g.gain.setValueAtTime(v, at); g.gain.setTargetAtTime(0, at + len * 0.6, 0.06);
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = clamp(9000 * 60 / (dist + 60), 500, 9000);
+    src.connect(lp); lp.connect(g); g.connect(S.weapons); src.start(at, off, len + 0.3);
+  };
+  // a machine-gun round ringing off a steel target. Gal: many hits in a row must not drown everything else,
+  // so it stays well under the cannon even up close, fades with distance and never stacks more than ~12 a second
+  let pingNext = 0;
+  api.ping = (p) => {
+    if (!S || !S.metalRec || ctx.currentTime < pingNext) return;
+    pingNext = ctx.currentTime + 0.08;
+    const tp = game.state?.pos, dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 50;
+    play(S.metalRec, { at: ctx.currentTime + dist / 343, dest: S.weapons, gain: 0.32 * clamp(40 / (dist + 30), 0.05, 1), rate: rnd(0.9, 1.12), send: 0.25, lowpass: clamp(9000 * 80 / (dist + 80), 600, 9000) });
   };
   api.spider = (kind, p, amount = 1) => {
     if (!S) return;
