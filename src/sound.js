@@ -532,9 +532,9 @@ export function initSound(game) {
     if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.45, lowpass: 900, send: 0.2 });
     jolt += 0.6;
   };
-  api.mortarHit = (p) => { if (!S) return; const f = far(p, 45); play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.5 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); if (S.boomRec) play(S.boomRec, { at: f.at, dest: S.weapons, gain: 0.35 * f.k, lowpass: f.lp }); };
-  api.latch = (v = 1) => { if (S?.latchRec) play(S.latchRec, { gain: 0.22 * v, rate: 0.7, lowpass: 1600 }); };
-  api.launcherTurn = (side) => { if (S?.launcherRec) play(S.launcherRec, { gain: 0.3, rate: 1.6, pan: -0.35 * side, lowpass: 4000 }); };
+  api.mortarHit = (p) => { if (!S) return; const f = far(p, 45); play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.36 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); if (S.boomRec) play(S.boomRec, { at: f.at, dest: S.weapons, gain: 0.28 * f.k, lowpass: f.lp }); };
+  api.latch = (v = 1) => { if (S?.latchRec) play(S.latchRec, { gain: 0.5 * v, rate: 0.7, lowpass: 1600 }); };
+  api.launcherTurn = (side) => { if (S?.launcherRec) play(S.launcherRec, { gain: 0.7, rate: 1.6, pan: -0.35 * side, lowpass: 4000 }); };
   api.trophy = (side, p) => { // a hard double bang: the charge on the roof, the burst a few metres out
     if (!S) return;
     const f = far(p, 40);
@@ -544,7 +544,8 @@ export function initSound(game) {
   };
   api.ram = (v = 1) => {
     if (!S) return;
-    if (S.ramRec) play(S.ramRec, { dest: S.weapons, gain: 0.75 * v, send: 0.25, lowpass: 5000 });
+    if (S.ramRec) play(S.ramRec, { dest: S.weapons, gain: 1.1 * v, send: 0.25, lowpass: 5000 });
+    if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.6 * v, rate: 0.8, lowpass: 700 });
     play(wet(), { dest: S.weapons, gain: 0.5 * v, rate: 0.6 }); jolt += 3;
   };
   api.swing = (v = 1) => { // the barrel (or a thrown-off rider): a rush of air, then a dull knock
