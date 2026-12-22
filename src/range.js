@@ -81,8 +81,11 @@ export class FiringRange {
     for (const t of this.targets) {
       if (t.down > 0.5) continue; // lying flat
       // the board's plane faces the ramps (-Z); use its world matrix so the slight hand-set twist counts
-      t.board.computeWorldMatrix(true);
-      const inv = t.board.getWorldMatrix().clone().invert();
+      if (!t.inv || t.invDown !== t.down || t.invShake !== t.pivot.rotation.x) { // only rebuilt while the board moves
+        t.board.computeWorldMatrix(true);
+        t.inv = t.board.getWorldMatrix().clone().invert(); t.invDown = t.down; t.invShake = t.pivot.rotation.x;
+      }
+      const inv = t.inv;
       const la = Vector3.TransformCoordinates(a, inv), lb = Vector3.TransformCoordinates(b, inv);
       if ((la.z > 0) === (lb.z > 0)) continue;
       const k = la.z / (la.z - lb.z);

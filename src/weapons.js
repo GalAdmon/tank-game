@@ -201,12 +201,22 @@ export class Weapons {
   predictImpact() {
     let p = this._gunWorld(this.muzzle), v = this._gunDir().scale(SHELL_SPEED);
     const dt = 0.01;
-    for (let t = 0; t < 4; t += dt) {
+    let seg = p; // targets (spider, range boards) are checked every 5 steps (~57 m of flight), out to ~700 m
+    for (let i = 1; i <= 400; i++) {
       const q = p.add(v.scale(dt));
       v.y -= G * dt;
-      if (q.y <= this.terrain.heightAt(q.x, q.z)) return q;
+      if (q.y <= this.terrain.heightAt(q.x, q.z)) return this._targetOn(seg, q) || q;
+      if (i % 5 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return t; seg = q; }
       p = q;
     }
+    // Aimed level or above the horizon (e.g. on a firing ramp) the shell never lands within reach:
+    // still show the sights, on the flight path far out, with no range number.
+    p.far = true;
+    return p;
+  }
+
+  _targetOn(a, b) {
+    for (const tg of this.targets) { const h = tg.hitTest(a, b); if (h) return h; }
     return null;
   }
 

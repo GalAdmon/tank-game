@@ -403,7 +403,7 @@ scene.onBeforeRenderObservable.add(() => {
   const w = weapons;
   hud.update({
     view: toScreen(want), gun: toScreen(hit), weapons: w,
-    range: want ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
