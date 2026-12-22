@@ -476,7 +476,7 @@ export class Antennas {
     this.ropeMat = mat(scene, "ropeMat", [96, 92, 64], 0.95, 0);
     this.items = ANTENNAS.map(([b, a], i) => {
       const base = new Vector3(...b).subtract(pivot), anchor = new Vector3(...a).subtract(pivot);
-      const it = { base, anchor, sx: { x: 0, v: 0 }, sz: { x: 0, v: 0 }, phase: i * 1.3 };
+      const it = { base, anchor, sx: { x: 0, v: 0 }, sz: { x: 0, v: 0 }, phase: i * 1.3, r: { x: 0, v: 0 }, at: Infinity };
       it.path = this._whip(it); it.rope = this._rope(it);
       it.whip = MeshBuilder.CreateTube("whip", { path: it.path, radius: 0.008, tessellation: 5, updatable: true }, scene);
       it.cord = MeshBuilder.CreateTube("rope", { path: it.rope, radius: 0.01, tessellation: 4, updatable: true }, scene);
@@ -494,11 +494,25 @@ export class Antennas {
     this.flagOn = this.items[4];
   }
 
-  // a whip 2 m long, rising from its base and arching over towards the anchor; sway bends the arc
+  // the crew unties them when the game starts (Gal): one after another the ropes come off and each whip
+  // springs up straight, overshoots and wobbles before it settles, swaying with the tank from then on
+  release() {
+    if (this.released) return;
+    this.released = true;
+    const now = performance.now() / 1000;
+    this.items.forEach((it, i) => (it.at = now + 0.5 + i * 0.22 + Math.random() * 0.12));
+  }
+
+  // a whip 2 m long. Tied: rising from its base and arching over to the anchor. Free: standing up, leaning
+  // back a little; r blends the two (and overshoots past upright while it springs up); sway bends it
   _whip(it) {
-    const pts = [];
-    const tip = it.anchor.add(new Vector3(0, 0.35, 0)).add(new Vector3(it.sx.x, 0, it.sz.x).scale(0.6));
-    const up = it.base.add(new Vector3(0, 0.95, 0)).add(tip.subtract(it.base).scale(0.2)).add(new Vector3(it.sx.x, 0, it.sz.x));
+    const pts = [], r = it.r.x, sw = new Vector3(it.sx.x, 0, it.sz.x);
+    const tiedTip = it.anchor.add(new Vector3(0, 0.35, 0)).add(sw.scale(0.6));
+    const freeTip = it.base.add(new Vector3(0, 2.0, -0.12)).add(sw.scale(2.2));
+    const tiedUp = it.base.add(new Vector3(0, 0.95, 0)).add(tiedTip.subtract(it.base).scale(0.2)).add(sw);
+    const freeUp = it.base.add(new Vector3(0, 1.0, -0.02)).add(sw.scale(0.6));
+    const tip = Vector3.Lerp(tiedTip, freeTip, r), up = Vector3.Lerp(tiedUp, freeUp, r);
+    if (r > 0.02) { const L = tip.subtract(it.base), n = L.length(); if (n > 2.0) tip.copyFrom(it.base.add(L.scale(2.0 / n))); } // a whip can't stretch
     for (let k = 0; k <= 14; k++) {
       const t = k / 14, u = 1 - t;
       pts.push(it.base.scale(u * u).add(up.scale(2 * u * t)).add(tip.scale(t * t)));
@@ -506,7 +520,8 @@ export class Antennas {
     return pts;
   }
   _rope(it) {
-    const a = it.path ? it.path[it.path.length - 1] : it.anchor.add(new Vector3(0, 0.35, 0));
+    // once untied, the cord stays knotted on the anchor and hangs down as a short loose end
+    const a = it.at < Infinity ? it.anchor.add(new Vector3(0.02, -0.14, 0.03)) : it.path ? it.path[it.path.length - 1] : it.anchor.add(new Vector3(0, 0.35, 0));
     const b = it.anchor, pts = [];
     for (let k = 0; k <= 6; k++) {
       const t = k / 6;
@@ -523,12 +538,16 @@ export class Antennas {
     this.pennant.rotation.set(Math.sin(tm * 9) * 0.5, Math.PI / 2 + 0.4 + Math.sin(tm * 5.3) * 0.25, Math.sin(tm * 13) * 0.15);
     for (const [i, it] of this.items.entries()) {
       const shake = Math.sin(performance.now() * 0.009 + it.phase) * 0.03 * Math.min(1, Math.abs(accel) * 0.3 + 0.2);
-      spring(it.sz, Math.max(-0.35, Math.min(0.35, -accel * 0.03)) + shake, dt, 18, 2.2);
-      spring(it.sx, Math.max(-0.35, Math.min(0.35, -side * 0.03)), dt, 18, 2.2);
+      const free = tm >= it.at, springing = free && (Math.abs(1 - it.r.x) > 0.003 || Math.abs(it.r.v) > 0.01);
+      if (free) spring(it.r, 1, dt, 55, 2.6); // whippy: overshoots and wobbles
+      const lim = free ? 0.22 : 0.35, soft = free ? 9 : 18; // standing whips sway more slowly
+      spring(it.sz, Math.max(-lim, Math.min(lim, -accel * 0.03 * (free ? 0.6 : 1))) + shake, dt, soft, free ? 1.4 : 2.2);
+      spring(it.sx, Math.max(-lim, Math.min(lim, -side * 0.03 * (free ? 0.6 : 1))), dt, soft, free ? 1.4 : 2.2);
       // rebuilding the bent tubes is the costly part: skip it while the whip has barely moved
       const moved = Math.abs(it.sx.x - (it.lx ?? 9)) + Math.abs(it.sz.x - (it.lz ?? 9));
       // and spread the rebuilds: each whip is redrawn every third update at most
-      if (moved < 0.006 || (this.turn + i) % 3) continue;
+      if (!springing && !(free && !it.untied) && (moved < 0.006 || (this.turn + i) % 3)) continue;
+      if (free) it.untied = true;
       it.lx = it.sx.x; it.lz = it.sz.x;
       it.path = this._whip(it);
       it.rope = this._rope(it);

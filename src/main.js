@@ -247,6 +247,7 @@ const spider = new CamelSpider(scene, terrain, window.__game = window.__game || 
 spider.addShadows(shadowGen);
 const camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
 window.__game.camp = camp;
+window.__game.antennas = antennas;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
 // first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
 markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);

@@ -116,6 +116,7 @@ export function setupLobby(game, { quality, touch }) {
     game.freezeTurret = false;
     keepAwake();
     game.sound?.engineStart?.(); // the engine starts when you start playing
+    game.antennas?.release?.(); // and the crew unties the antennas so they stand up
     if (isTouch && touch?.startPlay) touch.startPlay(false); // tilt steering removed (Gal: confusing); the left thumb steers
     else game.canvas?.focus();
     if (isTouch && !isIOS && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {}); // Android etc.
