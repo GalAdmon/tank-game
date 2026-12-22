@@ -159,7 +159,9 @@ export class FiringRange {
   dispose() {
     this.gone = true; removeRamps(); this.shadow?.dispose();
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
-    for (const p of this.parts) p.dispose(false, true);
+    // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
+    const sand = this.terrain.mesh.material.diffuseTexture;
+    for (const p of this.parts) { if (p.material?.diffuseTexture === sand) p.material.diffuseTexture = null; p.dispose(false, true); }
     this.parts = [];
   }
 }
