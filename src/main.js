@@ -475,6 +475,7 @@ G.practice = (kind) => {
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
+  if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand
   if (kind === "brood") brood.wait = 1.5;
 };
 initSound(window.__game);

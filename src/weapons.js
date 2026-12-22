@@ -565,6 +565,27 @@ export class Weapons {
     ps.start();
   }
 
+  // something the size of a house breaks out of the ground: a wide curtain of powder and grains thrown up, and a hollow left
+  sandHeave(p) {
+    const s = this.scene, up = new Vector3(0, 1, 0);
+    const c = smokePS("heave", 200, s);
+    c.emitter = p.clone(); c.minEmitBox = new Vector3(-5, 0, -5); c.maxEmitBox = new Vector3(5, 0.6, 5);
+    c.direction1 = new Vector3(-4, 5, -4); c.direction2 = new Vector3(4, 13, 4); c.minEmitPower = 0.5; c.maxEmitPower = 1.2;
+    c.addColorGradient(0, new Color4(0.98, 0.9, 0.76, 0.85)); c.addColorGradient(0.35, new Color4(1.1, 1.02, 0.88, 0.6)); c.addColorGradient(1, new Color4(1.17, 1.12, 1.01, 0));
+    c.addSizeGradient(0, 2.5); c.addSizeGradient(1, 11); c.minLifeTime = 1.6; c.maxLifeTime = 5;
+    c.addDragGradient(0, 0.1); c.addDragGradient(1, 0.9); c.gravity = new Vector3(WIND.x, -4, WIND.z);
+    c.manualEmitCount = Math.round(170 * Q.particles); c.disposeOnStop = true; c.targetStopDuration = 0.5; c.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    c.start();
+    const g = new ParticleSystem("heaveGrains", 260, s); // sand pouring off its back
+    g.particleTexture = this.puff; g.emitter = p.clone(); keepTexture(g);
+    g.minEmitBox = new Vector3(-5, 0, -5); g.maxEmitBox = new Vector3(5, 1, 5); g.direction1 = new Vector3(-5, 7, -5); g.direction2 = new Vector3(5, 17, 5); g.minEmitPower = 0.5; g.maxEmitPower = 1;
+    g.color1 = new Color4(0.93, 0.86, 0.72, 1); g.color2 = new Color4(0.8, 0.72, 0.58, 1); g.colorDead = new Color4(0.9, 0.84, 0.7, 0);
+    g.minSize = 0.08; g.maxSize = 0.24; g.minLifeTime = 1.2; g.maxLifeTime = 2.4; g.gravity = new Vector3(0, -G, 0); g.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    g.manualEmitCount = Math.round(240 * Q.particles); g.disposeOnStop = true; g.targetStopDuration = 0.4; g.start();
+    Matrix.ComposeToRef(new Vector3(9, 1, 9), Quaternion.RotationAxis(up, Math.random() * 6.3), new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
+    this.nextCrater = (this.nextCrater + 1) % 60; this.crater.thinInstanceBufferUpdated("matrix");
+  }
+
   // ---------- coaxial machine gun ----------
   _mgShot() {
     const m = this._gunWorld(this.coax), dir = this._gunDir();

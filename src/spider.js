@@ -57,6 +57,7 @@ export function smokeBetween(w, from, to) {
   }
   return false;
 }
+const BURIED = 6.5; // m the body lies under the sand before it bursts out
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -449,7 +450,14 @@ export class CamelSpider {
   _go(mode) { this.mode = mode; this.t = 0; if (mode === "grab") this.bitesDone = 0; if (mode === "wander") this.wanderYaw = null; }
 
   _spawn(tankPos, viewYaw, near = 0) {
-    const a = viewYaw + (near ? 0 : rnd(-1.1, 1.1)), d = near || rnd(150, 180);
+    let a = viewYaw + (near ? 0 : rnd(-1.1, 1.1)), d = near || rnd(150, 180);
+    // The first two walk in from the haze. After that every other one has dug itself in, as real camel spiders do
+    // by day, and heaves itself out of the sand ahead of the tank: the same fight, but it starts at once and close.
+    let ambush = !near && this.count >= 2 && this.count % 2 === 0;
+    if (ambush) {
+      const st = this.game.state, b = st.heading + (st.speed < -1 ? Math.PI : 0) + rnd(-0.35, 0.35), r = 52 + Math.abs(st.speed) * 1.7;
+      if (inCompound(tankPos.x + Math.sin(b) * r, tankPos.z + Math.cos(b) * r)) ambush = false; else { a = b; d = r; }
+    }
     this.pos.set(tankPos.x + Math.sin(a) * d, 0, tankPos.z + Math.cos(a) * d);
     this.yaw = Math.atan2(tankPos.x - this.pos.x, tankPos.z - this.pos.z);
     this.y = this.terrain.heightAt(this.pos.x, this.pos.z) + this.bodyH;
@@ -457,6 +465,7 @@ export class CamelSpider {
     this.vel.set(0, 0, 0); this.hp = 100; this.flinch = 0; this.sink = 0;
     this.run = rnd(2.5, 4); this.pause = 0; this.aggro = false; this.known = 0; this.lastSeen.copyFrom(tankPos);
     for (const L of this.legs) L.curl = 0;
+    if (ambush) { this.sink = BURIED; this.setVisible(false); this.puffT = 0; this._go("burst"); return; }
     this._pose(0, true);
     this.setVisible(true);
     this._go("approach");
@@ -485,7 +494,7 @@ export class CamelSpider {
     this.hpFill.style.width = `${this.hp}%`;
 
     // the tank is in a compound: enemies never attack there. It loses interest and walks off.
-    if (alive && inYard(tp.x, tp.z, 6) && !["wander", "retreat", "dying", "dead"].includes(this.mode)) { this.aggro = false; this._go("wander"); }
+    if (alive && inYard(tp.x, tp.z, 6) && !["wander", "retreat", "dying", "dead", "burst"].includes(this.mode)) { this.aggro = false; this._go("wander"); }
     switch (this.mode) {
       case "wait":
         // compounds are safe ground (Gal 2026-12-22): no new enemy is born while the tank is inside one,
@@ -494,6 +503,22 @@ export class CamelSpider {
         this.wait -= dt;
         if (this.wait <= 0) this._spawn(tp, view.yaw);
         return;
+      case "burst": { // buried: the sand trembles, the legs break through, then the body heaves itself out
+        face = false; goal.rear = 0.7; goal.palpUp = 0.8; goal.jawOpen = 1;
+        if (this.t < 0.9 && (this.puffT -= dt) <= 0) { // the warning: small spurts of sand over the spot
+          this.puffT = 0.28;
+          const x = this.pos.x + rnd(-3, 3), z = this.pos.z + rnd(-3, 3);
+          this.game.weapons?.dustPuff(new Vector3(x, this.terrain.heightAt(x, z) + 0.3, z), 0.7);
+        }
+        if (this.t > 0.9 && !this.visible) {
+          this._pose(0, true); this.setVisible(true); this.aggro = true;
+          this.game.weapons?.sandHeave(new Vector3(this.pos.x, this.terrain.heightAt(this.pos.x, this.pos.z), this.pos.z));
+          this.game.sound?.sand?.(this.pos, 1); this.game.sound?.spider?.("attack", this.pos);
+        }
+        const k = clamp((this.t - 0.9) / 1.1, 0, 1); this.sink = BURIED * (1 - k) * (1 - k);
+        if (this.t > 2.6) { this.sink = 0; this.pause = 0; this._go("hunt"); }
+        break;
+      }
       case "approach": // curious, not hostile: walks up to the tank to look at it
         wantSpeed = dist > 60 ? 7 : 4; goal.palpUp = 0.15;
         if (dist < 28) this._go("examine");

@@ -11,6 +11,7 @@ import { smokeBetween } from "./spider.js";
 import { Q } from "./quality.js";
 
 const MAX = 14, G = 9.81, RUN = 8.5;
+const LOST = 105; // m: past this the haze hides them and they have been outrun
 const HOLD = 0.09; // how much each one on the tank slows the turret
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -154,7 +155,9 @@ export class Brood {
     const a = yaw ?? st.heading + st.turretYaw + rnd(-0.7, 0.7);
     let cx = st.pos.x + Math.sin(a) * dist, cz = st.pos.z + Math.cos(a) * dist;
     if (inCompound(cx, cz, 14)) { cx = 2 * st.pos.x - cx; cz = 2 * st.pos.z - cz; if (inCompound(cx, cz, 14)) return false; }
-    this.list = this.list.filter((b) => ["dead", "flat"].includes(b.mode)).slice(-MAX); // old bodies stay a while
+    const live = this.list.filter((b) => !["dead", "flat"].includes(b.mode)); // whoever is still alive fights on
+    n = Math.min(n, MAX - live.length); if (n <= 0) return true;
+    this.list = live.concat(this.list.filter((b) => !live.includes(b)).slice(-MAX)); // old bodies stay a while
     for (let i = 0; i < n; i++) {
       const r = rnd(0, 7), t = rnd(0, 6.28), x = cx + Math.cos(t) * r, z = cz + Math.sin(t) * r;
       this.list.push({ p: new Vector3(x, this.terrain.heightAt(x, z) - 0.9, z), v: new Vector3(), yaw: a + Math.PI + rnd(-0.6, 0.6), size: rnd(0.95, 1.35), mode: "dig", t: -i * 0.12, gait: rnd(0, 6), effort: 0, curl: 0, seed: rnd(0, 100), tumble: 0, flat: 1, seen: true });
@@ -164,6 +167,23 @@ export class Brood {
     this.game.sound?.sand?.(new Vector3(cx, 0, cz), 1); this.game.sound?.broodCry?.(new Vector3(cx, 0, cz), 0.9);
     this.game.learn?.on("brood");
     return true;
+  }
+
+  // Left behind in the haze by a tank that just drives off: they burrow, and come up again together ahead of it.
+  // Twice at most, then they have lost it for good.
+  _cutOff(x) {
+    const st = this.game.state;
+    if ((x.hops || 0) >= 2) { x.mode = "dead"; x.t = 99; return; }
+    if (!this.trap || this.trap.until < performance.now()) {
+      const a = st.heading + (st.speed < -1 ? Math.PI : 0) + rnd(-0.3, 0.3), r = 46 + Math.abs(st.speed) * 1.5;
+      this.trap = { x: st.pos.x + Math.sin(a) * r, z: st.pos.z + Math.cos(a) * r, n: 0, until: performance.now() + 700 };
+      if (inCompound(this.trap.x, this.trap.z, 14)) { this.trap = null; return; }
+      const at = new Vector3(this.trap.x, this.terrain.heightAt(this.trap.x, this.trap.z) + 0.2, this.trap.z);
+      this.weapons.dustPuff(at, 1.4); this.game.sound?.sand?.(at, 0.8);
+    }
+    const r = rnd(0, 6), t = rnd(0, 6.28);
+    x.p.set(this.trap.x + Math.cos(t) * r, 0, this.trap.z + Math.sin(t) * r); x.p.y = this.terrain.heightAt(x.p.x, x.p.z) - 0.9;
+    x.yaw = Math.atan2(st.pos.x - x.p.x, st.pos.z - x.p.z); x.mode = "dig"; x.t = -0.12 * this.trap.n++; x.puffed = false; x.sp = 0; x.hops = (x.hops || 0) + 1;
   }
 
   // ---- the weapons' questions
@@ -279,6 +299,7 @@ export class Brood {
           x.p.x += Math.sin(x.yaw) * x.sp * dt; x.p.z += Math.cos(x.yaw) * x.sp * dt; x.p.y = this.terrain.heightAt(x.p.x, x.p.z);
           x.effort = clamp(x.sp / 6, 0, 1); x.gait += dt * (4 + x.sp * 3.2);
           if (dist < nearD) { nearD = dist; near = x; }
+          if (dist > LOST && !safe) { this._cutOff(x); break; }
           if (under && tankMoves) { this._flatten(x); break; }
           if (safe && dist > 90) { x.mode = "dead"; x.t = 99; break; } // lost in the dust
           // at the hull: up it goes
