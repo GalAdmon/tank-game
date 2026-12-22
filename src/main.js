@@ -21,6 +21,12 @@ import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
 import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
+import { cutLaunchers, Trophy } from "./trophy.js";
+import { Spit } from "./spit.js";
+import { Mortar } from "./mortar.js";
+import { Brood } from "./brood.js";
+import { Ram } from "./ram.js";
+import { Learn } from "./learn.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -184,6 +190,7 @@ for (const m of tank.root.getChildMeshes()) {
 }
 towCables(scene, tank);
 const antennas = new Antennas(scene, tank);
+const launchers = cutLaunchers(scene, tank); // the two Trophy launchers, cut free so they can turn
 
 // ---------- light, shadows and dust on the tank ----------
 const shadowGen = tankShadows(scene, sun, tank, terrain.mesh);
@@ -199,6 +206,7 @@ let mouseMg = false, touchMg = false;
 addEventListener("keydown", (e) => {
   if (e.code === "Space") weapons.fire();
   if (e.code === "KeyG") weapons.fireSmoke();
+  if (e.code === "KeyR" && !e.repeat) mortar.hold();
 });
 canvas.addEventListener("mousedown", (e) => {
   if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
@@ -206,6 +214,7 @@ canvas.addEventListener("mousedown", (e) => {
   if (e.button === 2) mouseMg = true;
 });
 addEventListener("mouseup", (e) => { if (e.button === 2) mouseMg = false; });
+addEventListener("keyup", (e) => { if (e.code === "KeyR") mortar.release(); });
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 // iPhone Safari ignores user-scalable=no, so block its pinch and double-tap zoom, long-press menus and text selection by hand
 for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
@@ -232,6 +241,7 @@ const press = (el, down, up) => {
 press(fireBtn, () => weapons.fire());
 press(mgBtn, () => (touchMg = true), () => (touchMg = false));
 press(smokeBtn, () => weapons.fireSmoke());
+press(document.getElementById("btnMortar"), () => mortar.hold(), () => mortar.release()); // hold to place the ring, let go to fire
 const aimMark = document.getElementById("aim"), gunStatus = document.getElementById("gunStatus");
 
 const dust = new TrackDust(scene, tank);
@@ -254,6 +264,18 @@ markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
 const range = new FiringRange(scene, terrain, window.__game);
 weapons.targets.push(range, camp);
 weapons.targets.push(spider);
+// ---------- the tank's other abilities, and the enemies that call for them ----------
+const G = window.__game;
+const learn = (G.learn = new Learn(G));
+const spit = (G.spit = new Spit(scene, terrain, tank, weapons, G));     // what the giant spider throws
+const trophy = (G.trophy = new Trophy(scene, launchers, weapons, G));   // shoots it down by itself
+const mortar = (G.mortar = new Mortar(scene, tank, terrain, weapons, G));
+shadowGen.addShadowCaster(mortar.tube, false);
+let brood = null; // made below, once the tank stands in its place
+const ram = new Ram(weapons, spider, () => [camp.breakables, range.gone ? null : range.breakables].filter(Boolean), G);
+const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
+function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; learn.on("mortar"); } }
+G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
 // ---------- driving ----------
@@ -351,7 +373,9 @@ scene.onBeforeRenderObservable.add(() => {
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
   const diff = window.__game?.freezeTurret ? 0 : wrapAngle(wantYaw - state.turretYaw);
-  state.turretYaw = wrapAngle(state.turretYaw + Scalar.Clamp(diff, -TURRET_SPEED * dt, TURRET_SPEED * dt));
+  // goo from the giant spider and small ones clinging to it make the turret heavy
+  const turretSpeed = TURRET_SPEED * (spit.goo > 0 ? 0.5 : 1) * (brood?.turretDrag ?? 1);
+  state.turretYaw = wrapAngle(state.turretYaw + Scalar.Clamp(diff, -turretSpeed * dt, turretSpeed * dt));
   // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
   const hullTilt = state.pitch * Math.cos(state.turretYaw) - state.roll * Math.sin(state.turretYaw);
   const wantGun = Scalar.Clamp(0.06 - view.pitch * 0.35 + hullTilt, -0.12, 0.35); // Merkava 4: about -7° to +20°
@@ -389,6 +413,9 @@ scene.onBeforeRenderObservable.add(() => {
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, down("KeyF") || mouseMg || touchMg);
   spider.update(dt, tank, state, view, rock);
+  spit.update(dt); trophy.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
+  // the mortar joins in once the player has reached the firing ramps or met a brood (or already knows it)
+  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || Math.hypot(state.pos.x - objectiveA.x, state.pos.z - objectiveA.z) < 40)) unlockMortar();
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   markers.update(state.pos);
@@ -406,9 +433,11 @@ scene.onBeforeRenderObservable.add(() => {
   tank.setAim(wantYaw, wantGun); refreshGun();
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, state.gunPitch); refreshGun();
+  mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
-    view: toScreen(want), gun: toScreen(hit), weapons: w,
+    view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy,
+    threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
     range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
@@ -431,6 +460,22 @@ engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
 window.__game = Object.assign(spider.game, { chains, scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
   hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
+tank.root.computeWorldMatrix(true);
+brood = G.brood = new Brood(scene, terrain, tank, weapons, G);
+weapons.targets.push(brood);
+if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
+// Practice (Settings): straight into one situation, out in the open
+G.practice = (kind) => {
+  G.unlockAll = true; mortar.unlocked = true;
+  const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
+  state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
+  view.yaw = at[2]; view.pitch = 0.28;
+  weapons.ready = 10; weapons.stowed = 20; weapons.smoke = 3; mortar.rounds = 12; brood.list.length = 0; brood.wait = null;
+  for (const L of trophy.launchers) L.charges = 3;
+  spider.setVisible(false); spider.mode = "wait"; spider.wait = 1e9;
+  if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
+  if (kind === "brood") brood.wait = 1.5;
+};
 initSound(window.__game);
 initRadio(window.__game);
 initHaptics(window.__game);

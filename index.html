@@ -212,6 +212,23 @@
     #btns #btnMg .n { display: none; }
     body.touch #btns #btnFire > svg:not(.rl) { width: 50%; height: 50%; }
     body.touch #btns #btnMg > svg:not(.rl) { width: 48%; height: 48%; transform: translateY(-2px); }
+    /* fourth button: appears once the mortar is unlocked; a tighter column so four fit on a small phone */
+    body.touch #btns button.locked { display: none; }
+    body.four.touch #btns { gap: 9px; }
+    body.touch #btns #btnMortar > svg:not(.rl) { width: 56%; height: 56%; transform: translateY(-5px); }
+    body.touch #btns #btnMortar:not(.locked) { animation: newBtn 1.2s ease-out 3; }
+    @keyframes newBtn { 0% { border-color: #7dff9a; } 100% { border-color: rgba(255,250,235,.5); } }
+    /* Trophy charges round the turret marker, and the wedge that points at an incoming shot */
+    #dial .turret .aps path { stroke: #7dff9a; stroke-width: 1.8; stroke-linecap: butt; } #dial .turret .aps path.off { stroke: rgba(255,250,235,.28); }
+    #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
+    #dial .threat { fill: #ff6a3d; opacity: 0; } #dial .threat.on { opacity: 1; }
+    #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
+    #mortarRing path { fill: none; stroke: #7dff9a; stroke-width: 1.4; } body.lobby #mortarRing { visibility: hidden; }
+    /* one short line of help, once ever, when it matters (src/learn.js) */
+    #hintLine { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
+      font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 999px; white-space: nowrap; }
+    #hintLine.on { opacity: 1; transform: translate(-50%, 0); } body.lobby #hintLine { display: none; }
+    #lobby .settings { overflow-y: auto; touch-action: pan-y; }
     #joyArrows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
     #joyArrows path { fill: none; stroke: #fffaf0; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     #perfChip { right: calc(10px + env(safe-area-inset-right)) !important; }
@@ -269,13 +286,14 @@
     <b>גלגלת</b> זום למצלמה<br />
     <b>קליק / רווח</b> ירי תותח 120 מ״מ<br />
     <b>לחצן ימני / F</b> (בהחזקה) מקלע מקביל<br />
-    <b>G</b> רימוני עשן
+    <b>G</b> רימוני עשן<br />
+    <b>R</b> (בהחזקה) מרגמה
   </div>
   <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
   <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
   <div id="aim"></div>
   <div id="gunStatus" dir="rtl"></div>
-  <div id="btns"><button id="btnSmoke" aria-label="עשן"></button><button id="btnMg" aria-label="מקלע"></button><button id="btnFire" aria-label="ירי"></button></div>
+  <div id="btns"><button id="btnMortar" class="locked" aria-label="מרגמה"></button><button id="btnSmoke" aria-label="עשן"></button><button id="btnMg" aria-label="מקלע"></button><button id="btnFire" aria-label="ירי"></button></div>
   <div id="speed"><span id="kmh">0</span><small>קמ״ש</small></div>
   <script type="module" src="/src/main.js"></script>
 </body>

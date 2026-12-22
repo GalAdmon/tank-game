@@ -50,11 +50,11 @@ function puffTexture(scene) {
 // Real billowing smoke frames look far more natural than a drawn blob.
 let sheetTex = null;
 // effects share their textures: when one burns out it must not throw away the texture the others use
-function keepTexture(ps) {
+export function keepTexture(ps) {
   const dispose = ps.dispose.bind(ps);
   ps.dispose = () => dispose(false);
 }
-function smokePS(name, capacity, scene) {
+export function smokePS(name, capacity, scene) {
   if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
   const ps = new ParticleSystem(name, capacity, scene, null, true);
   ps.particleTexture = sheetTex;
@@ -216,7 +216,7 @@ export class Weapons {
   }
 
   _targetOn(a, b) {
-    for (const tg of this.targets) { const h = tg.hitTest(a, b); if (h) return h; }
+    for (const tg of this.targets) { const h = tg.hitTest(a, b); if (h) { h.onTarget = true; return h; } }
     return null;
   }
 
@@ -256,6 +256,7 @@ export class Weapons {
     window.__game?.sound?.cannon();
     this._fireball(m, dir);
     this._muzzleBlast(m, dir);
+    window.__game?.brood?.muzzle(m, dir); // the blast throws small ones off their feet
     this._wisps();
     if (this.ready === 0 && this.stowed > 0) this.refill = MAG_REFILL;
     return true;
@@ -485,13 +486,14 @@ export class Weapons {
     pd.start();
   }
 
-  _explode(p, big) {
+  // k: how big, compared with the main gun's shell (the 60 mm mortar bomb is smaller)
+  _explode(p, big, k = 1) {
     const s = this.scene;
-    window.__game?.sound?.impact(p, big);
+    if (k < 1) window.__game?.sound?.mortarHit?.(p); else window.__game?.sound?.impact(p, big);
     if (!big) window.__game?.sound?.sand?.(p, 0.25); // rounds kicking up the poodra
     if (big) {
       // flash
-      this._pooledFlash(p.add(new Vector3(0, 1.2, 0)), 9, 0.18, 30);
+      this._pooledFlash(p.add(new Vector3(0, 1.2, 0)), 9 * k, 0.18, 30 * k);
       // one light kept for all impacts: adding a new light would make every material rebuild its shader (a stutter)
       const l = this.impactLight;
       l.position.copyFrom(p.add(new Vector3(0, 3, 0)));
@@ -499,24 +501,24 @@ export class Weapons {
       if (this._impactObs) s.onBeforeRenderObservable.remove(this._impactObs);
       this._impactObs = s.onBeforeRenderObservable.add(() => {
         t += s.getEngine().getDeltaTime() / 1000;
-        l.intensity = Math.max(0, 25 * (1 - t / 0.3));
+        l.intensity = Math.max(0, 25 * k * (1 - t / 0.3));
         if (t > 0.35) { l.intensity = 0; s.onBeforeRenderObservable.remove(this._impactObs); this._impactObs = null; }
       });
     }
     // fountain of sand and dust
-    const n = big ? 1 : 0.2;
+    const n = big ? k : 0.2;
     const ps = smokePS("impact", big ? 420 : 40, s);
     ps.emitter = p.clone();
     ps.minEmitBox = new Vector3(-0.6, 0, -0.6).scale(n * 2); ps.maxEmitBox = new Vector3(0.6, 0.5, 0.6).scale(n * 2);
-    ps.direction1 = new Vector3(-4, 10, -4).scale(n > 0.5 ? 1 : 0.4); ps.direction2 = new Vector3(4, 22, 4).scale(n > 0.5 ? 1 : 0.4);
+    ps.direction1 = new Vector3(-4, 10, -4).scale(big ? k : 0.4); ps.direction2 = new Vector3(4, 22, 4).scale(big ? k : 0.4);
     ps.minEmitPower = 0.6; ps.maxEmitPower = 1.6;
     ps.addColorGradient(0, new Color4(0.95, 0.87, 0.73, 0.9)); ps.addColorGradient(0.2, new Color4(1.1, 1.02, 0.88, 0.7)); // pale sand, never dark
     ps.addColorGradient(1, new Color4(1.17, 1.12, 1.01, 0));
-    ps.addSizeGradient(0, big ? 2 : 0.4); ps.addSizeGradient(1, big ? 14 : 1.8);
-    ps.minLifeTime = big ? 3 : 0.8; ps.maxLifeTime = big ? 9 : 1.8;
+    ps.addSizeGradient(0, big ? 2 * k : 0.4); ps.addSizeGradient(1, big ? 14 * k : 1.8);
+    ps.minLifeTime = big ? 3 : 0.8; ps.maxLifeTime = big ? 9 * k : 1.8;
     ps.addDragGradient(0, 0.1); ps.addDragGradient(1, 0.9);
     ps.gravity = new Vector3(WIND.x, big ? -3 : -6, WIND.z);
-    ps.manualEmitCount = Math.round((big ? 260 : 18) * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.5;
+    ps.manualEmitCount = Math.round((big ? 260 * k : 18) * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.5;
     ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     ps.start();
     if (!big) return;
@@ -535,15 +537,15 @@ export class Weapons {
       g.manualEmitCount = Math.round(count * 0.85 * Q.particles); g.disposeOnStop = true; g.targetStopDuration = 0.25;
       g.start();
     };
-    grains("sandGrains", 140, new Vector3(-9, 12, -9), new Vector3(9, 30, 9), 0.55, 1.05, 2.8); // one system (same cost as the old clods)
+    grains("sandGrains", Math.round(140 * k), new Vector3(-9, 12, -9), new Vector3(9, 30, 9), 0.55 * Math.sqrt(k), 1.05 * Math.sqrt(k), 2.8 * k); // one system (same cost as the old clods)
     // crater left in the sand
-    const size = 4.5 + Math.random();
+    const size = (4.5 + Math.random()) * k;
     Matrix.ComposeToRef(new Vector3(size, 1, size), Quaternion.RotationAxis(Vector3.Up(), Math.random() * 6.3),
       new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
     this.nextCrater = (this.nextCrater + 1) % 60;
     this.crater.thinInstanceBufferUpdated("matrix");
     const cam = s.activeCamera;
-    if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5);
+    if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5 * k);
   }
 
   // a low wave of poodra, e.g. where something heavy falls onto the sand

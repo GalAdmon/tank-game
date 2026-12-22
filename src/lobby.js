@@ -19,7 +19,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && !d
 
 export function setupLobby(game, { quality, touch }) {
   const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
-  const set = { graphics: "auto", fps: true, volume: 0.7, ...saved };
+  const set = { graphics: "auto", fps: true, volume: 0.7, abilities: "learn", ...saved };
   const save = () => localStorage.setItem(KEY, JSON.stringify(set));
 
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -42,6 +42,9 @@ export function setupLobby(game, { quality, touch }) {
       <label>עוצמה</label><input type="range" min="0" max="1" step="0.05" value="${set.volume}" id="setVol">
       <label>גרפיקה</label>${seg("graphics", [["auto", "אוטומטי"], ["low", "נמוכה"], ["medium", "בינונית"], ["high", "גבוהה"]], set.graphics)}
       <label>מד FPS</label>${seg("fps", [["on", "הצג"], ["off", "הסתר"]], set.fps ? "on" : "off")}
+      <label>יכולות</label>${seg("abilities", [["learn", "נפתחות בהדרגה"], ["all", "הכל פתוח"]], set.abilities)}
+      <label>תרגול</label><div class="seg"><button data-try="range">מטווח</button><button data-try="spider">עכבישה יורקת</button><button data-try="brood">עכבישונים</button></div>
+      <label>רמזים</label><div class="seg"><button data-hints="reset">הצג שוב מההתחלה</button></div>
       <button class="back" data-go="main">חזרה</button>
     </div>
     <div class="page credits" dir="ltr" lang="en">
@@ -99,6 +102,7 @@ export function setupLobby(game, { quality, touch }) {
     quality.setForced(set.graphics === "auto" ? null : set.graphics);
     quality.showMeter(set.fps);
     game.sound?.setVolume?.(set.volume);
+    if (set.abilities === "all") game.unlockAll = true;
   };
   applySettings();
 
@@ -125,12 +129,17 @@ export function setupLobby(game, { quality, touch }) {
   el.addEventListener("click", (e) => {
     const go = e.target.closest("[data-go]")?.dataset.go;
     if (go === "play") play(); else if (go) show(go);
+    const drill = e.target.closest("[data-try]")?.dataset.try;
+    if (drill) { play(); game.practice?.(drill); return; }
+    const again = e.target.closest("[data-hints]");
+    if (again) { game.learn?.reset(); again.textContent = "הרמזים יופיעו שוב"; return; }
     const b = e.target.closest(".seg button");
     if (b) {
       const name = b.parentElement.dataset.name, v = b.dataset.v;
       for (const x of b.parentElement.children) x.classList.toggle("on", x === b);
       if (name === "sound") game.sound?.setMuted?.(v === "off");
       if (name === "graphics") set.graphics = v;
+      if (name === "abilities") set.abilities = v;
       if (name === "fps") set.fps = v === "on";
       save(); applySettings();
     }

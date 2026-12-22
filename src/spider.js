@@ -40,6 +40,23 @@ function outOfTank(p, state, margin, minHeight = -1) {
   p.x = state.pos.x + nx * c + nz * s; p.z = state.pos.z - nx * s + nz * c;
   return true;
 }
+// is there a white smoke cloud between these two points? (also used by the brood)
+export function smokeBetween(w, from, to) {
+  if (!w?.smokeClouds?.length) return false;
+  const now = performance.now() / 1000;
+  w.smokeClouds = w.smokeClouds.filter((c) => now - c.born < 42);
+  const dx = to.x - from.x, dz = to.z - from.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+  for (const c of w.smokeClouds) {
+    const a = now - c.born;
+    const r = a < 3 ? 14 * a / 3 : a < 25 ? 14 : 14 * (1 - (a - 25) / 17); // grows, hangs, then scatters
+    if (r <= 1) continue;
+    const cx = c.p.x + 1.6 * 0.35 * a, cz = c.p.z + 0.55 * 0.35 * a; // drifts with the breeze
+    const t = clamp((cx - from.x) * ux + (cz - from.z) * uz, 0, L);
+    const px = from.x + ux * t - cx, pz = from.z + uz * t - cz;
+    if (px * px + pz * pz < r * r * 0.7) return true;
+  }
+  return false;
+}
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -332,7 +349,7 @@ export class CamelSpider {
     // state
     this.pos = new Vector3(0, 0, 0); this.vel = new Vector3(); this.yaw = 0; this.y = 0;
     this.pitch = 0; this.roll = 0; this.bodyH = 3.0;
-    this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
+    this.count = 0; this.spitWait = 1e9; this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
     this.pose = { rear: 0, palpUp: 0, jawOpen: 0, bite: 0, crouch: 0 };
     this.bitesDone = 0; this.stepSound = 0; this.hissT = 0;
     this.aggro = false; this.known = 0; this.lastSeen = new Vector3(); this.searchGoal = new Vector3();
@@ -387,10 +404,19 @@ export class CamelSpider {
     this.splat.emitter = p.clone(); this.splat.manualEmitCount = big ? 120 : 4;
     this._damage(big ? 50 : 1, big, p, v);
   }
-  onBlast(p, v) {
+  onBlast(p, v, o) { // o: a mortar bomb's own reach and damage
     if (!this.visible || this.mode === "dying" || this.mode === "dead" || this.mode === "wait") return;
-    const near = this._spheres().some((s) => Vector3.Distance(s.c, p) - s.r < 7);
-    if (near) this._damage(25, true, p, v);
+    const near = this._spheres().some((s) => Vector3.Distance(s.c, p) - s.r < (o?.radius ?? 7) - (o ? 3 : 0));
+    if (near) this._damage(o?.damage ?? 25, true, p, v || new Vector3(this.pos.x - p.x, 0, this.pos.z - p.z));
+    if (near && o && this.hp > 0) this._go("reel"); // a bomb from above stuns it
+  }
+  // hit by the tank itself: rammed by the hull or clubbed by the barrel (ram.js)
+  shove(n, dir, push, p) {
+    this.splat.emitter = p.clone(); this.splat.manualEmitCount = 30;
+    this._damage(n, true, p, dir);
+    if (this.hp <= 0) return;
+    this.knock.copyFrom(dir.scale(push * 1.5)); this.knock.y = 0; this.vel.copyFrom(dir.scale(push)); this.vel.y = 0;
+    this._go("reel");
   }
   _damage(n, big, p, v) {
     this.game.hitMark?.(big); // hit marker on the sight (Gal)
@@ -400,7 +426,8 @@ export class CamelSpider {
     this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     // a shot gives the tank away: it knows where the shot came from, even through smoke
     this.aggro = true; this.known = 4; this.lastSeen.copyFrom(this.game.state.pos);
-    if (this.hp <= 0) { this._go("dying"); this.game.sound?.spider?.("die", p); return; }
+    if (n >= 5 && this.spitWait > 1.5) this.spitWait = 1.5; // once hurt it turns to spitting from a distance
+    if (this.hp <= 0) { this._go("dying"); if (this.game.brood) this.game.brood.wait = 9; this.game.sound?.spider?.("die", p); return; }
     if (big) {
       const push = new Vector3(v.x, 0, v.z).normalize();
       this.vel.addInPlace(push.scale(7));
@@ -416,30 +443,17 @@ export class CamelSpider {
   _canSee(tp, dist) {
     if (this.known > 0) return true;
     if (dist > 220) return false;
-    const w = this.game.weapons, now = performance.now() / 1000;
-    if (!w?.smokeClouds?.length) return true;
-    w.smokeClouds = w.smokeClouds.filter((c) => now - c.born < 42);
-    const eye = new Vector3(this.pos.x, 0, this.pos.z), d = new Vector3(tp.x - eye.x, 0, tp.z - eye.z);
-    const L = d.length() || 1; d.scaleInPlace(1 / L);
-    for (const c of w.smokeClouds) {
-      const a = now - c.born;
-      const r = a < 3 ? 14 * a / 3 : a < 25 ? 14 : 14 * (1 - (a - 25) / 17); // grows, hangs, then scatters
-      if (r <= 1) continue;
-      const cx = c.p.x + 1.6 * 0.35 * a, cz = c.p.z + 0.55 * 0.35 * a; // drifts with the breeze
-      const ox = cx - eye.x, oz = cz - eye.z, t = clamp(ox * d.x + oz * d.z, 0, L);
-      const px = eye.x + d.x * t - cx, pz = eye.z + d.z * t - cz;
-      if (px * px + pz * pz < r * r * 0.7) return false;
-    }
-    return true;
+    return !smokeBetween(this.game.weapons, this.pos, tp);
   }
 
   _go(mode) { this.mode = mode; this.t = 0; if (mode === "grab") this.bitesDone = 0; if (mode === "wander") this.wanderYaw = null; }
 
-  _spawn(tankPos, viewYaw) {
-    const a = viewYaw + rnd(-1.1, 1.1), d = rnd(150, 180);
+  _spawn(tankPos, viewYaw, near = 0) {
+    const a = viewYaw + (near ? 0 : rnd(-1.1, 1.1)), d = near || rnd(150, 180);
     this.pos.set(tankPos.x + Math.sin(a) * d, 0, tankPos.z + Math.cos(a) * d);
     this.yaw = Math.atan2(tankPos.x - this.pos.x, tankPos.z - this.pos.z);
     this.y = this.terrain.heightAt(this.pos.x, this.pos.z) + this.bodyH;
+    this.spitWait = this.count++ ? rnd(3, 6) : 1e9; // the first one only spits after it has been hurt
     this.vel.set(0, 0, 0); this.hp = 100; this.flinch = 0; this.sink = 0;
     this.run = rnd(2.5, 4); this.pause = 0; this.aggro = false; this.known = 0; this.lastSeen.copyFrom(tankPos);
     for (const L of this.legs) L.curl = 0;
@@ -500,6 +514,8 @@ export class CamelSpider {
         else { this.run -= dt; wantSpeed = 14; if (this.run <= 0) this.pause = rnd(0.6, 1.5); }
         const side = Math.sin(this.t * 0.6 + this.pos.x) * (seen ? 0.4 : 0.1);
         wantDir = new Vector3(dirLast.x * Math.cos(side) - dirLast.z * Math.sin(side), 0, dirLast.x * Math.sin(side) + dirLast.z * Math.cos(side));
+        this.spitWait -= dt;
+        if (seen && this.spitWait <= 0 && dist > 20 && dist < 85) { this._go("spit"); break; }
         if (seen && dist < 34) this._go("threat");
         else if (!seen && lastDist < 12) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); }
         break;
@@ -513,6 +529,24 @@ export class CamelSpider {
         else if (this.t > 30) { this.aggro = false; this._go("wander"); } // gives up
         break;
       }
+      case "spit": { // stops, rears up, abdomen pumping, then throws: one gob, or three when badly hurt
+        goal.rear = 0.8; goal.palpUp = 0.55; goal.jawOpen = 1;
+        if (this.t < dt * 1.5) { this.shots = 0; this.game.sound?.spider?.("hiss", this.pos, 1.3); this.game.learn?.on("spit"); }
+        const n = this.hp <= 50 ? 3 : 1;
+        if (this.shots < n && this.t > 1.15 + this.shots * 0.5) {
+          this.shots++; P.bite = 0.8; this.flinch = 0.5;
+          const mouth = Vector3.TransformCoordinates(new Vector3(0, 0.1 * S, 5.6 * S), this.root.getWorldMatrix());
+          const T = Vector3.Distance(mouth, this.lastSeen) / 30, lead = seen ? 0.6 * T * state.speed : 0; // aims a little ahead, not enough for a fast tank
+          const h = state.heading;
+          this.game.spit?.launch(mouth, new Vector3(this.lastSeen.x + Math.sin(h) * lead + rnd(-1, 1), state.y + 1.7, this.lastSeen.z + Math.cos(h) * lead + rnd(-1, 1)));
+        }
+        if (this.t > 1.5 + n * 0.5) { this.spitWait = rnd(7, 11); this._go("hunt"); this.run = rnd(2, 3.5); this.pause = 0.3; }
+        break;
+      }
+      case "reel": // knocked silly: staggers, head down, open to another hit
+        face = false; goal.crouch = 0.7; goal.palpUp = 0.2 + 0.2 * Math.sin(this.t * 14); goal.jawOpen = 0.5;
+        if (this.t > 1.5) { this._go("retreat"); }
+        break;
       case "threat":
         if (!seen) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); break; }
         goal.rear = 1; goal.palpUp = 1; goal.jawOpen = 1;
@@ -528,6 +562,7 @@ export class CamelSpider {
         break;
       case "grab": {
         goal.palpUp = -1; goal.crouch = 1; goal.jawOpen = 0.9;
+        this.game.learn?.on("grab");
         // keep the jaws on the tank even if it drives
         const want = 10.5 * S + 1.8;
         wantSpeed = clamp((dist - want) * 3, -6, 14);
@@ -550,6 +585,7 @@ export class CamelSpider {
       }
       case "retreat":
         wantSpeed = -10; goal.palpUp = 0.3; goal.jawOpen = 0.4;
+        if (dist > 22) this.game.learn?.on("retreat");
         if (this.t > rnd(1.6, 2.2)) { this._go("hunt"); this.run = rnd(0.6, 1.2); this.pause = 0.6; }
         break;
       case "dying":
@@ -633,6 +669,8 @@ export class CamelSpider {
     this.root.position.set(this.pos.x, this.y, this.pos.z);
     Quaternion.RotationYawPitchRollToRef(this.yaw, this.pitch, this.roll, this.root.rotationQuaternion);
     this.root.computeWorldMatrix(true);
+    const pump = this.mode === "spit" ? 1 + 0.07 * Math.sin(this.t * 16) * Math.min(1, this.t) : 1; // squeezing before it spits
+    this.abdomen.scaling.set(pump, pump, 2 - pump);
     // abdomen sways and breathes behind
     this.abdomenNode.rotation.x = -0.05 + Math.sin(performance.now() * 0.002) * 0.02 + P.rear * 0.18;
     this.abdomenNode.rotation.y = Math.sin(performance.now() * 0.004) * 0.03 * Math.min(1, speed / 4);

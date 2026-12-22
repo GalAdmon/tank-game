@@ -121,7 +121,11 @@ export class FiringRange {
     this._flag = !!p;
     return p;
   }
-  onBlast(p, v) { if (!this.gone) this.breakables.onBlast(p, v); }
+  onBlast(p, v, o) {
+    if (this.gone) return;
+    this.breakables.onBlast(p, v);
+    if (o) for (const t of this.targets) if (t.down < 0.5 && Math.hypot(p.x - t.x, p.z - t.z) < o.radius) { t.fall = 1; t.down = Math.max(t.down, 0.001); t.upAt = t.upAt === Infinity ? Infinity : 8; this.game.hitMark?.(true); } // a mortar bomb close by blows them flat
+  }
   bump(state) { return this.gone ? 0 : this.breakables.bump(state); }
   onHit(p, big, v) {
     if (this._flag) { this._flag = false; this.breakables.onHit(p, big, v); return; }

@@ -14,6 +14,13 @@ import chainRecUrl from "./assets/tank-chains.mp3?inline"; // Gal's heavy chain 
 import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
 import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
 import spiderBiteUrl from "./assets/spider-bite.mp3?inline"; // Gal's Pixabay swing whoosh metal hit (floraphonic), spider striking the tank
+// Abilities (23.12): from the SFX Kit by Wyzowl (CC0), trimmed
+import ramRecUrl from "./assets/ram-hit.mp3?inline";
+import thumpRecUrl from "./assets/mortar-thump.mp3?inline";
+import boomRecUrl from "./assets/trophy-boom.mp3?inline";
+import latchRecUrl from "./assets/mortar-latch.mp3?inline";
+import launcherRecUrl from "./assets/launcher-turn.mp3?inline";
+import swingRecUrl from "./assets/barrel-swing.mp3?inline";
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -245,6 +252,7 @@ export function initSound(game) {
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
+    oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -369,6 +377,15 @@ export function initSound(game) {
       }
       normalize(d, 0.9);
     });
+    // something soft and wet bursting: low noise that closes down, broken up by a few bubbles. No tone in it
+    S.wetBufs = Array.from({ length: 3 }, () => buffer(ctx, 0.4, (d, sr) => {
+      let lp = 0, lp2 = 0; const w = rnd(24, 38), ph = rnd(0, 6);
+      for (let i = 0; i < d.length; i++) {
+        const t = i / sr; lp += ((Math.random() * 2 - 1) - lp) * lpK(300 + 2200 * Math.exp(-t / 0.05), sr); lp2 += (lp - lp2) * lpK(1500, sr);
+        d[i] = lp2 * Math.min(1, t / 0.004) * Math.exp(-t / 0.09) * (0.6 + 0.4 * Math.sin(2 * Math.PI * w * t * (1 - t) + ph));
+      }
+      normalize(d, 0.9);
+    }));
     return S;
   }
 
@@ -502,6 +519,55 @@ export function initSound(game) {
     const tp = game.state?.pos, dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 50;
     play(S.metalRec, { at: ctx.currentTime + dist / 343, dest: S.weapons, gain: 0.32 * clamp(40 / (dist + 30), 0.05, 1), rate: rnd(0.9, 1.12), send: 0.25, lowpass: clamp(9000 * 80 / (dist + 80), 600, 9000) });
   };
+  // ---------- the tank's other abilities ----------
+  // how a sound at p reaches the tank: later, quieter and duller with distance
+  const far = (p, ref = 30) => {
+    const tp = game.state?.pos, dist = tp && p ? Math.hypot(p.x - tp.x, p.z - tp.z) : 0;
+    return { at: ctx.currentTime + dist / 343, k: clamp(ref / (dist + ref * 0.7), 0.03, 1), lp: clamp(9000 * 60 / (dist + 60), 500, 9000), dist };
+  };
+  const wet = () => S.wetBufs[Math.floor(rnd(0, 3))];
+  api.mortar = () => { // the hollow "thoomp" of a tube, and its base plate kicking the turret floor
+    if (!S) return;
+    play(S.popBuf, { dest: S.weapons, gain: 0.6, rate: 0.72, send: 0.35 });
+    if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.45, lowpass: 900, send: 0.2 });
+    jolt += 0.6;
+  };
+  api.mortarHit = (p) => { if (!S) return; const f = far(p, 45); play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.5 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); if (S.boomRec) play(S.boomRec, { at: f.at, dest: S.weapons, gain: 0.35 * f.k, lowpass: f.lp }); };
+  api.latch = (v = 1) => { if (S?.latchRec) play(S.latchRec, { gain: 0.22 * v, rate: 0.7, lowpass: 1600 }); };
+  api.launcherTurn = (side) => { if (S?.launcherRec) play(S.launcherRec, { gain: 0.3, rate: 1.6, pan: -0.35 * side, lowpass: 4000 }); };
+  api.trophy = (side, p) => { // a hard double bang: the charge on the roof, the burst a few metres out
+    if (!S) return;
+    const f = far(p, 40);
+    play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: 1.9, pan: -0.3 * side, send: 0.4 });
+    if (S.boomRec) play(S.boomRec, { at: f.at + 0.03, dest: S.weapons, gain: 0.5, rate: 1.15, send: 0.3 });
+    jolt += 1.5;
+  };
+  api.ram = (v = 1) => {
+    if (!S) return;
+    if (S.ramRec) play(S.ramRec, { dest: S.weapons, gain: 0.75 * v, send: 0.25, lowpass: 5000 });
+    play(wet(), { dest: S.weapons, gain: 0.5 * v, rate: 0.6 }); jolt += 3;
+  };
+  api.swing = (v = 1) => { // the barrel (or a thrown-off rider): a rush of air, then a dull knock
+    if (!S) return;
+    if (S.swingRec) play(S.swingRec, { dest: S.weapons, gain: 0.35 * v, rate: 0.8 });
+    if (S.thumpRec) play(S.thumpRec, { at: ctx.currentTime + 0.05, dest: S.weapons, gain: 0.5 * v, rate: 1.25, lowpass: 1400 });
+    jolt += v;
+  };
+  api.spit = (p) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.7 * f.k, rate: 0.55, lowpass: f.lp }); if (S.spiderRec) play(S.spiderRec, { at: f.at, dest: S.weapons, gain: 0.3 * f.k, rate: 1.5, lowpass: f.lp }).stop(f.at + 0.45); };
+  api.splat = (p, v = 1) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.6 * v * f.k, rate: rnd(0.75, 1.1), lowpass: f.lp }); };
+  let cryNext = 0;
+  api.broodCry = (p, v = 1) => { // the giant's own voice, pitched up for the small ones; never a chorus
+    if (!S || !S.spiderHurt || ctx.currentTime < cryNext) return; cryNext = ctx.currentTime + 0.35;
+    const f = far(p); play(S.spiderHurt, { at: f.at, dest: S.weapons, gain: 0.3 * v * f.k, rate: rnd(1.75, 2.1), lowpass: f.lp });
+  };
+  api.broodDie = (p) => { api.splat(p, 0.6); api.broodCry(p, 0.7); };
+  api.patter = (p) => { // many light feet in the powder: scraps of Gal's sand recording
+    if (!S || !S.sandRec) return; const f = far(p, 14), src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = S.sandRec; src.playbackRate.value = rnd(1.5, 1.9); g.gain.setValueAtTime(0.16 * f.k, f.at); g.gain.setTargetAtTime(0, f.at + 0.07, 0.03);
+    src.connect(g); g.connect(S.weapons); src.start(f.at, SAND_HITS[Math.floor(Math.random() * SAND_HITS.length)], 0.25);
+  };
+  api.gnaw = () => { if (!S) return; const g = ctx.currentTime; if (S.spiderBite) play(S.spiderBite, { at: g, dest: S.weapons, gain: 0.09, rate: rnd(1.5, 1.9), lowpass: 1800 }); };
+
   api.spider = (kind, p, amount = 1) => {
     if (!S) return;
     const B = spiderBufs();

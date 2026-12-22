@@ -140,6 +140,14 @@ export const CREDITS = [
     changes: "One single shot cut out (no voice in it), repeated for every round.",
   },
   {
+    what: "Ability sounds: ramming, mortar tube, mortar hatch, Trophy burst, launcher turning, barrel swing",
+    by: "Wyzowl (SFX Kit 1.0.0)",
+    source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
+    license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0: free for any use, no credit needed. Named here so we know where they came from.",
+    changes: "Six sounds picked, cut short, made mono, converted to MP3; layered with sounds made by the game.",
+  },
+  {
     what: "Babylon.js 3D engine and model loader",
     by: "Babylon.js contributors (Microsoft)",
     source: "https://github.com/BabylonJS/Babylon.js",
