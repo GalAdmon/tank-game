@@ -92,7 +92,7 @@
     #aimRing .base { stroke: rgba(125,255,154,.3); stroke-width: 2.5; }
     #aimRing .arc { stroke: #7dff9a; stroke-width: 2.5; }
     #aimRing.loading .arc { stroke: #e8892c; }
-    #aimRing.lock .ticks { stroke-width: 2.6; } /* whole sight is green (Gal); on target the crosses get bolder */
+    /* whole sight is green and never changes when the gun lines up (Gal 2026-12-22) */
     #aimRing .lbl { position: absolute; left: 84px; top: 36px; font: 600 14px "Handjet", system-ui, sans-serif; color: #7dff9a; white-space: nowrap; }
     #hitMark { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 3; opacity: 0; }
     #hitMark svg { width: 100%; height: 100%; overflow: visible; }
@@ -111,7 +111,7 @@
     body.lobby #radioBar { display: none; }
     #gunMark { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
     #gunMark path { stroke: #7dff9a; stroke-width: 1.4; fill: none; }
-    #gunMark.lock path { stroke-width: 2; }
+
     #dial { position: fixed; left: 50%; bottom: 8px; width: 76px; height: 76px; margin-left: -38px; pointer-events: none; z-index: 3; }
     #dial svg { width: 100%; height: 100%; overflow: visible; }
     #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
