@@ -17,7 +17,7 @@ export class FiringRange {
   constructor(scene, terrain, game) {
     this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0;
     // the tank can run the targets and flags down (Gal 2026-12-22): posts snap, the board goes flat and stays down
-    this.breakables = new Breakables(() => this._shadows());
+    this.breakables = new Breakables(() => this._shadows(), terrain);
     for (const m of drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55)) this.parts.push(m);
     this.centre = new Vector3((RAMPS[0].x + RAMPS[3].x) / 2, 0, RAMPS[0].z + 8);
     // targets 110-200 m out in front of the ramps, spread across the arc of fire (any further and the dust hides them)

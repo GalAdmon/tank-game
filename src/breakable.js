@@ -9,17 +9,20 @@
 import { Matrix, Vector3, Quaternion } from "@babylonjs/core";
 
 const G = 9.81;
+const SINK = 0.08; // how deep a heavy thing presses into the poodra: about as deep as the tank's tracks
 
 export class Breakables {
-  constructor(onSettled) {
-    this.items = [];
+  constructor(onSettled, terrain) {
+    this.items = []; this.terrain = terrain;
     this.onSettled = onSettled; // called once a falling thing comes to rest (to re-cast the baked shadows)
   }
 
   // kind: "crush" (tent), "topple" (flag, tower). foot: world point it pivots on. radius: footprint for the tank.
   // height: how tall (sets how fast it falls). minY/maxY: what a shell must pass through to hit it.
-  add({ name, kind, foot, radius, height, maxTilt = 1.5, nodes = [], onBreak }) {
-    const it = { name, kind, foot: foot.clone(), radius, height, maxTilt, nodes, onBreak, ranges: [], state: "up", a: 0, w: 0, k: 0 };
+  // hinge {out, y}: falls about a line `out` m from its middle, `y` m up, on the far side (a felled tree); the
+  // hinge itself sinks to the ground as it goes. solid: stops a tank that rams it.
+  add({ name, kind, foot, radius, height, maxTilt = 1.5, nodes = [], onBreak, onSettled, hinge, solid }) {
+    const it = { name, kind, foot: foot.clone(), radius, height, maxTilt, nodes, onBreak, onSettled, hinge, solid, ranges: [], state: "up", a: 0, w: 0, k: 0 };
     this.items.push(it);
     return it;
   }
@@ -54,6 +57,27 @@ export class Breakables {
     return Math.abs(lx) < hw + it.radius && Math.abs(lz) < hl + it.radius;
   }
 
+  // solid things (the tower) can't be driven through, standing, falling or lying in a heap: true if the hull,
+  // where it is now, overlaps one
+  blocks(st, hw = 1.95, hl = 4.9) {
+    const c = Math.cos(st.heading), s = Math.sin(st.heading);
+    const inside = (x, z, r) => {
+      const dx = x - st.pos.x, dz = z - st.pos.z, lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.abs(lx) < hw + r && Math.abs(lz) < hl + r;
+    };
+    for (const it of this.items) {
+      if (!it.solid) continue;
+      if (it.state !== "down") { if (inside(it.foot.x, it.foot.z, it.radius - 0.15)) return true; continue; }
+      // lying on the sand: a row of circles from the hinge out to the cabin
+      const h = it.hinge ? it.hinge.out : 0;
+      for (let d = 0; d <= it.height; d += 1.5) {
+        const k = h + d * Math.sin(it.a);
+        if (inside(it.foot.x + it.dir.x * k, it.foot.z + it.dir.z * k, 1.4)) return true;
+      }
+    }
+    return false;
+  }
+
   // the tank drives into things. Returns how much it was slowed (0 = nothing hit)
   bump(st, hw = 1.95, hl = 4.9) {
     let drag = 0;
@@ -62,9 +86,10 @@ export class Breakables {
       const fwd = new Vector3(Math.sin(st.heading), 0, Math.cos(st.heading)).scale(st.speed >= 0 ? 1 : -1);
       // pushed away from the hull's middle, mostly along the way the tank is going
       const away = it.foot.subtract(st.pos); away.y = 0;
-      const dir = fwd.scale(2).add(away.normalize()); dir.y = 0; dir.normalize();
+      // something tall and rooted (the tower) goes straight away from the ram; small things get flicked aside a bit too
+      const dir = it.solid ? fwd.clone() : fwd.scale(2).add(away.normalize()); dir.y = 0; dir.normalize();
       this.break(it, dir, Math.abs(st.speed));
-      drag = Math.max(drag, it.kind === "topple" && it.height > 6 ? 0.55 : it.kind === "topple" ? 0.05 : 0.15);
+      drag = Math.max(drag, it.solid ? 1 : it.kind === "topple" ? 0.05 : 0.15); // ramming the tower stops the tank dead
     }
     return drag;
   }
@@ -110,6 +135,14 @@ export class Breakables {
     // a pole snapped by a moving hull starts with a kick; the tower starts slow (its legs give way first)
     it.w = it.height > 6 ? 0.25 : Math.min(3.5, 1 + speed * 0.4);
     it.a = 0; it.k = 0; it.t = 0;
+    if (it.hinge) { // the far edge it pivots on: the part of it that sticks out furthest the way it falls
+      let far = 0;
+      for (const r of it.ranges) {
+        const p = r.mesh._breakBase.pos;
+        for (let i = r.start; i < r.start + r.count; i++) far = Math.max(far, (p[i * 3] - it.foot.x) * dir.x + (p[i * 3 + 2] - it.foot.z) * dir.z);
+      }
+      it.hinge.out = far + 0.05;
+    }
     it.onBreak?.(it);
     if (it.kind === "crush") window.__game?.weapons?.dustPuff?.(it.foot, 0.5); // poodra squeezed out from under the canvas
   }
@@ -131,12 +164,20 @@ export class Breakables {
         // a stick hinged at its foot: a'' = (3g / 2h) sin a
         it.w += (3 * G / (2 * it.height)) * Math.sin(Math.max(0.04, it.a)) * dt;
         it.a = Math.min(it.maxTilt, it.a + it.w * dt);
-        // the tower's legs crumple as it goes: it sinks a little and slides back off its feet
-        const sink = it.height > 6 ? Math.min(1, it.a / 0.5) : 0;
-        M = Matrix.Translation(-it.foot.x, -it.foot.y, -it.foot.z)
+        let px = it.foot.x, py = it.foot.y, pz = it.foot.z, drop = 0;
+        if (it.hinge) { // hinge on the far side at the break line; the far legs fold too, so it settles onto the sand
+          px += it.dir.x * it.hinge.out; pz += it.dir.z * it.hinge.out; py += it.hinge.y;
+          // the far legs fold too: the hinge comes down onto the sand (pressed in only as deep as the tank's tracks)
+          const ground = this.terrain ? this.terrain.heightAt(px, pz) - SINK : it.foot.y;
+          drop = (py - ground) * Math.min(1, it.a / 0.9);
+        }
+        M = Matrix.Translation(-px, -py, -pz)
           .multiply(Matrix.RotationAxis(it.axis, it.a))
-          .multiply(Matrix.Translation(it.foot.x - it.dir.x * 0.8 * sink, it.foot.y - 0.9 * sink, it.foot.z - it.dir.z * 0.8 * sink));
-        if (it.a >= it.maxTilt) this._settle(it);
+          .multiply(Matrix.Translation(px, py - drop, pz));
+        // nothing goes through the sand: the moment any part would press in deeper than the tracks do, it has landed
+        if (this.terrain && it.a > 0.3 && this._digs(it, M)) { it.a = it.prevA; M = it.M; this._settle(it); }
+        else if (it.a >= it.maxTilt) this._settle(it);
+        it.prevA = it.a;
       }
       it.M = M;
       for (const r of it.ranges) { this._pose(r, M); dirty.add(r.mesh); }
@@ -148,6 +189,19 @@ export class Breakables {
       if (b.liveNor) m.updateVerticesData("normal", b.liveNor);
       m.refreshBoundingInfo();
     }
+  }
+
+  _digs(it, M) {
+    const v = new Vector3();
+    for (const r of it.ranges) {
+      const b = r.mesh._breakBase, step = Math.max(1, Math.floor(r.count / 400)); // a few hundred points are enough
+      for (let i = r.start; i < r.start + r.count; i += step) {
+        const j = i * 3;
+        Vector3.TransformCoordinatesFromFloatsToRef(b.pos[j], b.pos[j + 1], b.pos[j + 2], M, v);
+        if (v.y < this.terrain.heightAt(v.x, v.z) - SINK - 0.02) return true;
+      }
+    }
+    return false;
   }
 
   _pose(r, M) {

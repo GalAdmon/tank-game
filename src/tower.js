@@ -5,6 +5,7 @@
 // per material and bakes its sun shadow.
 import { MeshBuilder, Vector3, Quaternion, StandardMaterial, DynamicTexture, Color3 } from "@babylonjs/core";
 
+export const TOWER_BREAK = 1.3, TOWER_FOOT = 2.3, TOWER_TOP = 1.15, TOWER_H = 7.2;
 export function buildTower(scene, parent) {
   // one material for all the bare steel, rust and glass (colours ride on the vertices): fewer draw calls on a phone
   const metal = new StandardMaterial("towerSteel", scene);
@@ -35,8 +36,15 @@ export function buildTower(scene, parent) {
   const FOOT = 2.3, TOP = 1.15, H = 7.2;
   const corner = (sx, sz, y) => { const k = y / H, w = FOOT + (TOP - FOOT) * k; return new Vector3(sx * w, y, sz * w); };
   const C = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-  for (const [sx, sz] of C) beam(corner(sx, sz, 0), corner(sx, sz, H), 0.16);
-  const rings = [0.25, 2.0, 3.8, 5.5, H];
+  // Each leg has a weak point at the height of a tank's hull (Gal 2026-12-22): rammed there, the leg snaps,
+  // the stubs below stay in the sand and the tower comes down like a felled tree. So each leg is two
+  // pieces, and the bracing starts at the break line.
+  const BREAK = 1.3;
+  C.forEach(([sx, sz], k) => {
+    beam(corner(sx, sz, 0), corner(sx, sz, BREAK), 0.16).metadata = { stub: k };
+    beam(corner(sx, sz, BREAK), corner(sx, sz, H), 0.16);
+  });
+  const rings = [BREAK, 2.9, 4.4, 5.8, H];
   for (let r = 0; r < rings.length; r++) for (let i = 0; i < 4; i++) {
     const [ax, az] = C[i], [bx, bz] = C[(i + 1) % 4];
     beam(corner(ax, az, rings[r]), corner(bx, bz, rings[r]), 0.09);
@@ -45,7 +53,7 @@ export function buildTower(scene, parent) {
       beam(corner(bx, bz, rings[r - 1]), corner(ax, az, rings[r]), 0.06);
     }
   }
-  for (const [sx, sz] of C) box("towerFoot", 0.5, 0.12, 0.5, sx * FOOT, 0.06, sz * FOOT, rust); // rusty base plates half in the sand
+  C.forEach(([sx, sz], k) => { box("towerFoot", 0.5, 0.12, 0.5, sx * FOOT, 0.06, sz * FOOT, rust).metadata = { stub: k }; }); // rusty base plates half in the sand
 
   // ---------- cabin
   const W = 2.5, y0 = H + 0.1;

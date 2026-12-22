@@ -6,7 +6,7 @@
 import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "@babylonjs/core";
 import { sunDirection } from "./lighting.js";
 import { Magnan } from "./magnan.js";
-import { buildTower } from "./tower.js";
+import { buildTower, TOWER_BREAK, TOWER_FOOT, TOWER_TOP, TOWER_H } from "./tower.js";
 import { Breakables } from "./breakable.js";
 
 const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
@@ -15,7 +15,7 @@ export class Camp {
   constructor(scene, terrain, shadowGen) {
     this.scene = scene; this.terrain = terrain;
     // tent, flags and tower can be wrecked by the tank or a shell (Gal 2026-12-22); shadows are re-cast as they fall
-    this.breakables = new Breakables(() => this._shadows());
+    this.breakables = new Breakables(() => this._shadows(), terrain);
     this.root = new TransformNode("camp", scene);
     this.parts = [];
     this.t = 0;
@@ -31,7 +31,7 @@ export class Camp {
     const tent = new TransformNode("tent", scene); tent.parent = this.root;
     tent.position.set(tx, ty - 0.02, tz); tent.rotation.y = -2.3; // opening turned toward the yard
     this._tent(scene, tent, cloth, dark, metal, rope);
-    const tag = (node, item) => node.getChildMeshes().forEach((m) => { m.metadata = { breakable: item }; });
+    const tag = (node, item) => node.getChildMeshes().forEach((m) => { if (m.metadata?.stub === undefined) m.metadata = { breakable: item }; });
     tag(tent, this.breakables.add({ name: "tent", kind: "crush", foot: new Vector3(tx, ty, tz), radius: 1.2, height: 1.1 }));
 
     // ---------- banner on a pole, lashed to a steel picket
@@ -54,8 +54,21 @@ export class Camp {
       tw.position.set(-47, terrain.heightAt(-47, 47) - 0.05, 47); tw.rotation.y = Math.PI * 0.75; // ladder side toward the compound
       buildTower(scene, tw);
       // it pivots on its feet (legs splay 2.3 m out from the middle); falls about 10 m long onto the sand
-      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.47,
-        onSettled: (it) => this._landed(it) })); }
+      // Rammed at the legs' weak points it falls like a felled tree: the legs snap at hull height, it
+      // hinges on its far side and comes down away from the tank, onto the sand
+      const hingeOut = TOWER_FOOT + (TOWER_TOP - TOWER_FOOT) * (TOWER_BREAK / TOWER_H);
+      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.5,
+        hinge: { out: hingeOut, y: TOWER_BREAK }, solid: true, onSettled: (it) => this._landed(it) }));
+      // the four leg stubs left in the sand; the tank can flatten those too as it drives through
+      const stubs = [];
+      for (const m of tw.getChildMeshes()) {
+        const k = m.metadata?.stub; if (k === undefined) continue;
+        if (!stubs[k]) {
+          m.computeWorldMatrix(true); const c = m.getAbsolutePosition();
+          stubs[k] = this.breakables.add({ name: "towerStub", kind: "topple", foot: new Vector3(c.x, terrain.heightAt(c.x, c.z), c.z), radius: 0.35, height: TOWER_BREAK, maxTilt: 1.4 });
+        }
+        m.metadata = { breakable: stubs[k] };
+      } }
 
     // one mesh per material (except the waving banner): ~40 small parts would cost the phone ~30 extra draw calls
     const groups = new Map();
@@ -167,6 +180,8 @@ export class Camp {
   hitTest(a, b) { return this.gone ? null : this.breakables.hitTest(a, b); }
   onHit(p, big, v) { if (!this.gone) this.breakables.onHit(p, big, v); }
   onBlast(p, v) { if (!this.gone) this.breakables.onBlast(p, v); }
+
+  blocks(state) { return !this.gone && this.breakables.blocks(state); }
 
   // the tank runs into things. Returns how much of its speed it loses
   bump(state) {
