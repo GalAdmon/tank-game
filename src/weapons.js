@@ -201,12 +201,12 @@ export class Weapons {
   predictImpact() {
     let p = this._gunWorld(this.muzzle), v = this._gunDir().scale(SHELL_SPEED);
     const dt = 0.01;
-    let seg = p; // targets (spider, range boards) are checked every 5 steps (~57 m of flight), out to ~700 m
+    let seg = p; // targets (spider, range, camp) are checked on three straight ~230 m legs of the flight (the arc sags only ~0.2 m over each)
     for (let i = 1; i <= 400; i++) {
       const q = p.add(v.scale(dt));
       v.y -= G * dt;
       if (q.y <= this.terrain.heightAt(q.x, q.z)) return this._targetOn(seg, q) || q;
-      if (i % 5 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return t; seg = q; }
+      if (i % 20 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return t; seg = q; }
       p = q;
     }
     // Aimed level or above the horizon (e.g. on a firing ramp) the shell never lands within reach:
@@ -543,6 +543,23 @@ export class Weapons {
     this.crater.thinInstanceBufferUpdated("matrix");
     const cam = s.activeCamera;
     if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5);
+  }
+
+  // a low wave of poodra, e.g. where something heavy falls onto the sand
+  dustPuff(p, scale = 1) {
+    const ps = smokePS("fallDust", 90, this.scene);
+    ps.emitter = p.clone();
+    ps.minEmitBox = new Vector3(-1.5, 0, -1.5).scale(scale); ps.maxEmitBox = new Vector3(1.5, 0.4, 1.5).scale(scale);
+    ps.direction1 = new Vector3(-5, 0.5, -5); ps.direction2 = new Vector3(5, 2.5, 5);
+    ps.minEmitPower = 0.5; ps.maxEmitPower = 1.2;
+    ps.addColorGradient(0, new Color4(0.95, 0.88, 0.74, 0.75)); ps.addColorGradient(1, new Color4(1.15, 1.1, 0.98, 0));
+    ps.addSizeGradient(0, 1.5 * scale); ps.addSizeGradient(1, 7 * scale);
+    ps.minLifeTime = 2.5; ps.maxLifeTime = 6;
+    ps.addDragGradient(0, 0.3); ps.addDragGradient(1, 0.95);
+    ps.gravity = new Vector3(WIND.x, -0.4, WIND.z);
+    ps.manualEmitCount = Math.round(60 * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.4;
+    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.start();
   }
 
   // ---------- coaxial machine gun ----------

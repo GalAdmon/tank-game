@@ -8,6 +8,7 @@ import { rampHeight, RAMP_BOUNDS, RAMPS, removeRamps } from "./berms.js";
 import { drape } from "./magnan.js";
 import { projectShadow } from "./camp.js";
 import { sunDirection } from "./lighting.js";
+import { Breakables } from "./breakable.js";
 
 const HIDE_AT = 320; // m from the nearest part of the range
 const TW = 6, TH = 2.6; // a full-size tank seen from the front, roughly
@@ -15,6 +16,8 @@ const TW = 6, TH = 2.6; // a full-size tank seen from the front, roughly
 export class FiringRange {
   constructor(scene, terrain, game) {
     this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0;
+    // the tank can run the targets and flags down (Gal 2026-12-22): posts snap, the board goes flat and stays down
+    this.breakables = new Breakables(() => this._shadows());
     for (const m of drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55)) this.parts.push(m);
     this.centre = new Vector3((RAMPS[0].x + RAMPS[3].x) / 2, 0, RAMPS[0].z + 8);
     // targets 110-200 m out in front of the ramps, spread across the arc of fire (any further and the dust hides them)
@@ -50,7 +53,12 @@ export class FiringRange {
         p.position.set(px, 0.6, 0.08); p.parent = root; propList.push(p);
       }
       this.parts.push(b, pivot, root);
-      return { root, pivot, board: b, x, y, z, fall: 0, down: 0, shake: 0 };
+      const t = { root, pivot, board: b, x, y, z, fall: 0, down: 0, shake: 0 };
+      const item = this.breakables.add({ name: "target", kind: "topple", foot: new Vector3(x, y, z), radius: 2.2, height: 1.4, maxTilt: 1.45,
+        onBreak: () => { t.fall = 1; t.down = Math.max(t.down, 0.001); t.upAt = Infinity; } });
+      item.target = true; // shells are judged on the board itself (hitTest below), not on this
+      propList.slice(-2).forEach((m) => { m.metadata = { breakable: item }; });
+      return t;
     });
     // a red range flag at each firing position (red = live firing), so the row stands out from the compound exit
     for (const r of RAMPS) {
@@ -60,9 +68,13 @@ export class FiringRange {
       const f = tint(MeshBuilder.CreatePlane("rangeFlag", { width: 1.1, height: 0.7 }, scene), RED);
       f.position.set(x + 0.55 * 0.94, y + 3.5, z - 0.55 * 0.34); f.rotation.y = Math.PI / 2 + 0.35; // streaming downwind
       propList.push(f);
+      const item = this.breakables.add({ name: "rangeFlag", kind: "topple", foot: new Vector3(x, y, z), radius: 0.25, height: 4, maxTilt: 1.53 });
+      p.metadata = { breakable: item }; f.metadata = { breakable: item };
     }
     for (const m of propList) m.computeWorldMatrix(true);
-    this.props = Mesh.MergeMeshes(propList, true, true); this.props.material = props; this.props.isPickable = false; this.parts.push(this.props);
+    const counts = propList.map((m) => m.getTotalVertices()), tags = propList.map((m) => ({ metadata: m.metadata }));
+    this.props = Mesh.MergeMeshes(propList, true, true);
+    this.breakables.claim(this.props, tags, counts); this.props.material = props; this.props.isPickable = false; this.parts.push(this.props);
     this._shadows();
   }
 
@@ -94,11 +106,25 @@ export class FiringRange {
       if (py > TH * 0.05 && Math.abs(px) > TW * 0.25) continue; // above the hull only the turret is solid
       if (k < bt) { bt = k; best = { t, p: a.add(b.subtract(a).scale(k)) }; }
     }
-    if (!best) return null;
+    if (!best) { // or a range flag
+      this._last = null;
+      return this._flagHit(a, b);
+    }
     this._last = best.t;
     return best.p;
   }
-  onHit(p, big) {
+  _flagHit(a, b) {
+    const keep = this.breakables.items; // targets' posts aren't shot down on their own
+    this.breakables.items = keep.filter((it) => !it.target);
+    const p = this.breakables.hitTest(a, b);
+    this.breakables.items = keep;
+    this._flag = !!p;
+    return p;
+  }
+  onBlast(p, v) { if (!this.gone) this.breakables.onBlast(p, v); }
+  bump(state) { return this.gone ? 0 : this.breakables.bump(state); }
+  onHit(p, big, v) {
+    if (this._flag) { this._flag = false; this.breakables.onHit(p, big, v); return; }
     const t = this._last; if (!t) return;
     this.game.hitMark?.(big);
     if (big) { t.fall = 1; t.down = 0.001; t.upAt = 8; } else t.shake = Math.min(1, t.shake + 0.35);
@@ -110,6 +136,7 @@ export class FiringRange {
     const dTargets = Math.hypot(tankPos.x + 72, tankPos.z - 215);
     if (Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
     this.t += dt;
+    this.breakables.update(dt);
     for (const t of this.targets) {
       if (t.fall > 0) { // knocked flat: tips over backwards and lies there
         t.down = Math.min(1, t.down + dt * 3.2);

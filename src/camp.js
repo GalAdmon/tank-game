@@ -7,12 +7,15 @@ import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3
 import { sunDirection } from "./lighting.js";
 import { Magnan } from "./magnan.js";
 import { buildTower } from "./tower.js";
+import { Breakables } from "./breakable.js";
 
 const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
 
 export class Camp {
   constructor(scene, terrain, shadowGen) {
-    this.scene = scene;
+    this.scene = scene; this.terrain = terrain;
+    // tent, flags and tower can be wrecked by the tank or a shell (Gal 2026-12-22); shadows are re-cast as they fall
+    this.breakables = new Breakables(() => this._shadows());
     this.root = new TransformNode("camp", scene);
     this.parts = [];
     this.t = 0;
@@ -28,6 +31,8 @@ export class Camp {
     const tent = new TransformNode("tent", scene); tent.parent = this.root;
     tent.position.set(tx, ty - 0.02, tz); tent.rotation.y = -2.3; // opening turned toward the yard
     this._tent(scene, tent, cloth, dark, metal, rope);
+    const tag = (node, item) => node.getChildMeshes().forEach((m) => { m.metadata = { breakable: item }; });
+    tag(tent, this.breakables.add({ name: "tent", kind: "crush", foot: new Vector3(tx, ty, tz), radius: 1.2, height: 1.1 }));
 
     // ---------- banner on a pole, lashed to a steel picket
     // (Gal 2026-12-22) one on each side of the compound exit, as if welcoming you in
@@ -37,13 +42,20 @@ export class Camp {
       const flag = new TransformNode("flagPost", scene); flag.parent = this.root;
       flag.position.set(fx, fy, fz);
       flag.rotation.y = 0.35; // banner streams toward the camera's right at an angle: its face shows and it throws a real shadow
-      this.banners.push(this._flag(scene, flag, metal, rope));
+      const banner = this._flag(scene, flag, metal, rope);
+      this.banners.push(banner);
+      const item = this.breakables.add({ name: "flag", kind: "topple", foot: new Vector3(fx, fy, fz), radius: 0.25, height: 4.2, maxTilt: 1.53, nodes: [flag] });
+      item.banner = banner;
+      tag(flag, item);
     }
 
     // ---------- empty old guard tower just outside the front-right corner of the compound berms (Gal)
     { const tw = new TransformNode("tower", scene); tw.parent = this.root;
       tw.position.set(-47, terrain.heightAt(-47, 47) - 0.05, 47); tw.rotation.y = Math.PI * 0.75; // ladder side toward the compound
-      buildTower(scene, tw); }
+      buildTower(scene, tw);
+      // it pivots on its feet (legs splay 2.3 m out from the middle); falls about 10 m long onto the sand
+      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.47,
+        onSettled: (it) => this._landed(it) })); }
 
     // one mesh per material (except the waving banner): ~40 small parts would cost the phone ~30 extra draw calls
     const groups = new Map();
@@ -54,9 +66,13 @@ export class Camp {
     }
     const finals = [...this.banners];
     for (const list of groups.values()) {
+      const counts = list.map((m) => m.getTotalVertices()), tags = list.map((m) => m.metadata);
       const merged = list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0];
       merged.setParent(this.root); finals.push(merged);
+      if (list.length === 1) merged.bakeCurrentTransformIntoVertices(); // its vertices must be in world space too
+      this.breakables.claim(merged, tags.map((metadata) => ({ metadata })), counts);
     }
+    this.finals = finals;
     // Shadows (Gal: every object casts a proper shadow). The live shadow map only covers ~14 m around the tank, so
     // the camp would lose its shadows the moment the tank drove off. The sun never moves and neither does the camp,
     // so each part's shadow is cast once: its shape projected along the sunlight onto the sand, crisp like real
@@ -66,18 +82,9 @@ export class Camp {
     shadeMat.emissiveColor = new Color3(0.2, 0.17, 0.12); shadeMat.disableLighting = true;
     shadeMat.alpha = 0.5; shadeMat.backFaceCulling = false; shadeMat.zOffset = -2;
     shadeMat.depthFunction = Constants.LESS; // overlapping parts of one shadow draw once, so it stays one even tone
-    const sun = sunDirection(), shades = [];
-    for (const m of finals) {
-      m.receiveShadows = true;
-      this.parts.push(m);
-      if (m.material?.name === "campRope") continue;
-      const sh = projectShadow(scene, m, sun, terrain, this.banners.includes(m) ? this.bannerBase : null);
-      if (sh) shades.push(sh);
-    }
-    if (shades.length) { // one mesh, one draw call
-      const sh = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0];
-      sh.material = shadeMat; sh.parent = this.root; sh.isPickable = false; this.parts.push(sh);
-    }
+    this.shadeMat = shadeMat; this.sun = sunDirection();
+    for (const m of finals) { m.receiveShadows = true; this.parts.push(m); }
+    this._shadows();
     this.magnan = new Magnan(scene, terrain); // the berms, old tracks out and the sand blowing off the tops
     this.gone = false;
   }
@@ -126,6 +133,47 @@ export class Camp {
       stake(scene, parent, new Vector3(0, 0, zs * (L / 2 + 1.0)), metal);
     }
     for (const xs of [-1, 1]) for (const zs of [-0.8, 0, 0.8]) stake(scene, parent, new Vector3(xs * (W / 2 + 0.05), 0, zs), metal);
+  }
+
+  // Shadows (Gal: every object casts a proper shadow). The live shadow map only covers ~14 m around the tank, so
+  // the camp would lose its shadows the moment the tank drove off. The sun never moves and the camp only moves
+  // when something is knocked down, so the shadow is cast then: every part's shape projected along the sunlight
+  // onto the sand, crisp like real desert sun, as one mesh. The tank's own shadow still falls on the tent.
+  _shadows() {
+    if (this.gone) return;
+    if (this.shadow) this.shadow.dispose();
+    const shades = [];
+    for (const m of this.finals) {
+      if (m.material?.name === "campRope") continue;
+      const sh = projectShadow(this.scene, m, this.sun, this.terrain, this.banners.includes(m) ? this.bannerBase : null);
+      if (sh) shades.push(sh);
+    }
+    this.shadow = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0] || null;
+    if (this.shadow) { this.shadow.material = this.shadeMat; this.shadow.parent = this.root; this.shadow.isPickable = false; }
+  }
+
+  // the tower hits the sand: a low wave of poodra rolls out along it
+  _landed(it) {
+    const g = window.__game, len = it.height;
+    for (const k of [0.35, 0.7, 1]) {
+      const p = it.foot.add(it.dir.scale(len * k)); p.y = this.terrain.heightAt(p.x, p.z);
+      g?.weapons?.dustPuff?.(p, 1.3);
+    }
+    g?.sound?.impact?.(it.foot.add(it.dir.scale(len * 0.7)), false);
+    if (g?.weapons) g.weapons.shake = Math.max(g.weapons.shake, 0.25);
+  }
+
+  // shells: the weapons ask the camp like any other target
+  hitTest(a, b) { return this.gone ? null : this.breakables.hitTest(a, b); }
+  onHit(p, big, v) { if (!this.gone) this.breakables.onHit(p, big, v); }
+  onBlast(p, v) { if (!this.gone) this.breakables.onBlast(p, v); }
+
+  // the tank runs into things. Returns how much of its speed it loses
+  bump(state) {
+    if (this.gone) return 0;
+    const d = this.breakables.bump(state);
+    if (d) window.__game?.sound?.impact?.(state.pos, false);
+    return d;
   }
 
   _flag(scene, parent, metal, rope) {
@@ -184,6 +232,11 @@ export class Camp {
       return;
     }
     this.magnan.update(dt);
+    this.breakables.update(dt);
+    if (this.breakables.items.some((it) => it.state === "falling")) { // shadows follow a falling thing, a few times a second
+      this.shadeT = (this.shadeT || 0) + dt;
+      if (this.shadeT > 0.2) { this.shadeT = 0; this._shadows(); }
+    }
     // banner stirs in the steady desert wind: more at the free edge
     if ((this.frame = (this.frame || 0) + 1) % 2) return; // every other frame is plenty for a slow flutter
     const p = this.bannerBase, out = this.bannerOut || (this.bannerOut = new Float32Array(p.length));
@@ -193,7 +246,7 @@ export class Camp {
       out[i + 1] = u * u * 0.12 * Math.sin(this.t * 3.1 - u * 4 + p[i + 2] * 1.5) + u * 0.04 * Math.sin(this.t * 7.3 + p[i + 2] * 3);
       out[i + 2] = p[i + 2];
     }
-    this.banners[0].updateVerticesData("position", out);
+    if (this.breakables.items.find((it) => it.banner === this.banners[0])?.state === "up") this.banners[0].updateVerticesData("position", out);
     // the second flag flutters a beat behind the first
     const out2 = this.bannerOut2 || (this.bannerOut2 = new Float32Array(p.length));
     for (let i = 0; i < p.length; i += 3) {
@@ -201,7 +254,7 @@ export class Camp {
       out2[i] = p[i]; out2[i + 2] = p[i + 2];
       out2[i + 1] = u * u * 0.12 * Math.sin(t * 3.1 - u * 4 + p[i + 2] * 1.5) + u * 0.04 * Math.sin(t * 7.3 + p[i + 2] * 3);
     }
-    this.banners[1].updateVerticesData("position", out2);
+    if (this.breakables.items.find((it) => it.banner === this.banners[1])?.state === "up") this.banners[1].updateVerticesData("position", out2);
   }
 }
 

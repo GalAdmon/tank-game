@@ -251,7 +251,7 @@ const markers = new Markers(scene, camera, engine, canvas, terrain); window.__ga
 // first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
 markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
 const range = new FiringRange(scene, terrain, window.__game);
-weapons.targets.push(range);
+weapons.targets.push(range, camp);
 weapons.targets.push(spider);
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -306,6 +306,7 @@ scene.onBeforeRenderObservable.add(() => {
     const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
+    { const lose = camp.bump(state) + range.bump(state); if (lose) state.speed *= 1 - Math.min(0.8, lose); } // runs things down (Gal 2026-12-22)
   }
 
   // sit on the sand: sample under the front, back and both sides
