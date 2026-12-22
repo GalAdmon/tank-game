@@ -87,7 +87,9 @@ export class Breakables {
       // pushed away from the hull's middle, mostly along the way the tank is going
       const away = it.foot.subtract(st.pos); away.y = 0;
       // something tall and rooted (the tower) goes straight away from the ram; small things get flicked aside a bit too
-      const dir = it.solid ? fwd.clone() : fwd.scale(2).add(away.normalize()); dir.y = 0; dir.normalize();
+      // The tower (Gal 2026-12-22): the rammed legs are swept out the way the tank drives, snap at hull height,
+      // and with its feet knocked out from under it the tower tips the other way, back toward where the tank came from
+      const dir = it.solid ? fwd.scale(-1) : fwd.scale(2).add(away.normalize()); dir.y = 0; dir.normalize();
       this.break(it, dir, Math.abs(st.speed));
       drag = Math.max(drag, it.solid ? 1 : it.kind === "topple" ? 0.05 : 0.15); // ramming the tower stops the tank dead
     }
@@ -150,6 +152,10 @@ export class Breakables {
   update(dt) {
     const dirty = new Set();
     for (const it of this.items) {
+      if (it.state === "resting") { // lying on the tank: carries on down as soon as the tank gets out from under it
+        const next = this._fallMatrix(it, it.a + 0.03);
+        if (!this._onTank(it, next)) it.state = "falling"; else continue;
+      }
       if (it.state !== "falling") continue;
       it.t += dt;
       let M;
@@ -164,18 +170,10 @@ export class Breakables {
         // a stick hinged at its foot: a'' = (3g / 2h) sin a
         it.w += (3 * G / (2 * it.height)) * Math.sin(Math.max(0.04, it.a)) * dt;
         it.a = Math.min(it.maxTilt, it.a + it.w * dt);
-        let px = it.foot.x, py = it.foot.y, pz = it.foot.z, drop = 0;
-        if (it.hinge) { // hinge on the far side at the break line; the far legs fold too, so it settles onto the sand
-          px += it.dir.x * it.hinge.out; pz += it.dir.z * it.hinge.out; py += it.hinge.y;
-          // the far legs fold too: the hinge comes down onto the sand (pressed in only as deep as the tank's tracks)
-          const ground = this.terrain ? this.terrain.heightAt(px, pz) - SINK : it.foot.y;
-          drop = (py - ground) * Math.min(1, it.a / 0.9);
-        }
-        M = Matrix.Translation(-px, -py, -pz)
-          .multiply(Matrix.RotationAxis(it.axis, it.a))
-          .multiply(Matrix.Translation(px, py - drop, pz));
+        M = this._fallMatrix(it, it.a);
         // nothing goes through the sand: the moment any part would press in deeper than the tracks do, it has landed
-        if (this.terrain && it.a > 0.3 && this._digs(it, M)) { it.a = it.prevA; M = it.M; this._settle(it); }
+        if (it.solid && it.M && this._onTank(it, M)) { it.a = it.prevA; it.w = 0; M = it.M; it.state = "resting"; this._thud(it); }
+        else if (this.terrain && it.a > 0.3 && this._digs(it, M)) { it.a = it.prevA; M = it.M; this._settle(it); }
         else if (it.a >= it.maxTilt) this._settle(it);
         it.prevA = it.a;
       }
@@ -189,6 +187,43 @@ export class Breakables {
       if (b.liveNor) m.updateVerticesData("normal", b.liveNor);
       m.refreshBoundingInfo();
     }
+  }
+
+  _fallMatrix(it, a) {
+    let px = it.foot.x, py = it.foot.y, pz = it.foot.z, drop = 0;
+    if (it.hinge) { // hinge on the far side at the break line; the far legs fold too, so it settles onto the sand
+      px += it.dir.x * it.hinge.out; pz += it.dir.z * it.hinge.out; py += it.hinge.y;
+      // the hinge comes down onto the sand (pressed in only as deep as the tank's tracks)
+      const ground = this.terrain ? this.terrain.heightAt(px, pz) - SINK : it.foot.y;
+      drop = (py - ground) * Math.min(1, a / 0.9);
+    }
+    return Matrix.Translation(-px, -py, -pz).multiply(Matrix.RotationAxis(it.axis, a)).multiply(Matrix.Translation(px, py - drop, pz));
+  }
+
+  // would any of it (in pose M) be inside the tank's hull?
+  _onTank(it, M) {
+    const st = window.__game?.state; if (!st) return false;
+    const c = Math.cos(st.heading), s = Math.sin(st.heading), v = new Vector3();
+    for (const r of it.ranges) {
+      const b = r.mesh._breakBase, step = Math.max(1, Math.floor(r.count / 400));
+      for (let i = r.start; i < r.start + r.count; i += step) {
+        const j = i * 3;
+        if (b.pos[j + 1] < it.foot.y + 3.2) continue; // the low parts start right against the hull; it's the upper tower that comes down on it
+        Vector3.TransformCoordinatesFromFloatsToRef(b.pos[j], b.pos[j + 1], b.pos[j + 2], M, v);
+        if (v.y > st.y + 2.7) continue;
+        const dx = v.x - st.pos.x, dz = v.z - st.pos.z;
+        if (Math.abs(dx * c - dz * s) < 1.95 && Math.abs(dx * s + dz * c) < 4.9) return true;
+      }
+    }
+    return false;
+  }
+
+  _thud(it) {
+    const g = window.__game;
+    g?.sound?.impact?.(g.state.pos, false);
+    if (g?.weapons) g.weapons.shake = Math.max(g.weapons.shake, 0.35);
+    g?.haptic?.(); // the steel comes down on the hull
+    this.onSettled?.(it); // re-cast the shadows for the leaning pose
   }
 
   _digs(it, M) {

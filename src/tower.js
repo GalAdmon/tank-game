@@ -80,10 +80,16 @@ export function buildTower(scene, parent) {
 
   // ---------- caged ladder up the front face, from the sand to a hatch in the floor
   const lb = new Vector3(0, 0, FOOT + 0.25), lt = new Vector3(0, H, TOP + 0.2);
-  for (const sx of [-0.3, 0.3]) beam(lb.add(new Vector3(sx, 0, 0)), lt.add(new Vector3(sx, 0, 0)), 0.05);
+  // the ladder breaks at the same line as the legs: its foot stays standing in the sand with the leg stubs
+  const lbk = lb.add(lt.subtract(lb).scale(BREAK / H));
+  for (const sx of [-0.3, 0.3]) {
+    beam(lb.add(new Vector3(sx, 0, 0)), lbk.add(new Vector3(sx, 0, 0)), 0.05).metadata = { stub: 4 };
+    beam(lbk.add(new Vector3(sx, 0, 0)), lt.add(new Vector3(sx, 0, 0)), 0.05);
+  }
   for (let y = 0.3; y < H; y += 0.33) {
     const k = y / H, z = lb.z + (lt.z - lb.z) * k;
-    beam(new Vector3(-0.3, y, z), new Vector3(0.3, y, z), 0.03);
+    const r = beam(new Vector3(-0.3, y, z), new Vector3(0.3, y, z), 0.03);
+    if (y < BREAK) r.metadata = { stub: 4 };
   }
   for (let y = 2.2; y < H; y += 0.9) { // cage hoops behind the climber
     const k = y / H, z = lb.z + (lt.z - lb.z) * k;
