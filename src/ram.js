@@ -45,6 +45,12 @@ export class Ram {
       }
     }
 
+    // nothing for the barrel to hit unless it moves and something stands within its reach (saves work on phones)
+    const moving = Math.abs(this.spin) > 0.15 || Math.abs(st.speed) > 1, close = (x, z, r) => (x - st.pos.x) ** 2 + (z - st.pos.z) ** 2 < r * r;
+    const poles = this._near || (this._near = []); poles.length = 0;
+    if (moving) for (const br of this.wreckables()) for (const it of br.items) if (it.state === "up" && !it.solid && it.kind === "topple" && close(it.foot.x, it.foot.z, 10)) poles.push([br, it]);
+    if (!moving || (!poles.length && !(live && close(sp.pos.x, sp.pos.z, 22)))) return;
+
     // the barrel, breech to muzzle
     const a = w._gunWorld(new Vector3(0, 0.35, 0.6)), b = w._gunWorld(w.muzzle);
     const tipV = (t) => { // how fast that point of the barrel moves over the ground
@@ -65,8 +71,7 @@ export class Ram {
         break;
       }
     }
-    for (const br of this.wreckables()) for (const it of br.items) { // poles and boards the barrel can reach
-      if (it.state !== "up" || it.solid || it.kind !== "topple" || (it.foot.x - st.pos.x) ** 2 + (it.foot.z - st.pos.z) ** 2 > 100) continue;
+    for (const [br, it] of poles) { // poles and boards the barrel can reach
       const top = it.foot.y + (it.target ? 3.1 : it.height), c = new Vector3(it.foot.x, 0, it.foot.z);
       const h = segDist(new Vector3(a.x, 0, a.z), new Vector3(b.x, 0, b.z), c), y = a.y + (b.y - a.y) * h.t;
       if (h.d > it.radius + 0.15 || y > top) continue;
