@@ -20,6 +20,14 @@ export const CREDITS = [
     changes: "Compressed; wheels, tracks and turret split so they move; repainted Sinai grey with dust; added chains, mud flaps with markings, chevron, tow cables and tied antennas.",
   },
   {
+    what: "Heavy chain rattle (chains hanging on the turret)",
+    by: "lepainmaudit, via Freesound",
+    source: "https://freesound.org/s/791907/",
+    license: "TO CHECK: Freesound sound, licence not confirmed yet (could be CC0, CC BY or CC BY-NC)", licenseUrl: "https://freesound.org/help/faq/#licenses",
+    why: "Freesound sounds carry a Creative Commons licence; CC BY needs this credit, CC BY-NC would rule out a paid game. Check the licence on the sound's page before sharing the game.",
+    changes: "Trimmed, low rumble cut, volume evened out; short random pieces play quietly only while the chains swing.",
+  },
+  {
     what: "Driving tank engine sound",
     by: "freesound_community, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (driving tank engine, #88503)",

@@ -423,7 +423,7 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = Object.assign(spider.game, { scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
+window.__game = Object.assign(spider.game, { chains, scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
   hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
 initSound(window.__game);
 initRadio(window.__game);

@@ -7,6 +7,7 @@ import reloadRecUrl from "./assets/cannon-reload.mp3?inline";
 import mgRecUrl from "./assets/mg-shot.mp3?inline";
 import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
 import turretRecUrl from "./assets/tank-turret.mp3?inline";
+import chainRecUrl from "./assets/tank-chains.mp3?inline"; // Gal's heavy chain rattle (freesound, lepainmaudit), trimmed and evened out
 import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
 import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
 import spiderBiteUrl from "./assets/spider-bite.mp3?inline"; // Gal's Pixabay swing whoosh metal hit (floraphonic), spider striking the tank
@@ -240,7 +241,7 @@ export function initSound(game) {
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
-    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite");
+    oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -507,7 +508,7 @@ export function initSound(game) {
     if (usingRec) play(S.startRec, { dest: S.master, gain: 0.9, send: 0.15 });
   };
   let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0, turWasMoving = false;
-  let jolt = 0;
+  let jolt = 0; let chainWait = 0;
   const nextHit = [null, null];
   const keyDown = (...c) => c.some((k) => game.keys?.has(k));
 
@@ -637,7 +638,20 @@ export function initSound(game) {
     const bump = Math.abs(st.pitch - prevPitch) / dt + Math.abs(st.roll - prevRoll) / dt; prevPitch = st.pitch; prevRoll = st.roll;
     jolt += (bump * 0.6 + Math.abs(acc) * 0.04 + sp * 0.25) * dt * 4;
     jolt *= Math.exp(-dt * 2);
-    // (the chain jingle is switched off: Gal found it sounded like bamboo wind chimes)
+    // Gal's chain recording (2026-12-22): only while the chains really swing, short pieces of the rattle,
+    // kept well under the engine and tracks so it never turns into a constant jingle
+    const swing = window.__game?.chains?.swing || 0;
+    chainWait -= dt;
+    if (S.chainRec && chainWait <= 0 && swing > 0.6) { // steady cruising sways them ~0.5: no sound then
+      const len = rnd(0.35, 0.8), off = rnd(0, S.chainRec.duration - len), at = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = S.chainRec; src.playbackRate.value = rnd(0.92, 1.08);
+      const g = ctx.createGain(), pn = ctx.createStereoPanner(); pn.pan.value = rnd(-0.35, 0.35);
+      const vol = clamp((swing - 0.6) * 0.06, 0.015, 0.07) * near;
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.04); g.gain.setValueAtTime(vol, at + len - 0.12); g.gain.linearRampToValueAtTime(0, at + len);
+      src.connect(g).connect(pn).connect(S.vehicle); src.start(at, off, len + 0.05);
+      chainWait = len * rnd(0.7, 1.3);
+    }
+    // (the old synthesized chain jingle stays off: Gal found it sounded like bamboo wind chimes)
     if (false && Math.random() < clamp(jolt * 0.06, 0, 0.5)) {
       play(S.jingles[Math.floor(rnd(0, S.jingles.length))], { gain: clamp(0.05 + jolt * 0.02, 0.05, 0.14) * near, pan: rnd(-0.4, 0.4), rate: rnd(0.9, 1.1) });
       jolt *= 0.6;

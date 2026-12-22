@@ -149,6 +149,9 @@ export class Chains {
     });
     this.link.thinInstanceBufferUpdated("matrix");
     this.ball.thinInstanceBufferUpdated("matrix");
+    // how hard the chains are swinging (rad/s, averaged): the sound plays the rattle only while they really swing
+    let sw = 0; for (const ch of this.chains) sw += Math.abs(ch.ax.v) + Math.abs(ch.az.v);
+    this.swing = sw / this.chains.length;
   }
 }
 
