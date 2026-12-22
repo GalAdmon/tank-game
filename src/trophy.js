@@ -10,7 +10,7 @@ import { smokePS, keepTexture } from "./weapons.js";
 import { Q } from "./quality.js";
 
 export const CHARGES = 3;
-const GAP = 1.5, RELOAD = 9, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
+const GAP = 1.5, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
 const SLEW = 11; // rad/s
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };

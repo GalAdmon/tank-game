@@ -33,11 +33,13 @@ export class Learn {
     if (document.body.classList.contains("lobby")) { this.el.classList.remove("on"); this.left = 0; return; }
     for (const q of this.queue) q.age += dt;
     this.queue = this.queue.filter((q) => q.age < (q.e === "mortar" ? 60 : 7)); // its moment has passed: it gets another chance next time
+    // something is on the tank right now: that can't wait for a calmer hint to finish
+    if (this.left > 0 && this.queue.some((q) => HINTS[q.e][2] === 4) && this.level < 4) { this.el.classList.remove("on"); this.left = 0; this.gap = 0.35; }
     if (this.left > 0) { if ((this.left -= dt) <= 0) { this.el.classList.remove("on"); this.gap = 1.2; } return; }
     if ((this.gap -= dt) > 0 || !this.queue.length) return;
     this.queue.sort((a, b) => HINTS[b.e][2] - HINTS[a.e][2]);
     const { e } = this.queue.shift();
-    this.seen.add(e); this._save();
+    this.seen.add(e); this._save(); this.level = HINTS[e][2];
     this.el.textContent = HINTS[e][0]; this.el.classList.add("on"); this.left = HINTS[e][1];
   }
 }

@@ -42,11 +42,21 @@ function buildMesh(scene) {
   const v = (x, y, z, c, leg = [0, 0, 0]) => { P.push(x, y, z); C.push(c[0], c[1], c[2], 1); L.push(...leg); return P.length / 3 - 1; };
   const mix = (a, b, t) => a.map((x, i) => x + (b[i] - x) * t);
   const SAND = [0.9, 0.78, 0.56], PALE = [0.97, 0.88, 0.7], HEAD = [0.84, 0.62, 0.37], ABD = [0.55, 0.48, 0.41], SIDE = [0.84, 0.74, 0.58], DARK = [0.2, 0.09, 0.05];
+  const DUST = [0.86, 0.78, 0.63], HAIR = [0.34, 0.24, 0.14], hairs = [];
+  // poodra settles on whatever faces up, in uneven patches
+  const dusty = (c, up, x, z) => mix(c, DUST, clamp(up * 0.55 + 0.25 * Math.sin(x * 31 + z * 17) * Math.cos(z * 23 - x * 11), 0, 0.7));
+  // a bristle: one thin sliver, seen from both sides
+  const hair = (at, dir, len, w = 0.007, lg = [0, 0, 0]) => {
+    const px = Math.abs(dir[2]) > 0.7 ? [w, 0, 0] : [0, 0, w], a = v(at[0] - px[0], at[1], at[2] - px[2], HAIR, lg), b = v(at[0] + px[0], at[1], at[2] + px[2], HAIR, lg);
+    const t = v(at[0] + dir[0] * len, at[1] + dir[1] * len, at[2] + dir[2] * len, mix(HAIR, PALE, 0.5), lg);
+    I.push(a, b, t, a, t, b); hairs.push([a, dir], [b, dir], [t, dir]);
+  };
+  let seed = 7; const rs = () => ((seed = (seed * 16807) % 2147483647) / 2147483647); // same coat every time
   const blob = (c, r, nu, nv, col) => {
     const base = P.length / 3;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       const th = (i / nu) * Math.PI * 2, ph = (j / nv) * Math.PI, n = [Math.cos(th) * Math.sin(ph), Math.sin(th) * Math.sin(ph), -Math.cos(ph)];
-      v(c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2], col(n, j / nv));
+      v(c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2], r[1] > 0.05 ? dusty(col(n, j / nv), n[1], n[0] + c[0], n[2] + c[2]) : col(n, j / nv));
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = base + j * (nu + 1) + i, b = a + 1, d = a + nu + 1; I.push(a, d, b, b, d, d + 1); }
   };
@@ -57,14 +67,22 @@ function buildMesh(scene) {
     blob([s * 0.035, 0.535, 0.34], [0.03, 0.03, 0.03], 5, 4, () => [0.02, 0.02, 0.02]); // eyes
     blob([s * 0.085, 0.37, 0.5], [0.08, 0.1, 0.2], 7, 7, (n, t) => mix(PALE, DARK, clamp((t - 0.72) / 0.28, 0, 1))); // jaws, dark at the tips
   }
+  const coat = (c, r, n, len, back) => { for (let i = 0; i < n; i++) { // hair standing off the body, swept back
+    const th = rs() * Math.PI * 1.5 - Math.PI * 0.25, z = rs() * 1.8 - 0.9, q = Math.sqrt(1 - z * z), d = [Math.cos(th) * q, Math.sin(th) * q, z];
+    const at = d.map((x, k) => c[k] + x * r[k] * 0.98), dir = [d[0], d[1] + 0.2, d[2] - back], l = Math.hypot(...dir); hair(at, dir.map((x) => x / l), len * (0.6 + rs() * 0.8)); } };
+  coat([0, 0.36, -0.42], [0.2, 0.17, 0.4], 70, 0.11, 0.7); coat([0, 0.38, 0.12], [0.17, 0.14, 0.24], 30, 0.09, 0.3);
   // legs: a bent tube, hip -> knee -> foot. phase gives the alternating gait
   const leg = (hip, knee, foot, r, phase, side, move) => {
     const pts = [hip, knee, foot], N = 5, rows = [];
     for (let k = 0; k <= 4; k++) {
       const u = k / 4, a = u < 0.5 ? pts[0] : pts[1], b = u < 0.5 ? pts[1] : pts[2], t = u < 0.5 ? u * 2 : (u - 0.5) * 2;
       const c = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t), rr = r * (1 - 0.65 * u), row = [];
-      for (let i = 0; i <= N; i++) { const th = (i / N) * Math.PI * 2; row.push(v(c[0], c[1] + Math.cos(th) * rr, c[2] + Math.sin(th) * rr * 1.1, mix(SAND, PALE, u), [phase, u * move, side])); }
+      for (let i = 0; i <= N; i++) { const th = (i / N) * Math.PI * 2; row.push(v(c[0], c[1] + Math.cos(th) * rr, c[2] + Math.sin(th) * rr * 1.1, dusty(mix(mix(SAND, PALE, u), [0.5, 0.34, 0.18], Math.max(0, 1 - Math.abs(u - 0.5) * 7) * 0.5), Math.cos(th) * 0.8, c[0], c[2]), [phase, u * move, side])); }
       rows.push(row);
+    }
+    for (let i = 0; i < 14; i++) { // long bristles standing out from the legs, as on the mother
+      const u = 0.12 + rs() * 0.8, a = u < 0.5 ? hip : knee, b = u < 0.5 ? knee : foot, t = u < 0.5 ? u * 2 : (u - 0.5) * 2, th = rs() * Math.PI * 2;
+      const at = [0, 1, 2].map((k) => a[k] + (b[k] - a[k]) * t), dir = [side * 0.35, Math.cos(th), Math.sin(th)], l = Math.hypot(...dir); hair(at, dir.map((x) => x / l), 0.09 + rs() * 0.09, 0.006, [phase, u * move, side]);
     }
     for (let k = 0; k < 4; k++) for (let i = 0; i < N; i++) { const a = rows[k][i], b = rows[k][i + 1], c = rows[k + 1][i], d = rows[k + 1][i + 1]; I.push(a, c, b, b, c, d); }
   };
@@ -74,6 +92,7 @@ function buildMesh(scene) {
       leg([s * 0.12, 0.36, hz], [s * kx * 0.62, 0.62, (hz + fz) / 2], [s * kx, 0.0, fz], 0.038, ((i % 2) ^ (s > 0 ? 1 : 0)) * 0.5 + i * 0.06, s, 1));
   }
   const N = []; VertexData.ComputeNormals(P, I, N);
+  for (const [i, d] of hairs) { N[i * 3] = d[0] * 0.5; N[i * 3 + 1] = 0.8; N[i * 3 + 2] = d[2] * 0.5; }
   const m = new Mesh("brood", scene), vd = new VertexData(); vd.positions = P; vd.indices = I; vd.normals = N; vd.colors = C; vd.applyToMesh(m);
   m.setVerticesData("leg", L, false, 3);
   return m;

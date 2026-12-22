@@ -462,6 +462,7 @@ window.__game = Object.assign(spider.game, { chains, scene, tank, state, terrain
   hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
 tank.root.computeWorldMatrix(true);
 brood = G.brood = new Brood(scene, terrain, tank, weapons, G);
+shadowGen.addShadowCaster(brood.mesh, false);
 weapons.targets.push(brood);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
