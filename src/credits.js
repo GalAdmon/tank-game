@@ -23,8 +23,8 @@ export const CREDITS = [
     what: "Heavy chain rattle (chains hanging on the turret)",
     by: "lepainmaudit, via Freesound",
     source: "https://freesound.org/s/791907/",
-    license: "TO CHECK: Freesound sound, licence not confirmed yet (could be CC0, CC BY or CC BY-NC)", licenseUrl: "https://freesound.org/help/faq/#licenses",
-    why: "Freesound sounds carry a Creative Commons licence; CC BY needs this credit, CC BY-NC would rule out a paid game. Check the licence on the sound's page before sharing the game.",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
     changes: "Trimmed, low rumble cut, volume evened out; short random pieces play quietly only while the chains swing.",
   },
   {
