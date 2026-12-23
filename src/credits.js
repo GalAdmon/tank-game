@@ -140,6 +140,14 @@ export const CREDITS = [
     changes: "One single shot cut out (no voice in it), repeated for every round.",
   },
   {
+    what: "Ability sounds: ramming, mortar tube, mortar hatch, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning",
+    by: "Wyzowl (SFX Kit 1.0.0)",
+    source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
+    license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0: free for any use, no credit needed. Named here so we know where they came from.",
+    changes: "Nine sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
+  },
+  {
     what: "Babylon.js 3D engine and model loader",
     by: "Babylon.js contributors (Microsoft)",
     source: "https://github.com/BabylonJS/Babylon.js",
@@ -167,7 +175,7 @@ export const CREDITS = [
     source: "https://game-icons.net (via the npm package @iconify-json/game-icons)",
     license: "CC BY 3.0", licenseUrl: "https://creativecommons.org/licenses/by/3.0/",
     why: "CC BY: the icon authors must be named.",
-    changes: "Recoloured. (The cannon-shell and machine-gun icons are our own drawings, so they need no credit.)",
+    changes: "Recoloured. (The cannon-shell and machine-gun icons are our own drawings, so they need no credit. The mortar icon is ours too, traced from a public-domain U.S. Army National Guard photo by Sgt. Ana-Grace Catoe: flickr.com/photos/scguard/54671502714.)",
   },
   
   {

@@ -7,6 +7,7 @@
 //  - dark see-through buttons with icons and round counts
 // No map, score, timer or health bars: there are no enemies yet, and a map would break the endless desert.
 import { ICONS } from "./icons.js";
+import { MORTAR_RELOAD } from "./mortar.js";
 
 const RING = 2 * Math.PI * 25; // circumference of the reload arc (r = 25 in a 56 box)
 
@@ -44,9 +45,14 @@ export class Hud {
       <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg>
       <span id="dialSpeed"><b>0</b> קמ״ש</span></div>`);
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret"); this.spd = this.dial.querySelector("b");
+    // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
+    // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
+    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><circle r="9"/><path d="M-10 -15L0 -28L10 -15Z"/></svg>
+      <span><b></b><i></i></span>${ICONS.trophy}</button>`);
+    this.alertT = this.alert.querySelector("b"); this.alertS = this.alert.querySelector("i"); this.where = this.alert.querySelector(".where path");
     // icons and counters on the phone buttons
     this.btn = {};
-    for (const [id, icon] of [["btnFire", "shell"], ["btnMg", "mg"], ["btnSmoke", "smoke"]]) {
+    for (const [id, icon] of [["btnFire", "shell"], ["btnMg", "mg"], ["btnSmoke", "smoke"], ["btnMortar", "mortar"], ["btnSpin", "spin"]]) {
       const b = document.getElementById(id);
       b.innerHTML = `<svg class="rl" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25"/></svg>${ICONS[icon]}<span class="n"></span>`;
       b.querySelector(".rl circle").style.strokeDasharray = `${RING} ${RING}`;
@@ -68,12 +74,13 @@ export class Hud {
   }
 
   // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
-  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles }) {
+  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin }) {
     const show = (node, p) => {
       node.style.opacity = p ? 1 : 0;
       if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
     };
-    show(this.aim, view); show(this.gun, gun);
+    const away = mortar.aiming || spin.active; // the gun's sight steps aside for the mortar's circle, and while the turret spins
+    show(this.aim, away ? null : view); show(this.gun, away ? null : gun);
     const hp = gun || view;
     if (performance.now() - this.hitT < 700 && hp) this.hit.style.transform = `translate(${hp.x.toFixed(1)}px, ${hp.y.toFixed(1)}px)`;
     // Blur from how fast each sight sweeps across the world (the view sight stays mid-screen while the world
@@ -112,9 +119,23 @@ export class Hud {
     this._set("nf", f.n, "textContent", String(w.ready + w.stowed)); // one total
     this._set("ns", s.n, "textContent", String(w.smoke));
 
+    // mortar: hidden until it has been unlocked
+    const o = this.btn.btnMortar;
+    if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
+    fill(o, mortar.reload > 0, 1 - mortar.reload / MORTAR_RELOAD);
+    fill(this.btn.btnSpin, !spin.ready, spin.loading);
+    const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
+    if (this.last.al !== al) {
+      this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
+      const [t, u] = { lock: ["ננעלו עליכם!", "לחצו: מעיל רוח"], armed: ["מעיל רוח", "מיירט…"], empty: ["ננעלו עליכם!", "מעיל רוח נטען. זוזו!"] }[al] || ["", ""];
+      if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
+    }
+    if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
+    if (this.last.sl !== slowed) { this.last.sl = slowed; this.turG.classList.toggle("slow", slowed); }
+
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.mgOverheat ? "מתקרר" : Math.round(w.mgHeat * 100) + "%"} · <b>עשן</b> ${w.smoke}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.mgOverheat ? "מתקרר" : Math.round(w.mgHeat * 100) + "%"} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.reload > 0 ? "נטענת" : "מוכנה"}` : ""}`);
   }
 }
