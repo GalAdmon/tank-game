@@ -1,21 +1,25 @@
 // The 60 mm mortar. In a Merkava it is loaded and fired from inside, through a slot in the turret roof to the left of
 // the main gun (our model has the slot). Its bomb goes up and over: it reaches behind berms and firing ramps where
 // the flat-shooting main gun can't.
-// Hold the button: a ring on the sand shows where the bomb will land. Let go: it fires.
+// Hold the button: the gun's sight gives way to a circle on the sand, tied to the tank by the arc the bomb will fly.
+// Slide the finger: the circle moves. Let go: it fires (Gal 2026-12-23).
 import { Vector3, Color3, Color4, MeshBuilder, Mesh, PBRMaterial, TransformNode, Quaternion, ParticleSystem } from "@babylonjs/core";
 import { smokePS } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const G = 9.81;
-export const MORTAR_ROUNDS = 12, MORTAR_RELOAD = 3.5;
+export const MORTAR_RELOAD = 6; // s: about ten bombs a minute by hand, a real crew's pace. No limit on bombs for now (Gal)
 const MIN = 22, MAX = 180; // m. The real one reaches 2,700 m; the dust hides anything past ~200
+const YAW_PX = 0.0042, DIST_PX = 0.011; // how the circle follows the finger: rad per pixel sideways, share of the distance per pixel up or down
+const PAN_AT = 0.45, SIDE = 0.72; // rad off the middle of the screen where the view starts to turn after the circle, and the furthest it goes
+const flight = (d) => 2.3 + d / 85; // s in the air
 export const MORTAR_BLAST = 9; // m
 const SLOT = new Vector3(0.83, 0.62, 0.98), UP = 0.5; // the tube's rest place under the slot, and how far it rises (turret space)
 
 export class Mortar {
   constructor(scene, tank, terrain, weapons, game) {
     Object.assign(this, { scene, tank, terrain, weapons, game });
-    this.rounds = MORTAR_ROUNDS; this.reload = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
+    this.reload = 0; this.side = 0; this.dist = 60; this.view = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
     this.target = new Vector3();
     // the tube: thin steel, painted like the turret, open at the top
     const mat = new PBRMaterial("mortarMat", scene);
@@ -32,46 +36,69 @@ export class Mortar {
     // where it will land: a ring round the spot, drawn on the screen with the same thin green line as the sights
     // (a ring lying on the sand is seen almost edge-on from the tank and disappears past ~40 m)
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.svg.id = "mortarRing";
-    this.path = document.createElementNS("http://www.w3.org/2000/svg", "path"); this.svg.appendChild(this.path); document.body.appendChild(this.svg);
+    const line = (cls) => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("class", cls); this.svg.appendChild(p); return p; };
+    this.path = line("spot"); this.arc = line("arc"); document.body.appendChild(this.svg);
     this._p = new Vector3();
   }
 
-  canFire() { return this.unlocked && this.rounds > 0 && this.reload <= 0 && !this.queue; }
-  hold() { if (this.unlocked && this.rounds > 0) { this.aiming = true; if (this.canFire()) this.game.sound?.latch?.(1); } }
+  hold() {
+    if (!this.unlocked || this.aiming) return;
+    this.aiming = true; this.queue = null; this.start = true; this.side = 0; this.game.sound?.latch?.(1);
+  }
+  // the finger slid this many pixels while holding
+  drag(dx, dy) {
+    if (!this.aiming) return;
+    this.side = Math.max(-SIDE, Math.min(SIDE, this.side - dx * YAW_PX));
+    this.dist = Math.max(MIN, Math.min(MAX, this.dist * Math.exp(-dy * DIST_PX)));
+  }
   release() {
     if (!this.aiming) return false;
     this.aiming = false;
-    if (!this.canFire()) return false;
-    this.queue = { at: this.target.clone() }; // goes off as soon as the tube is up
+    this.queue = { at: this.target.clone() }; // goes off as soon as the tube is up and loaded
     return true;
   }
+  cancel() { this.aiming = false; this.queue = null; }
 
-  // Where it is aimed: under the sight, but measured on open ground, so a berm or ramp in front doesn't shorten it.
-  _aim(want, wantYaw, wantGun) {
-    const st = this.game.state, yaw = st.heading + wantYaw;
-    const down = Math.tan(Math.max(1e-3, -(wantGun - (st.pitch * Math.cos(wantYaw) - st.roll * Math.sin(wantYaw)))));
-    let d = Math.max(MIN, Math.min(MAX, 2.45 / down));
-    if (want?.onTarget) d = Math.max(8, Math.min(MAX, Math.hypot(want.x - st.pos.x, want.z - st.pos.z))); // the sight rests on something: drop it there
-    const x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d;
+  // The circle starts where the sight was (measured on open ground, so a berm or ramp in front doesn't shorten it), then
+  // it is the finger's: so far to the side of the middle of the screen, so far away.
+  _aim(dt, want, wantYaw, wantGun) {
+    const st = this.game.state, view = this.game.view;
+    if (this.start) {
+      this.start = false;
+      const down = Math.tan(Math.max(1e-3, -(wantGun - (st.pitch * Math.cos(wantYaw) - st.roll * Math.sin(wantYaw)))));
+      this.dist = Math.max(MIN, Math.min(120, want?.onTarget ? Math.hypot(want.x - st.pos.x, want.z - st.pos.z) : 2.45 / down));
+    }
+    const over = Math.abs(this.side) - PAN_AT; // held out at the side: the view turns after it, so any direction can be reached
+    if (over > 0) view.yaw += Math.sign(this.side) * over * 3.2 * dt;
+    const yaw = view.yaw + this.side, x = st.pos.x + Math.sin(yaw) * this.dist, z = st.pos.z + Math.cos(yaw) * this.dist;
     this.target.set(x, this.terrain.heightAt(x, z), z);
   }
 
-  _drawRing(c, r, dim, toScreen) {
-    const N = 40, p = this._p; let d = "", ok = true;
-    for (let i = 0; i < N && ok; i++) {
+  _spot(c, r, toScreen) {
+    const N = 40, p = this._p; let d = "";
+    for (let i = 0; i < N; i++) {
       const a = (i / N) * Math.PI * 2, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
-      const s = toScreen(p.set(x, this.terrain.heightAt(x, z) + 0.1, z)); if (!s) ok = false; else d += `${i ? "L" : "M"}${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
+      const s = toScreen(p.set(x, this.terrain.heightAt(x, z) + 0.1, z)); if (!s) return "";
+      d += `${i ? "L" : "M"}${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
     }
-    const m = ok && toScreen(p.set(c.x, c.y + 0.1, c.z));
-    if (m) d += `ZM${(m.x - 5).toFixed(1)} ${(m.y - 15).toFixed(1)}L${m.x.toFixed(1)} ${(m.y - 9).toFixed(1)}L${(m.x + 5).toFixed(1)} ${(m.y - 15).toFixed(1)}`; // a small "down here" mark over the middle
-    this.path.setAttribute("d", ok ? d : ""); this.svg.style.opacity = dim ? 0.4 : 1;
+    return d + "Z";
   }
 
+  // the way the bomb will go, from the tube to the middle of the circle: the very sum _launch uses
+  _path(at, toScreen) {
+    const m = this._mouth(), T = flight(Math.hypot(at.x - m.x, at.z - m.z)), vy = (at.y - m.y + 0.5 * G * T * T) / T, p = this._p, N = 36; let d = "";
+    for (let i = 0; i <= N; i++) {
+      const t = (i / N) * T, s = toScreen(p.set(m.x + (at.x - m.x) * (i / N), m.y + vy * t - 0.5 * G * t * t, m.z + (at.z - m.z) * (i / N)));
+      if (s) d += `${d ? "L" : "M"}${s.x.toFixed(1)} ${s.y.toFixed(1)}`;
+    }
+    return d;
+  }
+  _mouth() { this.node.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(0, 0.52, 0), this.node.getWorldMatrix()); }
+
   _launch(at) {
-    this.queue = null; this.rounds--; this.reload = MORTAR_RELOAD;
-    this.node.computeWorldMatrix(true);
-    const wm = this.node.getWorldMatrix(), m = Vector3.TransformCoordinates(new Vector3(0, 0.52, 0), wm);
-    const d = Math.hypot(at.x - m.x, at.z - m.z), T = 2.3 + d / 85;
+    this.queue = null; this.reload = MORTAR_RELOAD;
+    const m = this._mouth();
+    const d = Math.hypot(at.x - m.x, at.z - m.z), T = flight(d);
     const v = new Vector3((at.x - m.x) / T, (at.y - m.y + 0.5 * G * T * T) / T, (at.z - m.z) / T);
     this.shots.push({ p: m.clone(), v, t: 0, T, at });
     const w = this.weapons;
@@ -88,7 +115,8 @@ export class Mortar {
 
   update(dt, want, wantYaw, wantGun, toScreen) {
     this.reload = Math.max(0, this.reload - dt); this.up = Math.max(0, this.up - dt);
-    if (this.aiming) this._aim(want, wantYaw, wantGun);
+    if (this.aiming) this._aim(dt, want, wantYaw, wantGun);
+    this.view += ((this.aiming ? 1 : 0) - this.view) * (1 - Math.exp(-dt * 7)); // the camera lifts a little while aiming (main.js)
     const out = this.aiming || this.queue || this.up > 0;
     if (out || this.rise > 0) {
       this.rise = Math.max(0, Math.min(1, this.rise + (out ? dt / 0.22 : -dt / 0.5)));
@@ -96,7 +124,7 @@ export class Mortar {
       this.node.position.y = SLOT.y + UP * e;
       this.tube.setEnabled(this.rise > 0);
     }
-    if (this.queue && this.rise >= 1) this._launch(this.queue.at);
+    if (this.queue && this.rise >= 1 && this.reload <= 0) this._launch(this.queue.at);
     // the ring: while aiming at the aim point, afterwards closing in on the spot as the bomb comes down
     const s = this.shots[this.shots.length - 1];
     const show = this.aiming || this.queue || s;
@@ -104,7 +132,8 @@ export class Mortar {
     if (show) {
       const c = this.aiming ? this.target : this.queue ? this.queue.at : s.at;
       const r = this.aiming || this.queue || !s ? MORTAR_BLAST * 0.55 : MORTAR_BLAST * 0.55 * Math.max(0.15, 1 - s.t / s.T);
-      this._drawRing(c, r, this.aiming && !this.canFire(), toScreen);
+      this.path.setAttribute("d", this._spot(c, r, toScreen));
+      this.arc.setAttribute("d", this.aiming || this.queue ? this._path(c, toScreen) : "");
     }
     for (const b of this.shots.slice()) {
       b.t += dt; b.v.y -= G * dt; b.p.addInPlace(b.v.scale(dt));

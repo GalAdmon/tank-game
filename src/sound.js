@@ -21,6 +21,9 @@ import boomRecUrl from "./assets/trophy-boom.mp3?inline";
 import latchRecUrl from "./assets/mortar-latch.mp3?inline";
 import launcherRecUrl from "./assets/launcher-turn.mp3?inline";
 import swingRecUrl from "./assets/barrel-swing.mp3?inline";
+import spinRecUrl from "./assets/spin-whoosh.mp3?inline"; // turret spin: rush of air
+import whirrRecUrl from "./assets/spin-whirr.mp3?inline"; // turret spin: whirring up and down
+import lockRecUrl from "./assets/lock-buzz.mp3?inline"; // two short low buzzes: something has locked on
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -252,7 +255,7 @@ export function initSound(game) {
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
-    oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec");
+    oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -554,6 +557,20 @@ export function initSound(game) {
     if (S.thumpRec) play(S.thumpRec, { at: ctx.currentTime + 0.05, dest: S.weapons, gain: 0.5 * v, rate: 1.25, lowpass: 1400 });
     jolt += v;
   };
+  api.spin = () => { // the turret whipping right round (spin.js): the motor whirrs up, a big rush of air at mid-turn, then it stops dead
+    if (!S) return; const t = ctx.currentTime;
+    if (S.whirrRec) play(S.whirrRec, { at: t, dest: S.weapons, gain: 0.45, rate: 1.1, lowpass: 3500 });
+    if (S.spinRec) play(S.spinRec, { at: t + 0.08, dest: S.weapons, gain: 0.95, rate: 1.05, send: 0.15 });
+    if (S.latchRec) play(S.latchRec, { at: t + 0.92, dest: S.weapons, gain: 0.55, rate: 0.55, lowpass: 1400 });
+    jolt += 1;
+  };
+  api.spinHit = (v = 1) => { // six metres of steel barrel landing
+    if (!S) return;
+    if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.85 * v, rate: 1.1, lowpass: 1600 });
+    if (S.ramRec) play(S.ramRec, { dest: S.weapons, gain: 0.5 * v, rate: 1.25, lowpass: 3500 });
+    jolt += 2 * v;
+  };
+  api.locked = () => { if (S?.lockRec) for (const d of [0, 0.42]) play(S.lockRec, { at: ctx.currentTime + d, dest: S.weapons, gain: 0.5, lowpass: 2600 }); };
   api.spit = (p) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.7 * f.k, rate: 0.55, lowpass: f.lp }); if (S.spiderRec) play(S.spiderRec, { at: f.at, dest: S.weapons, gain: 0.3 * f.k, rate: 1.5, lowpass: f.lp }).stop(f.at + 0.45); };
   api.splat = (p, v = 1) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.6 * v * f.k, rate: rnd(0.75, 1.1), lowpass: f.lp }); };
   let cryNext = 0;

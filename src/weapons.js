@@ -229,7 +229,7 @@ export class Weapons {
   //   3. the shell spirals out through the dust wall, opening a tunnel that slowly closes behind it
   // (A real Merkava fires instantly, and its fin-stabilised round spins only slowly. Kept dramatic on purpose.)
   fire() {
-    if (!this.canFire() || this.charge) return false;
+    if (!this.canFire() || this.charge || this.held?.()) return false; // held: the turret is spinning
     this.charge = { t: 0, dur: CHARGE };
     this.hull.target = 0.06; // lean in
     this._suckIn();

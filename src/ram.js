@@ -57,6 +57,7 @@ export class Ram {
       const p = a.add(b.subtract(a).scale(t)), rx = p.x - st.pos.x, rz = p.z - st.pos.z;
       return new Vector3(rz * this.spin + Math.sin(st.heading) * st.speed, 0, -rx * this.spin + Math.cos(st.heading) * st.speed);
     };
+    if (this.game.spin?.step) return; // the full spin does its own hitting (spin.js)
     if (live && this.swingWait <= 0 && Math.abs(this.spin) > 0.55) {
       const reach = ["grab", "lunge", "threat"].includes(sp.mode) ? 0.9 : 0.3; // jaws and feelers reach out ahead of the head
       for (const s of sp._spheres().slice(1)) { // thorax and head

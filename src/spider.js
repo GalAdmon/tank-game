@@ -558,14 +558,16 @@ export class CamelSpider {
         goal.rear = 0.8; goal.palpUp = 0.55; goal.jawOpen = 1;
         if (this.t < dt * 1.5) { this.shots = 0; this.game.sound?.spider?.("hiss", this.pos, 1.3); this.game.learn?.on("spit"); }
         const n = this.hp <= 50 ? 3 : 1;
-        if (this.shots < n && this.t > 1.15 + this.shots * 0.5) {
+        // takes aim first: long enough to see the alert and reach the button, longer still the very first times
+        if (this.t < dt * 1.5) { this.windup = this.game.learn?.has("trophy") ? 1.9 : 3; this.game.trophy?.lockOn(this.pos, this.windup + n * 0.5); }
+        if (this.shots < n && this.t > this.windup + this.shots * 0.5) {
           this.shots++; P.bite = 0.8; this.flinch = 0.5;
           const mouth = Vector3.TransformCoordinates(new Vector3(0, 0.1 * S, 5.6 * S), this.root.getWorldMatrix());
           const T = Vector3.Distance(mouth, this.lastSeen) / 30, lead = seen ? 0.6 * T * state.speed : 0; // aims a little ahead, not enough for a fast tank
           const h = state.heading;
           this.game.spit?.launch(mouth, new Vector3(this.lastSeen.x + Math.sin(h) * lead + rnd(-1, 1), state.y + 1.7, this.lastSeen.z + Math.cos(h) * lead + rnd(-1, 1)));
         }
-        if (this.t > 1.5 + n * 0.5) { this.spitWait = rnd(7, 11); this._go("hunt"); this.run = rnd(2, 3.5); this.pause = 0.3; }
+        if (this.t > this.windup + 0.35 + n * 0.5) { this.spitWait = rnd(7, 11); this._go("hunt"); this.run = rnd(2, 3.5); this.pause = 0.3; }
         break;
       }
       case "reel": // knocked silly: staggers, head down, open to another hit

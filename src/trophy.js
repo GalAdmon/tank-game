@@ -1,16 +1,18 @@
-// Trophy ("Meil Ruach"), the Merkava 4M's active protection system. It works by itself, as in the real tank:
+// Trophy ("Meil Ruach"), the Merkava 4M's active protection system.
+// The real one is fully automatic. Here the player gives the order (Gal 2026-12-23): when something locks on to the tank an
+// alert with a button comes up at the bottom of the screen; one press, and the system does all the rest by itself:
 // - four flat radar panels on the turret watch all round; anything that will miss the tank is ignored
-// - the launcher on the threatened side swings round and fires a tight pattern of small penetrators that breaks the
+// - the launcher on the threatened side (or the other one, if that side is empty) swings round and fires a tight pattern of small penetrators that breaks the
 //   threat up a few metres from the armour
-// - three charges a side and about 1.5 s between shots, then a slow automatic reload (numbers from the War Thunder
-//   Merkava 4M guide). So the player's part is to turn a loaded side toward the enemy, move, or hide in smoke.
+// - three charges a side, then a slow automatic reload. One press covers one attack, a volley of three included.
+// Any enemy can use it: call lockOn(position, seconds) while it takes aim, and register what it fires with addSource().
 // The launchers are the model's own: they were part of larger meshes, so they are cut out here and hung on a pivot.
 import { Vector3, Color4, Mesh, VertexData, TransformNode, ParticleSystem } from "@babylonjs/core";
 import { smokePS, keepTexture } from "./weapons.js";
 import { Q } from "./quality.js";
 
 export const CHARGES = 3;
-const GAP = 1.5, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
+const GAP = 0.4, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
 const SLEW = 11; // rad/s
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };
@@ -67,7 +69,7 @@ export function cutLaunchers(scene, tank) {
 export class Trophy {
   constructor(scene, launchers, weapons, game) {
     Object.assign(this, { scene, launchers, weapons, game });
-    this.stopped = 0;
+    this.stopped = 0; this.sources = []; this.lock = null; this.armed = false; this.quiet = 0; this.done = 0;
     const ps = this.sparks = new ParticleSystem("trophySparks", 90, scene); // the penetrators and hot bits
     ps.particleTexture = weapons.flashTex; ps.emitter = new Vector3(0, -100, 0); keepTexture(ps);
     ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
@@ -75,6 +77,19 @@ export class Trophy {
     ps.minSize = 0.08; ps.maxSize = 0.18; ps.minScaleY = 3; ps.maxScaleY = 7; ps.minLifeTime = 0.12; ps.maxLifeTime = 0.38;
     ps.minEmitPower = 1; ps.maxEmitPower = 1; ps.gravity = new Vector3(0, -6, 0); ps.emitRate = 0;
     ps.blendMode = ParticleSystem.BLENDMODE_ONEONE; ps.start();
+  }
+
+  // list(): what is in the air ({p, v} each); kill(x): it has been shot down
+  addSource(list, kill) { this.sources.push({ list, kill }); }
+  // something has the tank in its sights and will fire within `secs`
+  lockOn(p, secs) { if (!this.lock) this._alarm(); this.lock = { p, left: secs }; }
+  _alarm() { if (this.alert) return; this.game.sound?.locked?.(); this.game.haptic?.(0.3); }
+  get charges() { return this.launchers.reduce((n, L) => n + L.charges, 0); }
+  // the alert is up while something is locked on or on its way
+  get alert() { return !!this.lock || this.threat !== null && this.threat !== undefined || this.quiet > 0; }
+  arm() {
+    if (!this.alert || this.armed || !this.charges) return false;
+    this.armed = true; this.game.learn?.done("spit"); this.game.sound?.latch?.(0.8); return true;
   }
 
   // will it hit us, and when? null = it will pass by
@@ -87,7 +102,7 @@ export class Trophy {
     return { g, t, d: Math.hypot(dx, dz) };
   }
 
-  _fire(L, g) {
+  _fire(L, g, src) {
     const w = this.weapons, m = L.node.getAbsolutePosition().add(new Vector3(0, 0.22, 0)), to = g.p.subtract(m), d = to.length(); to.scaleInPlace(1 / d);
     L.charges--; L.wait = GAP; L.load = 0; L.kick = 1; L.hold = 1.2; this.stopped++;
     const mz = m.add(to.scale(0.35));
@@ -107,7 +122,7 @@ export class Trophy {
     };
     puff("trophyJet", mz, 14, to.scale(5).add(new Vector3(-1, -0.5, -1)), to.scale(13).add(new Vector3(1, 1, 1)), 0.4, 2.4, 1.3, new Color4(0.95, 0.92, 0.86, 0.6));
     puff("trophyBurst", g.p, 26, new Vector3(-9, -6, -9), new Vector3(9, 9, 9), 0.9, 4.2, 1.8, new Color4(0.42, 0.38, 0.33, 0.85));
-    this.game.spit.remove(g); this.game.spit.splash(g.p, 70);
+    src.kill(g);
     this.game.brood?.blast(g.p, 6); // the real one is a danger to anyone on foot close by
     w.shake = Math.max(w.shake, 0.22);
     this.game.sound?.trophy?.(L.side, g.p);
@@ -118,24 +133,25 @@ export class Trophy {
     const st = this.game.state, aim = st.heading + st.turretYaw;
     this.threat = null;
     let near = null;
-    for (const g of this.game.spit.globs) { const t = this._threat(g); if (t && (!near || t.t < near.t)) near = t; }
-    if (near) this.threat = Math.atan2(near.g.p.x - st.pos.x, near.g.p.z - st.pos.z); // compass bearing, for the dial
+    for (const src of this.sources) for (const g of src.list()) { const t = this._threat(g); if (t && (!near || t.t < near.t)) { near = t; near.src = src; } }
+    if (this.lock && (this.lock.left -= dt) <= 0) this.lock = null;
+    const from = near ? near.g.p : this.lock?.p;
+    if (from) { if (!this.quiet && !this.lock) this._alarm(); this.threat = Math.atan2(from.x - st.pos.x, from.z - st.pos.z); this.quiet = 0.7; } // compass bearing, for the alert's arrow
+    else if ((this.quiet = Math.max(0, this.quiet - dt)) === 0) this.armed = false; // over: the next attack needs a new press
     for (const L of this.launchers) {
       L.wait = Math.max(0, L.wait - dt); L.hold = Math.max(0, L.hold - dt);
       if (L.charges < CHARGES && (L.load += dt / RELOAD) >= 1) { L.charges++; L.load = 0; if (L.charges === 1) this.game.sound?.latch?.(0.5); }
       if (!L.hold) L.want = 0;
     }
-    if (near && near.t < 1.1) {
-      const rel = wrap(this.threat - aim); // + = the tank's left
-      // each side covers its own half, plus a little over the nose and the tail
-      const covers = (L) => rel * L.side >= -0.45 || Math.abs(rel) > Math.PI - 0.45;
-      const L = this.launchers.filter((x) => x.charges > 0 && x.wait <= 0.25 && covers(x)).sort((a, b) => (rel * b.side > 0) - (rel * a.side > 0))[0];
+    if (this.armed && from) {
+      const rel = wrap(this.threat - aim); // + = the tank's left; the near side goes first
+      const L = this.launchers.filter((x) => x.charges > 0 && x.wait <= 0.2).sort((a, b) => (rel * b.side > 0) - (rel * a.side > 0))[0];
       if (L) {
-        const p = L.node.getAbsolutePosition(), a = wrap(Math.atan2(near.g.p.x - p.x, near.g.p.z - p.z) - aim);
+        const p = L.node.getAbsolutePosition(), a = wrap(Math.atan2(from.x - p.x, from.z - p.z) - aim);
         if (Math.abs(wrap(a - L.want)) > 0.6 && L.hold <= 0) this.game.sound?.launcherTurn?.(L.side);
         L.want = a; L.hold = Math.max(L.hold, 0.4);
-        if (near.t < 0.5 && L.wait <= 0 && Math.abs(wrap(L.want - L.yaw)) < 0.25) this._fire(L, near.g);
-      } else if (near.t < 0.5) this.game.learn?.on("trophyEmpty");
+        if (near && near.t < 0.5 && L.wait <= 0 && (near.t < 0.2 || Math.abs(wrap(L.want - L.yaw)) < 0.25)) this._fire(L, near.g, near.src);
+      }
     }
     for (const L of this.launchers) {
       const d = wrap(L.want - L.yaw), s = (L.hold > 0 ? SLEW : 2.5) * dt; // snaps out, eases home
