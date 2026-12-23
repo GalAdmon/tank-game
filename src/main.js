@@ -250,7 +250,7 @@ press(document.getElementById("btnSpin"), () => spin.start());
   const el = document.getElementById("btnMortar"); let id = null, x = 0, y = 0, t0 = 0;
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault(); e.stopPropagation(); if (id !== null) return;
-    id = e.pointerId; x = e.clientX; y = e.clientY; t0 = performance.now(); el.setPointerCapture?.(id); el.classList.add("on"); mortar.hold();
+    id = e.pointerId; x = e.clientX; y = e.clientY; t0 = performance.now(); try { el.setPointerCapture(id); } catch { /* finger already gone */ } el.classList.add("on"); mortar.hold();
   });
   el.addEventListener("pointermove", (e) => { if (e.pointerId !== id) return; mortar.drag(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; });
   const end = (e) => {
