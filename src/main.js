@@ -205,16 +205,19 @@ const rock = { x: 0, v: 0 }; // the whole tank rocks back when the main gun fire
 const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; });
 const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
 let mouseMg = false, touchMg = false;
+// pressed with nothing ready to fire: a dry click (a held key repeats itself: only the first press counts)
+const fireGun = (again) => { if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
+const fireSmoke = (again) => { if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
-  if (e.code === "Space") weapons.fire();
-  if (e.code === "KeyG") weapons.fireSmoke();
+  if (e.code === "Space") fireGun(e.repeat);
+  if (e.code === "KeyG") fireSmoke(e.repeat);
   if (e.code === "KeyR" && !e.repeat) mortar.hold();
   if (e.code === "KeyQ" && !e.repeat) spin.start();
   if (e.code === "KeyT" && !e.repeat) trophy.arm();
 });
 canvas.addEventListener("mousedown", (e) => {
   if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
-  if (e.button === 0) weapons.fire();
+  if (e.button === 0) fireGun();
   if (e.button === 2) mouseMg = true;
 });
 addEventListener("mouseup", (e) => { if (e.button === 2) mouseMg = false; });
@@ -242,9 +245,9 @@ const press = (el, down, up) => {
   const end = () => { el.classList.remove("on"); up?.(); };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("pointerleave", end);
 };
-press(fireBtn, () => weapons.fire());
+press(fireBtn, () => fireGun());
 press(mgBtn, () => (touchMg = true), () => (touchMg = false));
-press(smokeBtn, () => weapons.fireSmoke());
+press(smokeBtn, () => fireSmoke());
 press(document.getElementById("btnSpin"), () => spin.start());
 { // mortar: hold, slide the finger anywhere to move the circle, let go to fire
   const el = document.getElementById("btnMortar"); let id = null, x = 0, y = 0, t0 = 0;

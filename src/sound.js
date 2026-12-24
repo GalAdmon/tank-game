@@ -33,6 +33,20 @@ import glassRecUrl from "./assets/car-glass.mp3?inline";
 import netRecUrl from "./assets/net-tear.mp3?inline";
 import cardHitUrl from "./assets/cardboard-hit.mp3?inline";
 import cardTearUrl from "./assets/cardboard-tear.mp3?inline";
+// 24.12, filling the gaps: from earshot by Leon Lin (MIT, made from CC0 recordings) and the SFX Kit by Wyzowl (CC0)
+import windupRecUrl from "./assets/gun-windup.mp3?inline";
+import dryRecUrl from "./assets/dry-click.mp3?inline";
+import rackRecUrl from "./assets/rack-refill.mp3?inline";
+import breechRecUrl from "./assets/breech-shut.mp3?inline";
+import sizzleRecUrl from "./assets/barrel-sizzle.mp3?inline";
+import boltRecUrl from "./assets/bolt-click.mp3?inline";
+import rushRecUrl from "./assets/bomb-rush.mp3?inline";
+import burnRecUrl from "./assets/smoke-burn.mp3?inline";
+import woodRecUrl from "./assets/wood-snap.mp3?inline";
+import canvasRecUrl from "./assets/canvas-tear.mp3?inline";
+import clangRecUrl from "./assets/pole-clang.mp3?inline";
+import quakeRecUrl from "./assets/sand-quake.mp3?inline";
+import menuRecUrl from "./assets/menu-click.mp3?inline";
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -96,7 +110,7 @@ function metalHit(d, sr, { freqs, decays, noise = 0.6, noiseDecay = 0.004, start
 export function initSound(game) {
   const api = {
     ready: false, muted: localStorage.getItem("tankSoundMuted") === "1", volume: 0.7,
-    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {}, bend() {}, sand() {}, ping() {},
+    cannon() {}, mg() {}, smoke() {}, impact() {}, spider() {}, bend() {}, sand() {}, ping() {}, catalog() {}, stopPreview() {},
   };
   game.sound = api;
   let ctx = null, S = null;
@@ -186,6 +200,8 @@ export function initSound(game) {
     // the tank's own noises dip for a moment after the main gun fires (your ears do the same)
     S.duck = ctx.createGain(); S.duck.connect(S.master);
     S.vehicle = ctx.createGain(); S.vehicle.connect(S.duck);
+    for (const k of ["engBus", "trackBus", "turBus", "chainBus"]) { S[k] = ctx.createGain(); S[k].connect(S.vehicle); } // so the catalog can play one group alone
+    S.preview = ctx.createGain(); S.preview.connect(S.master); // the catalog's own way out: works with the engine off
     S.weapons = ctx.createGain(); S.weapons.connect(S.master);
 
     // open-desert echo: a short slap off nearby dunes, then a long low roll
@@ -250,7 +266,7 @@ export function initSound(game) {
     S.engLP = filt("lowpass", 900, 0.8);
     S.engBody = filt("peaking", 110, 1); S.engBody.gain.value = 5;
     S.engOut = gain(0);
-    S.engIn.connect(S.engShape).connect(S.engLP).connect(S.engBody).connect(S.engOut).connect(S.vehicle);
+    S.engIn.connect(S.engShape).connect(S.engLP).connect(S.engBody).connect(S.engOut).connect(S.engBus);
     // real recordings: decoded once, the end cross-faded into the start so each loops without a seam
     const recLoop = (url, xfade, dest, onReady) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
       const X = Math.floor(xfade * buf.sampleRate), L = buf.length - X;
@@ -266,33 +282,35 @@ export function initSound(game) {
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
     oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
+    for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [rushRecUrl, "rushRec"],
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
-    S.recG = gain(0); S.recG.connect(S.vehicle);
+    S.recG = gain(0); S.recG.connect(S.engBus);
     recLoop(engineRecUrl, 0.5, S.recG, (src) => (S.rec = src));
-    S.trackRecG = gain(0); S.trackRecG.connect(S.vehicle);
+    S.trackRecG = gain(0); S.trackRecG.connect(S.trackBus);
     recLoop(tracksRecUrl, 0.25, S.trackRecG, (src) => (S.trackRec = src));
-    S.turRecG = gain(0); S.turRecG.connect(S.vehicle);
+    S.turRecG = gain(0); S.turRecG.connect(S.turBus);
     recLoop(turretRecUrl, 0.15, S.turRecG, (src) => (S.turRec = src));
     S.engIdleG = gain(1); S.engLoadG = gain(0);
     S.engIdle = loop(engIdleBuf, S.engIdleG); S.engIdleG.connect(S.engIn);
     S.engLoad = loop(engLoadBuf, S.engLoadG); S.engLoadG.connect(S.engIn);
     // the deep air roar of the intake and exhaust
     S.roarBP = filt("bandpass", 260, 0.8); S.roarG = gain(0);
-    loop(noiseBuf, S.roarBP); S.roarBP.connect(S.roarG).connect(S.vehicle);
+    loop(noiseBuf, S.roarBP); S.roarBP.connect(S.roarG).connect(S.engBus);
     // turbo whistle (quiet, lags behind the throttle)
     S.turbo = ctx.createOscillator(); S.turbo.type = "sine"; S.turbo.frequency.value = 2500;
-    S.turboG = gain(0); S.turbo.connect(S.turboG).connect(S.vehicle); S.turbo.start();
+    S.turboG = gain(0); S.turbo.connect(S.turboG).connect(S.engBus); S.turbo.start();
     S.turboAirBP = filt("bandpass", 3000, 3); S.turboAirG = gain(0);
-    loop(noiseBuf, S.turboAirBP, 0.9); S.turboAirBP.connect(S.turboAirG).connect(S.vehicle);
+    loop(noiseBuf, S.turboAirBP, 0.9); S.turboAirBP.connect(S.turboAirG).connect(S.engBus);
     // gearbox and final drive whine, follows road speed
     S.gearOsc = ctx.createOscillator(); S.gearOsc.type = "triangle"; S.gearOsc.frequency.value = 100;
-    S.gearG = gain(0); S.gearOsc.connect(S.gearG).connect(S.vehicle); S.gearOsc.start();
+    S.gearG = gain(0); S.gearOsc.connect(S.gearG).connect(S.engBus); S.gearOsc.start();
     // starter motor (only at the start)
     S.starter = ctx.createOscillator(); S.starter.type = "sawtooth"; S.starter.frequency.value = 40;
     S.starterLP = filt("lowpass", 900); S.starterG = gain(0);
-    S.starter.connect(S.starterLP).connect(S.starterG).connect(S.vehicle); S.starter.start();
+    S.starter.connect(S.starterLP).connect(S.starterG).connect(S.engBus); S.starter.start();
 
     // ===== TRACKS =====
     S.clanks = Array.from({ length: 8 }, () => buffer(ctx, 0.12, (d, sr) => {
@@ -301,7 +319,7 @@ export function initSound(game) {
       normalize(d, 0.9);
     }));
     S.clunk = buffer(ctx, 0.25, (d, sr) => { metalHit(d, sr, { freqs: [120, 310, 760, 1500], decays: [0.06, 0.04, 0.02, 0.01], noise: 1.5, noiseDecay: 0.006 }); normalize(d, 0.9); });
-    S.trackHits = gain(1); S.trackHits.connect(S.vehicle);
+    S.trackHits = gain(1); S.trackHits.connect(S.trackBus);
     // dense steel rattle for higher speeds: 2 s of clanks from both tracks, looped
     const rattleBuf = buffer(ctx, 2, (d, sr) => {
       for (let t = 0; t < 2; t += 1 / rnd(70, 110)) {
@@ -311,16 +329,16 @@ export function initSound(game) {
       normalize(d, 0.9);
     });
     S.rattleLP = filt("lowpass", 3500); S.rattleG = gain(0);
-    S.rattle = loop(rattleBuf, S.rattleLP); S.rattleLP.connect(S.rattleG).connect(S.vehicle);
+    S.rattle = loop(rattleBuf, S.rattleLP); S.rattleLP.connect(S.rattleG).connect(S.trackBus);
     // road wheels and steel rolling: a low rumble
     S.rumbleLP = filt("lowpass", 140); S.rumbleG = gain(0);
-    loop(noiseBuf, S.rumbleLP, 0.7); S.rumbleLP.connect(S.rumbleG).connect(S.vehicle);
+    loop(noiseBuf, S.rumbleLP, 0.7); S.rumbleLP.connect(S.rumbleG).connect(S.trackBus);
     // tracks churning the powder sand: a soft hiss and crunch, more when skidding round a turn
     S.sandBP = filt("bandpass", 1100, 0.6); S.sandG = gain(0);
-    loop(noiseBuf, S.sandBP, 1.3); S.sandBP.connect(S.sandG).connect(S.vehicle);
+    loop(noiseBuf, S.sandBP, 1.3); S.sandBP.connect(S.sandG).connect(S.trackBus);
     // steel-on-steel squeal of the tracks and idlers, mostly in turns
     S.squealBP = filt("bandpass", 2900, 9); S.squealG = gain(0);
-    loop(noiseBuf, S.squealBP); S.squealBP.connect(S.squealG).connect(S.vehicle);
+    loop(noiseBuf, S.squealBP); S.squealBP.connect(S.squealG).connect(S.trackBus);
 
     // ===== TURRET + GUN DRIVES (electric) =====
     S.turOsc = ctx.createOscillator(); S.turOsc.type = "sawtooth";
@@ -328,10 +346,10 @@ export function initSound(game) {
     S.turBP = filt("bandpass", 700, 1.4); S.turG = gain(0);
     S.turOsc.connect(S.turBP); S.turOsc2.connect(gain(0.25)).connect(S.turBP);
     S.turGrindBP = filt("bandpass", 380, 2); loop(noiseBuf, S.turGrindBP, 0.8); S.turGrindBP.connect(S.turG);
-    S.turBP.connect(S.turG).connect(S.vehicle); S.turOsc.start(); S.turOsc2.start();
+    S.turBP.connect(S.turG).connect(S.turBus); S.turOsc.start(); S.turOsc2.start();
     S.gunOsc = ctx.createOscillator(); S.gunOsc.type = "triangle";
     S.gunBP = filt("bandpass", 900, 1.2); S.gunG = gain(0);
-    S.gunOsc.connect(S.gunBP).connect(S.gunG).connect(S.vehicle); S.gunOsc.start();
+    S.gunOsc.connect(S.gunBP).connect(S.gunG).connect(S.turBus); S.gunOsc.start();
 
     // ===== CHAINS hanging under the turret basket =====
     S.jingles = Array.from({ length: 6 }, () => buffer(ctx, 0.4, (d, sr) => {
@@ -403,22 +421,36 @@ export function initSound(game) {
   }
 
   // play a ready-made sound once
+  // in the catalog every sound that starts is noted, so it can be stopped, and so the page knows when it ends
+  const note = (s, at, secs) => { if (api.preview) { api.preview.nodes.push(s); api.preview.end = Math.max(api.preview.end, at + secs); } return s; };
   function play(buf, { at = ctx.currentTime, gain = 1, pan = 0, rate = 1, dest = S.vehicle, send = 0, lowpass = 0 } = {}) {
     const s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate;
     const g = ctx.createGain(); g.gain.value = gain;
     let node = s;
     if (lowpass) { const f = S.filt("lowpass", lowpass); node.connect(f); node = f; }
     node.connect(g);
+    if (api.preview && (dest === S.vehicle || dest === S.turBus)) dest = S.preview;
     let out = g;
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); out = p; }
     out.connect(dest);
     if (send) { const sg = ctx.createGain(); sg.gain.value = send; out.connect(sg).connect(S.reverb); }
     s.start(at);
-    return s;
+    return note(s, at, buf.duration / rate);
   }
   const set = (param, v, tc = 0.06) => param.setTargetAtTime(v, ctx.currentTime, tc);
 
   // ---------- weapons ----------
+  api.reload = (t = ctx?.currentTime) => { // the next round going in; t = when the gun fired
+    if (!S) return;
+    const reload = api.preview ? 0 : game.weapons?.reload || 5; // the game has just started the reload clock
+    if (S.reloadRec) {
+      // the loading mechanism, timed so it ends as the gun is ready again
+      play(S.reloadRec, { at: t + Math.max(api.preview ? 0 : 0.6, reload - S.reloadRec.duration), dest: S.weapons, gain: 0.55, lowpass: 5000 });
+    } else {
+      play(S.breech, { at: t + 0.75, gain: 0.25, rate: 0.75, lowpass: 1800 }); // spent stub drops inside the turret
+      play(S.breech, { at: t + Math.max(1, reload - 0.3), gain: 0.45 }); // loader rams the next round, breech slams shut
+    }
+  };
   api.cannon = () => {
     if (!S) return;
     const t = ctx.currentTime;
@@ -431,14 +463,7 @@ export function initSound(game) {
       play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: 0.6, lowpass: 400 }); // extra chest thump
       play(S.clunk, { at: t + 0.12, gain: 0.5, rate: 0.7 }); // recoil and run-out
     }
-    const reload = game.weapons?.reload || 5; // the game has just started the reload clock
-    if (S.reloadRec) {
-      // the loading mechanism, timed so it ends as the gun is ready again
-      play(S.reloadRec, { at: t + Math.max(0.6, reload - S.reloadRec.duration), dest: S.weapons, gain: 0.55, lowpass: 5000 });
-    } else {
-      play(S.breech, { at: t + 0.75, gain: 0.25, rate: 0.75, lowpass: 1800 }); // spent stub drops inside the turret
-      play(S.breech, { at: t + Math.max(1, reload - 0.3), gain: 0.45 }); // loader rams the next round, breech slams shut
-    }
+    if (!api.preview) api.reload(t);
     S.duck.gain.cancelScheduledValues(t);
     S.duck.gain.setValueAtTime(0.35, t + 0.01);
     S.duck.gain.setTargetAtTime(1, t + 0.25, 0.5);
@@ -459,6 +484,7 @@ export function initSound(game) {
       // air-burst about 35 m out: the grenade flies ~1 s, then the bang takes ~0.1 s to reach us
       play(S.cannonBuf, { at: t + 1.1 + i * 0.08 + rnd(0, 0.05), dest: S.weapons, gain: 0.16, rate: 1.6, pan, send: 0.5, lowpass: 2500 });
     }
+    if (!api.preview) api.smokeBurn(t + 1.15);
     jolt += 1;
   };
   api.impact = (p, big = true) => {
@@ -468,7 +494,7 @@ export function initSound(game) {
     const at = ctx.currentTime + dist / 343; // sound travels 343 m per second, so far hits are heard late
     const muffle = clamp(9000 * 80 / (dist + 80), 500, 9000); // distance eats the high sounds first
     if (big) play(S.cannonBuf, { at, dest: S.weapons, gain: clamp(60 / (dist + 30), 0.05, 0.8), rate: 0.8, send: 0.7, lowpass: muffle });
-    else if (Math.random() < 0.5) play(S.mgBufs[0], { at, dest: S.weapons, gain: clamp(4 / (dist + 10), 0.005, 0.08), rate: 0.6, lowpass: Math.min(muffle, 1500) });
+    else if (api.preview || Math.random() < 0.5) play(S.mgBufs[0], { at, dest: S.weapons, gain: clamp(4 / (dist + 10), 0.005, 0.08), rate: 0.6, lowpass: Math.min(muffle, 1500) });
   };
 
   // ---------- the camel spider (spider.js) ----------
@@ -521,7 +547,7 @@ export function initSound(game) {
     const g = ctx.createGain(), at = ctx.currentTime + dist / 343, v = (0.25 + 0.6 * size) * clamp(30 / (dist + 20), 0.04, 1);
     g.gain.setValueAtTime(v, at); g.gain.setTargetAtTime(0, at + len * 0.6, 0.06);
     const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = clamp(9000 * 60 / (dist + 60), 500, 9000);
-    src.connect(lp); lp.connect(g); g.connect(S.weapons); src.start(at, off, len + 0.3);
+    src.connect(lp); lp.connect(g); g.connect(S.weapons); src.start(at, off, len + 0.3); note(src, at, len + 0.3);
   };
   // a machine-gun round ringing off a steel target. Gal: many hits in a row must not drown everything else,
   // so it stays well under the cannon even up close, fades with distance and never stacks more than ~12 a second
@@ -612,7 +638,46 @@ export function initSound(game) {
   api.patter = (p) => { // many light feet in the powder: scraps of Gal's sand recording
     if (!S || !S.sandRec) return; const f = far(p, 14), src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = S.sandRec; src.playbackRate.value = rnd(1.5, 1.9); g.gain.setValueAtTime(0.16 * f.k, f.at); g.gain.setTargetAtTime(0, f.at + 0.07, 0.03);
-    src.connect(g); g.connect(S.weapons); src.start(f.at, SAND_HITS[Math.floor(Math.random() * SAND_HITS.length)], 0.25);
+    src.connect(g); g.connect(S.weapons); src.start(f.at, SAND_HITS[Math.floor(Math.random() * SAND_HITS.length)], 0.25); note(src, f.at, 0.2);
+  };
+  // ---------- things that could be seen but not heard until 24.12 ----------
+  api.charge = () => { if (S?.windupRec) play(S.windupRec, { dest: S.weapons, gain: 0.5, rate: 1.03 }); }; // the air sucked in before the shot (weapons.js CHARGE)
+  let dryNext = 0;
+  api.dry = () => { if (!S?.dryRec || ctx.currentTime < dryNext) return; dryNext = ctx.currentTime + 0.2; play(S.dryRec, { dest: S.weapons, gain: 0.3, rate: 0.9, lowpass: 4500 }); }; // trigger pressed, nothing ready to fire
+  api.rack = () => { if (S?.rackRec) play(S.rackRec, { gain: 0.3, rate: rnd(0.8, 0.92), lowpass: 2600, pan: rnd(-0.25, 0.25) }); }; // a round carried from the hull into the ready rack
+  api.rackDone = () => { if (S?.breechRec) play(S.breechRec, { gain: 0.4, rate: 0.8, lowpass: 3500 }); };
+  api.mgHot = () => { // the barrel too hot to go on: it ticks and sizzles
+    if (!S?.sizzleRec) return; const t = ctx.currentTime;
+    for (const [d, g, r] of [[0, 0.4, 0.9], [0.95, 0.24, 0.75], [2.2, 0.12, 0.65]]) play(S.sizzleRec, { at: t + d, dest: S.weapons, gain: g, rate: r, lowpass: 6000, pan: 0.1 });
+  };
+  api.mgReady = () => { if (S?.boltRec) play(S.boltRec, { dest: S.weapons, gain: 0.35, rate: 0.85, lowpass: 5000, pan: 0.1 }); };
+  api.mortarLoad = () => { // the bomb slid in, the breech shut behind it
+    if (!S?.rackRec) return; const t = ctx.currentTime;
+    play(S.rackRec, { at: t, gain: 0.4, rate: 1.25, lowpass: 3200, pan: -0.2 });
+    if (S.breechRec) play(S.breechRec, { at: t + 0.5, gain: 0.35, rate: 1.35, lowpass: 3800, pan: -0.2 });
+  };
+  // the bomb coming down. Men who were under them tell of no long film whistle, only a short rush right before the
+  // bang, so this swells and drops in pitch over its last RUSH seconds and ends on the explosion
+  api.RUSH = 0.66;
+  api.bombFall = (p) => {
+    if (!S?.rushRec) return; const f = far(p, 60);
+    const s = play(S.rushRec, { at: f.at, dest: S.weapons, gain: 0.75 * f.k, send: 0.15, lowpass: Math.max(1500, f.lp) });
+    s.playbackRate.setValueAtTime(1.25, f.at); s.playbackRate.linearRampToValueAtTime(0.8, f.at + api.RUSH);
+  };
+  api.smokeBurn = (at = ctx?.currentTime) => { // the phosphorus pellets catching and burning down
+    if (!S?.burnRec) return;
+    for (let i = 0; i < 5; i++) play(S.burnRec, { at: at + i * 0.16, dest: S.weapons, gain: 0.2 - i * 0.02, rate: rnd(0.55, 0.85), pan: i % 2 ? 0.45 : -0.45, send: 0.15, lowpass: 5000 });
+  };
+  api.woodSnap = (p) => { if (!S?.woodRec) return; const f = far(p); play(S.woodRec, { at: f.at, dest: S.weapons, gain: 0.7 * f.k, rate: rnd(0.95, 1.15), send: 0.1, lowpass: f.lp }); };
+  api.poleClang = (p) => { if (!S?.clangRec) return; const f = far(p); play(S.clangRec, { at: f.at, dest: S.weapons, gain: 0.45 * f.k, rate: rnd(0.75, 0.9), send: 0.1, lowpass: Math.min(5000, f.lp) }); };
+  api.canvas = (p) => { if (!S?.canvasRec) return; const f = far(p); play(S.canvasRec, { at: f.at, dest: S.weapons, gain: 0.5 * f.k, rate: 0.72, lowpass: Math.min(4500, f.lp) }); };
+  api.heave = (p, v = 1) => { if (!S?.quakeRec) return; const f = far(p, 50); play(S.quakeRec, { at: f.at, dest: S.weapons, gain: 0.8 * v * f.k, rate: v < 1 ? 1.35 : 1, send: 0.1 }); }; // the ground giving way as something big comes up
+  api.cough = () => { if (!S) return; const t = ctx.currentTime; for (const [d, g] of [[0, 0.3], [0.13, 0.2]]) play(S.popBuf, { at: t + d, gain: g, rate: rnd(0.55, 0.65), lowpass: 500, pan: 0.25 }); }; // the exhaust, as the tank stops
+  api.menu = () => { if (S?.menuRec) play(S.menuRec, { dest: S.master, gain: 0.45 }); };
+  api.hint = () => { // a hint comes up: the click and breath of a radio opening, like the crew talking to you
+    if (!S) return;
+    S.squelch ||= buffer(ctx, 0.12, (d) => { let lp = 0; for (let i = 0; i < d.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.3; d[i] = lp * Math.pow(1 - i / d.length, 0.7) + (i < 60 ? (1 - i / 60) * 0.6 : 0); } normalize(d, 0.8); });
+    play(S.squelch, { dest: S.master, gain: 0.14, lowpass: 3000 });
   };
   api.gnaw = () => { if (!S) return; const g = ctx.currentTime; if (S.spiderBite) play(S.spiderBite, { at: g, dest: S.weapons, gain: 0.09, rate: rnd(1.5, 1.9), lowpass: 1800 }); };
 
@@ -642,6 +707,35 @@ export function initSound(game) {
     else if (kind === "tick") play(B.tick, { at, dest: S.weapons, gain: 0.12 * near, rate: rnd(0.8, 1.2), lowpass: muffle });
   };
 
+  // ---------- the sound catalog (soundlist.js): one sound alone ----------
+  // sounds that run all the time (engine, tracks, turret) are played by the game's own mixer, fed a made-up drive
+  const SIMS = { // t = seconds since the start; [group heard, seconds, what the tank does]
+    idle: ["engBus", 4, () => ({ speed: 0 })],
+    drive: ["engBus", 9, (t) => ({ speed: Math.min(15, t * 1.9), throttle: 1 })],
+    tracks: ["trackBus", 6, (t) => ({ speed: Math.min(11, t * 3), throttle: 1 })],
+    squeal: ["trackBus", 5, () => ({ speed: 4, turn: 0.9, steer: 1 })],
+    turret: ["turBus", 4, (t) => ({ turret: t < 3.3 ? TURRET_MAX : 0 })],
+    gun: ["turBus", 3, (t) => ({ gun: t < 1.3 ? GUN_MAX : t < 2.6 ? -GUN_MAX : 0 })],
+    chains: ["chainBus", 4, () => ({ swing: 2 })],
+  };
+  let sim = null;
+  const BUSES = ["engBus", "trackBus", "turBus", "chainBus"];
+  const endSim = () => { sim = null; if (S) for (const k of BUSES) set(S[k].gain, 1, 0.05); };
+  api.simulate = (kind) => {
+    const [bus, secs, f] = SIMS[kind]; if (!S || !api.preview) return;
+    sim = { t: 0, secs, f, st: { speed: 0, turn: 0, turretYaw: 0, gunPitch: 0, pitch: 0, roll: 0 }, swing: 0, fresh: true };
+    for (const k of BUSES) set(S[k].gain, k === bus ? 1 : 0, 0.02);
+    api.preview.end = Math.max(api.preview.end, ctx.currentTime + secs);
+  };
+  api.stopPreview = () => {
+    endSim(); if (!api.preview) return;
+    for (const s of api.preview.nodes) try { s.stop(); } catch { /* already over */ }
+    api.preview.nodes = []; api.preview.end = 0;
+  };
+  // the catalog page opened or closed: while it is open the tank itself keeps quiet
+  api.catalog = (on) => { if (on) unlock(); api.stopPreview(); api.preview = on ? { nodes: [], end: 0 } : null; };
+  api.previewLeft = () => (S && api.preview ? api.preview.end - ctx.currentTime : 0);
+
   // ---------- live mixing, every frame ----------
   let rpm = 0, load = 0, turbo = 0, gear = 0, shiftT = 0;
   let startT = 0; // engine start sequence clock
@@ -655,25 +749,37 @@ export function initSound(game) {
     usingRec = !!S.startRec;
     if (usingRec) play(S.startRec, { dest: S.master, gain: 0.9, send: 0.15 });
   };
+  api.startDemo = () => { if (S?.startRec) play(S.startRec, { dest: S.preview, gain: 0.9, send: 0.15 }); }; // the same start-up, for the catalog: the engine itself stays off
   let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0, turWasMoving = false;
   let jolt = 0; let chainWait = 0;
-  const nextHit = [null, null];
+  const nextHit = [null, null]; let mixed = game.state; // whose driving the mixer last followed
   const keyDown = (...c) => c.some((k) => game.keys?.has(k));
 
   game.scene.onBeforeRenderObservable.add(() => {
     if (!S || ctx.state !== "running") return;
     const dt = clamp(game.scene.getEngine().getDeltaTime() / 1000, 1e-3, 1 / 20); // same step as the driving code
-    const st = game.state, now = ctx.currentTime;
+    let st = game.state; const now = ctx.currentTime;
+    let does = null;
+    if (sim) {
+      if ((sim.t += dt) > sim.secs) endSim();
+      else {
+        does = sim.f(sim.t); st = sim.st;
+        st.speed = does.speed || 0; st.turn = does.turn || 0; st.turretYaw += (does.turret || 0) * dt; st.gunPitch += (does.gun || 0) * dt;
+        if (sim.fresh) { sim.fresh = false; prevSpeed = st.speed; prevTurret = prevGun = prevPitch = prevRoll = 0; }
+      }
+    }
+    if (st === game.state && mixed !== st) { prevSpeed = st.speed; prevTurret = st.turretYaw; prevGun = st.gunPitch; prevPitch = st.pitch; prevRoll = st.roll; }
+    mixed = st;
     const v = st.speed, av = Math.abs(v), sp = av / MAX_SPEED;
     const turn = Math.abs(st.turn);
-    const throttle = clamp((keyDown("KeyW", "ArrowUp") ? 1 : 0) - (keyDown("KeyS", "ArrowDown") ? 1 : 0) + (game.touch?.throttle || 0), -1, 1);
-    const steer = clamp(Math.abs((keyDown("KeyA", "ArrowLeft") ? 1 : 0) - (keyDown("KeyD", "ArrowRight") ? 1 : 0) + (game.touch?.steer || 0)), 0, 1);
+    const throttle = does ? does.throttle || 0 : clamp((keyDown("KeyW", "ArrowUp") ? 1 : 0) - (keyDown("KeyS", "ArrowDown") ? 1 : 0) + (game.touch?.throttle || 0), -1, 1);
+    const steer = does ? does.steer || 0 : clamp(Math.abs((keyDown("KeyA", "ArrowLeft") ? 1 : 0) - (keyDown("KeyD", "ArrowRight") ? 1 : 0) + (game.touch?.steer || 0)), 0, 1);
     const acc = (av - Math.abs(prevSpeed)) / dt; prevSpeed = v;
 
     // --- engine start: starter whirs, engine catches, revs up, settles to idle ---
     startRecT += dt;
     const on = !engineOn ? 0 : usingRec ? clamp((startRecT - 2.6) / 1.4, 0, 1) : 1;
-    set(S.vehicle.gain, on, 0.15);
+    set(S.vehicle.gain, sim ? 1 : api.preview ? 0 : on, 0.15);
     if (usingRec && startRecT < 2.6) startT = 1.3; // the recording does the cranking; the made-in-code engine just idles in after it
     startT += dt;
     let starting = 0;
@@ -770,7 +876,7 @@ export function initSound(game) {
     const want = clamp(Math.abs(dYaw / dt) / TURRET_MAX, 0, 1);
     turFrac += (want - turFrac) * (1 - Math.exp(-dt * 12));
     const moving = turFrac > 0.15;
-    if (moving !== turWasMoving) { play(S.clunk, { gain: 0.16 * near, rate: moving ? 1.3 : 1.1 }); turWasMoving = moving; jolt += 0.4; }
+    if (moving !== turWasMoving) { play(S.clunk, { dest: S.turBus, gain: 0.16 * near, rate: moving ? 1.3 : 1.1 }); turWasMoving = moving; jolt += 0.4; }
     S.turOsc.frequency.setTargetAtTime(70 + 230 * turFrac, now, 0.05);
     S.turOsc2.frequency.setTargetAtTime((70 + 230 * turFrac) * 6.5, now, 0.05);
     if (S.turRec) {
@@ -788,7 +894,7 @@ export function initSound(game) {
     jolt *= Math.exp(-dt * 2);
     // Gal's chain recording (2026-12-22): only while the chains really swing, short pieces of the rattle,
     // kept well under the engine and tracks so it never turns into a constant jingle
-    const swing = window.__game?.chains?.swing || 0;
+    const swing = does ? does.swing || 0 : window.__game?.chains?.swing || 0;
     chainWait -= dt;
     if (S.chainRec && chainWait <= 0 && swing > 0.6) { // steady cruising sways them ~0.5: no sound then
       const len = rnd(0.35, 0.8), off = rnd(0, S.chainRec.duration - len), at = ctx.currentTime;
@@ -796,7 +902,7 @@ export function initSound(game) {
       const g = ctx.createGain(), pn = ctx.createStereoPanner(); pn.pan.value = rnd(-0.35, 0.35);
       const vol = clamp((swing - 0.6) * 0.06, 0.015, 0.07) * near;
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.04); g.gain.setValueAtTime(vol, at + len - 0.12); g.gain.linearRampToValueAtTime(0, at + len);
-      src.connect(g).connect(pn).connect(S.vehicle); src.start(at, off, len + 0.05);
+      src.connect(g).connect(pn).connect(S.chainBus); src.start(at, off, len + 0.05);
       chainWait = len * rnd(0.7, 1.3);
     }
     // (the old synthesized chain jingle stays off: Gal found it sounded like bamboo wind chimes)

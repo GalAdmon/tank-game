@@ -144,8 +144,11 @@ export class Breakables {
       it.hinge.out = far + 0.05;
     }
     if (it.solid) window.__game?.sound?.bend?.(it.foot); // steel tower: the frame groans and bends as it goes
+    else if (it.kind === "topple") { // a steel pole or stump rings, a wooden post cracks
+      const s = window.__game?.sound; if (it.name === "flag" || it.name === "towerStub") s?.poleClang?.(it.foot); else s?.woodSnap?.(it.foot);
+    }
     it.onBreak?.(it);
-    if (it.kind === "crush") { window.__game?.weapons?.dustPuff?.(it.foot, 0.5); window.__game?.sound?.sand?.(it.foot, 0.6); } // poodra squeezed out from under the canvas
+    if (it.kind === "crush") { window.__game?.weapons?.dustPuff?.(it.foot, 0.5); window.__game?.sound?.sand?.(it.foot, 0.6); window.__game?.sound?.canvas?.(it.foot); } // poodra squeezed out from under the canvas
   }
 
   update(dt) {

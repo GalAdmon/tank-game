@@ -164,7 +164,7 @@ export class Brood {
     }
     this.waves++; this.goal = new Vector3(st.pos.x, 0, st.pos.z);
     this.weapons.dustPuff(new Vector3(cx, this.terrain.heightAt(cx, cz) + 0.2, cz), 2);
-    this.game.sound?.sand?.(new Vector3(cx, 0, cz), 1); this.game.sound?.broodCry?.(new Vector3(cx, 0, cz), 0.9);
+    this.game.sound?.sand?.(new Vector3(cx, 0, cz), 1); this.game.sound?.heave?.(new Vector3(cx, 0, cz), 0.6); this.game.sound?.broodCry?.(new Vector3(cx, 0, cz), 0.9);
     this.game.learn?.on("brood");
     return true;
   }

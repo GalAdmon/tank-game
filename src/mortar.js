@@ -114,15 +114,18 @@ export class Mortar {
   }
 
   update(dt, want, wantYaw, wantGun, toScreen) {
+    if (this.reload > 0.9 && this.reload - dt <= 0.9) this.game.sound?.mortarLoad?.(); // the next bomb goes in
     this.reload = Math.max(0, this.reload - dt); this.up = Math.max(0, this.up - dt);
     if (this.aiming) this._aim(dt, want, wantYaw, wantGun);
     this.view += ((this.aiming ? 1 : 0) - this.view) * (1 - Math.exp(-dt * 7)); // the camera lifts a little while aiming (main.js)
     const out = this.aiming || this.queue || this.up > 0;
     if (out || this.rise > 0) {
+      const was = this.rise;
       this.rise = Math.max(0, Math.min(1, this.rise + (out ? dt / 0.22 : -dt / 0.5)));
       const e = this.rise * this.rise * (3 - 2 * this.rise);
       this.node.position.y = SLOT.y + UP * e;
       this.tube.setEnabled(this.rise > 0);
+      if (was && !this.rise) this.game.sound?.latch?.(0.6); // back under its hatch
     }
     if (this.queue && this.rise >= 1 && this.reload <= 0) this._launch(this.queue.at);
     // the ring: while aiming at the aim point, afterwards closing in on the spot as the bomb comes down
@@ -137,6 +140,7 @@ export class Mortar {
     }
     for (const b of this.shots.slice()) {
       b.t += dt; b.v.y -= G * dt; b.p.addInPlace(b.v.scale(dt));
+      if (!b.heard && b.T - b.t < (this.game.sound?.RUSH || 0)) { b.heard = true; this.game.sound.bombFall(b.at); }
       if (b.t < b.T && b.p.y > this.terrain.heightAt(b.p.x, b.p.z)) continue;
       this.shots.splice(this.shots.indexOf(b), 1);
       const p = b.at.clone(); p.y = this.terrain.heightAt(p.x, p.z);

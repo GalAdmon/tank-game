@@ -2,6 +2,7 @@
 // The live game runs behind it, with the camera slowly circling the tank.
 // The menu button (top left) during play comes back here.
 import { CREDITS } from "./credits.js";
+import { setupCatalog } from "./catalog.js";
 
 const KEY = "tankSettings";
 const isTouch = matchMedia("(pointer: coarse)").matches;
@@ -33,7 +34,7 @@ export function setupLobby(game, { quality, touch }) {
     <div class="page main" dir="rtl">
       <h1 lang="he" class="glitch" aria-label="מרכבה"><svg class="gR" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gC" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gM" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><i class="noise" aria-hidden="true"></i></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
       <button class="primary" data-go="play">פעל</button>
-      <div class="row"><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
+      <div class="row"><button data-go="sounds">קטלוג סאונד</button><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לוחצים על שיתוף, ואז <b>הוספה למסך הבית</b>, ופותחים את המשחק משם. את הבהירות מגבירים במרכז הבקרה.</p>` : ""}
     </div>
     <div class="page settings" dir="rtl">
@@ -47,6 +48,7 @@ export function setupLobby(game, { quality, touch }) {
       <label>רמזים</label><div class="seg"><button data-hints="reset">הצג שוב מההתחלה</button></div>
       <button class="back" data-go="main">חזרה</button>
     </div>
+    <div class="page sounds" dir="rtl"></div>
     <div class="page credits" dir="ltr" lang="en">
       <h2>Credits</h2>
       <p class="why">Made with things other people shared for free. Their licences ask us to name them:</p>
@@ -106,7 +108,9 @@ export function setupLobby(game, { quality, touch }) {
   };
   applySettings();
 
+  const catalog = setupCatalog(game, el.querySelector(".page.sounds"));
   const show = (page) => {
+    catalog.open(page === "sounds");
     for (const p of el.querySelectorAll(".page")) p.style.display = p.classList.contains(page) ? "flex" : "none";
   };
   const open = () => {
@@ -115,6 +119,7 @@ export function setupLobby(game, { quality, touch }) {
     document.exitPointerLock?.();
   };
   const play = () => {
+    catalog.open(false);
     document.body.classList.remove("lobby"); el.style.display = "none";
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
     game.freezeTurret = false;
@@ -127,6 +132,7 @@ export function setupLobby(game, { quality, touch }) {
   };
 
   el.addEventListener("click", (e) => {
+    if (e.target.closest("button:not(.snd)")) game.sound?.menu?.();
     const go = e.target.closest("[data-go]")?.dataset.go;
     if (go === "play") play(); else if (go) show(go);
     const drill = e.target.closest("[data-try]")?.dataset.try;
