@@ -43,7 +43,7 @@ export class Mortar {
 
   hold() {
     if (!this.unlocked || this.aiming) return;
-    this.aiming = true; this.queue = null; this.start = true; this.side = 0; this.game.sound?.latch?.(1);
+    this.aiming = true; this.queue = null; this.start = true; this.side = 0;
   }
   // the finger slid this many pixels while holding
   drag(dx, dy) {
@@ -120,12 +120,10 @@ export class Mortar {
     this.view += ((this.aiming ? 1 : 0) - this.view) * (1 - Math.exp(-dt * 7)); // the camera lifts a little while aiming (main.js)
     const out = this.aiming || this.queue || this.up > 0;
     if (out || this.rise > 0) {
-      const was = this.rise;
       this.rise = Math.max(0, Math.min(1, this.rise + (out ? dt / 0.22 : -dt / 0.5)));
       const e = this.rise * this.rise * (3 - 2 * this.rise);
       this.node.position.y = SLOT.y + UP * e;
       this.tube.setEnabled(this.rise > 0);
-      if (was && !this.rise) this.game.sound?.latch?.(0.6); // back under its hatch
     }
     if (this.queue && this.rise >= 1 && this.reload <= 0) this._launch(this.queue.at);
     // the ring: while aiming at the aim point, afterwards closing in on the spot as the bomb comes down
