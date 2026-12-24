@@ -17,6 +17,10 @@ import spiderBiteUrl from "./assets/spider-bite.mp3?inline"; // Gal's Pixabay sw
 // Abilities (23.12): from the SFX Kit by Wyzowl (CC0), trimmed
 import ramRecUrl from "./assets/ram-hit.mp3?inline";
 import thumpRecUrl from "./assets/mortar-thump.mp3?inline";
+import mortar1Url from "./assets/mortar-shot-1.mp3?inline"; // Gal's Pixabay mortar shots (24.12): four real shots from one recording
+import mortar2Url from "./assets/mortar-shot-2.mp3?inline";
+import mortar3Url from "./assets/mortar-shot-3.mp3?inline";
+import mortar4Url from "./assets/mortar-shot-4.mp3?inline";
 import boomRecUrl from "./assets/trophy-boom.mp3?inline";
 import latchRecUrl from "./assets/mortar-latch.mp3?inline";
 import launcherRecUrl from "./assets/launcher-turn.mp3?inline";
@@ -43,7 +47,7 @@ import rackRecUrl from "./assets/rack-refill.mp3?inline";
 import breechRecUrl from "./assets/breech-shut.mp3?inline";
 import sizzleRecUrl from "./assets/barrel-sizzle.mp3?inline";
 import boltRecUrl from "./assets/bolt-click.mp3?inline";
-import rushRecUrl from "./assets/bomb-rush.mp3?inline";
+import fallRecUrl from "./assets/mortar-fall.mp3?inline"; // Gal's Pixabay incoming mortar (24.12)
 import burnRecUrl from "./assets/smoke-burn.mp3?inline";
 import woodRecUrl from "./assets/wood-snap.mp3?inline";
 import canvasRecUrl from "./assets/canvas-tear.mp3?inline";
@@ -284,8 +288,9 @@ export function initSound(game) {
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
     oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(ricFarUrl, "ricFarRec"); oneShot(ricNearUrl, "ricNearRec"); oneShot(hoodRecUrl, "hoodRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
+    [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
-    for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [rushRecUrl, "rushRec"],
+    for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"],
       [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
@@ -583,10 +588,13 @@ export function initSound(game) {
   api.cardboard = (p, v = 1) => { if (!S || ctx.currentTime < cardNext) return; cardNext = ctx.currentTime + 0.05; hitAt("cardHitRec", p, 0.7 * v, { rate: 0.8, lp: 3500 }); if (v > 0.8) hitAt("cardTearRec", p, 0.6, { after: 0.04, rate: 0.8 }); };
   api.netTear = (p) => { hitAt("netRec", p, 0.9, { after: 0.08, rate: 0.75 }); hitAt("sandRec", p, 0.5, { after: 0.9 }); };
   const wet = () => S.wetBufs[Math.floor(rnd(0, 3))];
-  api.mortar = () => { // the hollow "thoomp" of a tube, and its base plate kicking the turret floor
+  let mortarShot = 0;
+  api.mortar = () => { // Gal's recording: four real shots, taken in turn so no two in a row sound the same
     if (!S) return;
-    play(S.popBuf, { dest: S.weapons, gain: 0.6, rate: 0.72, send: 0.35 });
-    if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.45, lowpass: 900, send: 0.2 });
+    const rec = S["mortarRec" + mortarShot];
+    mortarShot = (mortarShot + 1) % 4;
+    if (rec) play(rec, { dest: S.weapons, gain: 0.5, send: 0.2 }); // about half the cannon: the cannon stays the loudest
+    else play(S.popBuf, { dest: S.weapons, gain: 0.6, rate: 0.72, send: 0.35 }); // recording not loaded yet: the sound made in code
     jolt += 0.6;
   };
   api.mortarHit = (p) => { if (!S) return; const f = far(p, 45); play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.36 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); if (S.boomRec) play(S.boomRec, { at: f.at, dest: S.weapons, gain: 0.28 * f.k, lowpass: f.lp }); };
@@ -654,13 +662,13 @@ export function initSound(game) {
     play(S.rackRec, { at: t, gain: 0.4, rate: 1.25, lowpass: 3200, pan: -0.2 });
     if (S.breechRec) play(S.breechRec, { at: t + 0.5, gain: 0.35, rate: 1.35, lowpass: 3800, pan: -0.2 });
   };
-  // the bomb coming down. Men who were under them tell of no long film whistle, only a short rush right before the
-  // bang, so this swells and drops in pitch over its last RUSH seconds and ends on the explosion
-  api.RUSH = 0.66;
+  // the bomb coming down: Gal's recording, a howl that swells and drops in pitch. It starts FALL seconds before the
+  // hit so its fading tail runs into the bang. Real sound loses strength in step with distance, and so does this:
+  // full at the nearest shot (22 m), under half at 60 m, about a sixth at the longest (180 m)
+  api.FALL = 1.45;
   api.bombFall = (p) => {
-    if (!S?.rushRec) return; const f = far(p, 60);
-    const s = play(S.rushRec, { at: f.at, dest: S.weapons, gain: 0.75 * f.k, send: 0.15, lowpass: Math.max(1500, f.lp) });
-    s.playbackRate.setValueAtTime(1.25, f.at); s.playbackRate.linearRampToValueAtTime(0.8, f.at + api.RUSH);
+    if (!S?.fallRec) return; const f = far(p);
+    play(S.fallRec, { at: f.at, dest: S.weapons, gain: 0.6 * Math.min(1, 30 / (f.dist + 8)), send: 0.15, lowpass: Math.max(1500, f.lp) });
   };
   api.smokeBurn = (at = ctx?.currentTime) => { // the phosphorus pellets catching and burning down
     if (!S?.burnRec) return;

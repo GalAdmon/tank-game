@@ -138,7 +138,7 @@ export class Mortar {
     }
     for (const b of this.shots.slice()) {
       b.t += dt; b.v.y -= G * dt; b.p.addInPlace(b.v.scale(dt));
-      if (!b.heard && b.T - b.t < (this.game.sound?.RUSH || 0)) { b.heard = true; this.game.sound.bombFall(b.at); }
+      if (!b.heard && b.T - b.t < (this.game.sound?.FALL || 0)) { b.heard = true; this.game.sound.bombFall(b.at); }
       if (b.t < b.T && b.p.y > this.terrain.heightAt(b.p.x, b.p.z)) continue;
       this.shots.splice(this.shots.indexOf(b), 1);
       const p = b.at.clone(); p.y = this.terrain.heightAt(p.x, p.z);

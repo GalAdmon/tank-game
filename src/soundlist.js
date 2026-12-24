@@ -34,8 +34,8 @@ export const SOUNDS = [
   ] },
   { group: "מרגמה", list: [
     { id: "mortarLoad", name: "טעינת מרגמה", what: "הפצצה הבאה נכנסת, רגע לפני שאפשר לירות שוב", fresh: true, play: (s) => s.mortarLoad() },
-    { id: "mortar", name: "ירי מרגמה", what: "הפצצה יוצאת מהקנה", play: (s) => s.mortar() },
-    { id: "bombFall", name: "פצצה נופלת", what: "רשרוש קצר ממש לפני הפיצוץ", fresh: true, play: (s, at) => s.bombFall(at) },
+    { id: "mortar", name: "ירי מרגמה", what: "הפצצה יוצאת מהקנה. ארבע יריות אמיתיות שמתחלפות בכל לחיצה", fresh: true, play: (s) => s.mortar() },
+    { id: "bombFall", name: "פצצה נופלת", what: "השריקה לפני הפיצוץ. ככל שהפצצה נופלת רחוק יותר, היא חלשה יותר", fresh: true, play: (s, at) => s.bombFall(at) },
     { id: "mortarHit", name: "פיצוץ מרגמה", what: "הפצצה פוגעת בקרקע", play: (s, at) => s.mortarHit(at) },
   ] },
   { group: "עשן, מעיל רוח ומכת צריח", list: [
