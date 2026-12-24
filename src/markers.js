@@ -6,9 +6,11 @@
 // It is an overlay, not a thing in the world: always the same size. It hides while the tank is inside the
 // objective's area (radius, default 80 m: by then the objective itself is big enough to see on a phone) and shows again if the tank leaves; remove() ends it for good.
 import { Vector3, Matrix } from "@babylonjs/core";
+import { ICONS } from "./icons.js";
 
 const BORDER = "rgb(205,142,72)"; // sampled border (the photo is blurred, lifted a touch)
 const FILL = "rgba(242,172,174,.82)"; // sampled fill
+const INK = "rgb(120,66,28)"; // weapon icons: the border colour, darker, so thin lines still read
 const W = 46, H = 40, EDGE = 30;
 
 export class Markers {
@@ -22,7 +24,8 @@ export class Markers {
     document.head.appendChild(st);
   }
 
-  add(letter, x, z, radius = 80) {
+  // icon: a weapon's icon (icons.js) in place of the letter: "hit this one with that"
+  add(letter, x, z, radius = 80, icon = null) {
     const el = document.createElement("div");
     el.className = "objMark";
     // flat hexagon: points left and right, like the reference
@@ -30,6 +33,7 @@ export class Markers {
       fill="${FILL}" stroke="${BORDER}" stroke-width="2" stroke-linejoin="round"/>
       <text x="23" y="21" text-anchor="middle" dominant-baseline="central" fill="${BORDER}"
       style="font: 700 24px 'Handjet', system-ui, sans-serif"></text></svg>`;
+    if (icon) el.insertAdjacentHTML("beforeend", `<span style="position:absolute;left:10px;top:7px;width:26px;height:26px;color:${INK}">${ICONS[icon]}</span>`);
     const t = el.querySelector("text");
     t.textContent = letter;
     document.body.appendChild(el);

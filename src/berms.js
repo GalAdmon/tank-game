@@ -86,5 +86,25 @@ export function rampHeight(x, z) {
   }
   return best;
 }
+export function restoreRamps() { rampsOn = true; } // the range is set up again (practice)
+
+// ---------- dug-in infantry on the range (Gal 2026-12-24): the sand dug out of each position is heaped round it as a
+// chest-high horseshoe, open at the back. Flat fire hits the heap; only the mortar drops in behind it.
+export const DUGOUTS = [{ x: -113, z: 186 }, { x: -45, z: 190 }];
+export const DUG = { a: 3.7, b: 2.3, h: 0.95, w: 1.5 }; // the crest line is an ellipse a x b, w = crest to foot
+export const dugBounds = (d) => ({ x0: d.x - DUG.a - 3, x1: d.x + DUG.a + 3, z0: d.z - DUG.b - 3, z1: d.z + DUG.b + 3 });
+export function dugoutHeight(x, z) {
+  if (!rampsOn) return 0;
+  for (const c of DUGOUTS) {
+    const dx = x - c.x, dz = z - c.z;
+    if (Math.abs(dx) > DUG.a + 2.5 || Math.abs(dz) > DUG.b + 2.5) continue;
+    const e = Math.hypot(dx / DUG.a, dz / DUG.b), d = (e - 1) * (Math.hypot(dx, dz) / Math.max(0.3, e)); // about how far from the crest line
+    const w = d < 0 ? DUG.w * 0.6 : DUG.w * (1 + 0.12 * lump(dx * 3 + dz)); // steeper on the inside, where the men stand
+    let h = DUG.h * (1 + 0.1 * lump(dx * 2.2 + 5)) * sstep(1 - Math.abs(d) / w);
+    if (dz > 0) h *= sstep((Math.abs(dx) - 0.7) / 1.3) * (1 - 0.35 * sstep(dz / DUG.b)); // the way in, at the back
+    return h;
+  }
+  return 0;
+}
 // everything added to the bare desert (the ground height uses this)
-export function extraHeight(x, z) { return Math.max(bermHeight(x, z), rampHeight(x, z)); }
+export function extraHeight(x, z) { return Math.max(bermHeight(x, z), rampHeight(x, z), dugoutHeight(x, z)); }

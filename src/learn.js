@@ -30,6 +30,11 @@ export class Learn {
     if (!HINTS[e] || this.seen.has(e) || this.queue.some((q) => q.e === e) || document.body.classList.contains("lobby")) return;
     this.queue.push({ e, age: 0 });
   }
+  // a line that is not once-ever (the target range): cuts in over anything less urgent
+  say(text, secs, level = 2) {
+    if (this.left > 0 && this.level > level) return;
+    this.showing = null; this.level = level; this.el.textContent = text; this.el.classList.add("on"); this.left = secs;
+  }
   update(dt) {
     if (document.body.classList.contains("lobby")) { this.el.classList.remove("on"); this.left = 0; return; }
     for (const q of this.queue) q.age += dt;

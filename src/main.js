@@ -6,7 +6,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
-import { bermHeight, RAMPS } from "./berms.js";
+import { bermHeight, RAMPS, restoreRamps } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
@@ -280,7 +280,7 @@ window.__game.antennas = antennas;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
 // first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
 markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
-const range = new FiringRange(scene, terrain, window.__game);
+let range = window.__game.range = new FiringRange(scene, terrain, window.__game);
 weapons.targets.push(range, camp);
 weapons.targets.push(spider);
 // ---------- the tank's other abilities, and the enemies that call for them ----------
@@ -297,7 +297,10 @@ const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
 weapons.held = () => spin.active;
 const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
-function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; learn.on("mortar"); } }
+function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
+let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
+G.holdEnemies = () => !range.done && !drilled;
+G.rangeDone = () => { spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -499,7 +502,11 @@ weapons.targets.push(brood);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
-  G.unlockAll = true; mortar.unlocked = true;
+  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range";
+  if (kind === "range") { // set up afresh, every target standing
+    if (!range.gone) range.dispose(); restoreRamps();
+    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
+  }
   const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
   view.yaw = at[2]; view.pitch = 0.28;

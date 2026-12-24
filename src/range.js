@@ -1,66 +1,68 @@
 // Firing positions and a target range (Gal 2026-12-22). Four sand ramps to the right of the compound,
-// in view from its exit (shape in berms.js), and in front of them, out toward the horizon, plywood
-// tank silhouettes on posts: the kind set up on IDF tank ranges. A shell knocks a target flat (it is
-// set back up after a while); a machine-gun burst makes it shudder. Everything here is removed for good
-// once the tank has driven far enough that the dust hides it, like the compound.
-import { MeshBuilder, Mesh, Vector3, StandardMaterial, DynamicTexture, Color3, TransformNode } from "@babylonjs/core";
-import { rampHeight, RAMP_BOUNDS, RAMPS, removeRamps } from "./berms.js";
+// in view from its exit (shape in berms.js), and in front of them, out toward the horizon, the targets
+// (Gal 2026-12-24): one kind for every weapon that shoots, each at the distance that suits it.
+//   machine gun: scrapped cars, ~90 m      mortar: dug-in cardboard infantry, ~120 m      cannon: old APCs, ~150 m
+// The player is led through them in an order (an icon of the weapon in the objective hexagon, one short line, and the
+// right button pulsing), but any order counts. Nothing hunts the tank until all of them have been hit.
+// Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
+import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "@babylonjs/core";
+import { rampHeight, RAMP_BOUNDS, RAMPS, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG } from "./berms.js";
 import { drape } from "./magnan.js";
-import { projectShadow } from "./camp.js";
 import { sunDirection } from "./lighting.js";
 import { Breakables } from "./breakable.js";
+import { Dugouts } from "./dugout.js";
+import { Hulk } from "./hulk.js";
+import { Patch } from "./debris.js";
+import { loadVehicles } from "./vehicles.js";
 
 const HIDE_AT = 320; // m from the nearest part of the range
-const TW = 6, TH = 2.6; // a full-size tank seen from the front, roughly
+// where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
+const SPOTS = [
+  { kind: "soft", x: -63, z: 158, yaw: 1.25, model: 0 }, { kind: "soft", x: -93, z: 164, yaw: -1.9, model: 1 },
+  { kind: "armor", x: -84, z: 214, yaw: 1.42, model: 2 }, { kind: "armor", x: -66, z: 226, yaw: -1.05, model: 2 },
+];
+const STAGES = [ // the suggested order: the main gun first, the mortar (the one that has to be learned) last
+  { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז" },
+  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע: החזיקו את הכפתור ורססו את הרכב הישן" },
+  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה: החזיקו, החליקו את העיגול אל העמדה ושחררו" },
+];
+const TIPS = {
+  mgArmor: "המקלע לא חודר שריון. עברו לתותח",
+  ricochet: "ריקושט! כוונו למרכז הדופן, לא לשוליים",
+  mortarArmor: "המרגמה לא חודרת שריון. עברו לתותח",
+  dugShell: "הסוללה מגינה עליהם. רק מרגמה מגיעה מלמעלה",
+};
 
 export class FiringRange {
   constructor(scene, terrain, game) {
-    this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0;
-    // the tank can run the targets and flags down (Gal 2026-12-22): posts snap, the board goes flat and stays down
-    this.breakables = new Breakables(() => this._shadows(), terrain);
+    this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0; this.done = false; this.hulks = []; this.stage = null; this.tipAt = {};
+    // the tank can run the flags down (Gal 2026-12-22)
+    this.breakables = new Breakables(() => this.shade.update(this.flagShade), terrain);
     for (const m of drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55)) this.parts.push(m);
+    { // the sand heaped round the dug-in infantry: both heaps and their shade as one mesh each
+      const heaps = DUGOUTS.map((d) => drape(scene, terrain, dugoutHeight, dugBounds(d), "heap", DUG.h, 0.35));
+      for (const k of [0, 1]) { const list = heaps.map((h) => h[k]).filter(Boolean); if (list.length) this.parts.push(list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0]); }
+    }
     this.centre = new Vector3((RAMPS[0].x + RAMPS[3].x) / 2, 0, RAMPS[0].z + 8);
-    // targets 110-200 m out in front of the ramps, spread across the arc of fire (any further and the dust hides them)
-    const spots = [[-112, 190], [-94, 215], [-80, 175], [-64, 240], [-50, 200], [-34, 260]];
-    const tex = silhouette(scene);
-    const board = new StandardMaterial("targetBoard", scene);
-    board.diffuseTexture = tex; board.diffuseTexture.hasAlpha = true; board.useAlphaFromDiffuseTexture = false;
-    board.transparencyMode = 1; board.backFaceCulling = false; board.specularColor = new Color3(0, 0, 0); // alpha test: solid, never sorted behind dust
-    // posts, range-flag poles and the red flags: one static mesh, colours on the vertices (draw calls are tight on a phone)
+    this.sun = sunDirection();
+    this.shade = new Shade(scene, this.sun);
+    this._flags(scene, terrain);
+    this.dug = new Dugouts(scene, terrain, game);
+    this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => (Math.abs(x - DUGOUTS[0].x) < Math.abs(x - DUGOUTS[1].x) ? this.dug.posts[0] : this.dug.posts[1]).patch.at(x, z));
+    this._holes(scene);
+    this.ready = loadVehicles(scene, terrain, SPOTS).then((list) => {
+      if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
+      this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i]); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
+    }).catch((e) => { console.error("range vehicles did not load", e); });
+  }
+
+  // a red range flag at each firing position (red = live firing), so the row stands out from the compound exit
+  _flags(scene, terrain) {
     const props = new StandardMaterial("rangeProps", scene);
     props.diffuseColor = new Color3(1, 1, 1); props.specularColor = new Color3(0, 0, 0); props.backFaceCulling = false;
     props.emissiveColor = new Color3(0.08, 0.07, 0.05);
     const tint = (m, c) => { const n = m.getTotalVertices(), col = []; for (let i = 0; i < n; i++) col.push(c[0], c[1], c[2], 1); m.setVerticesData("color", col); return m; };
-    const WOOD = [0.5, 0.42, 0.3], POLE = [0.55, 0.5, 0.42], RED = [0.62, 0.16, 0.1];
-    const propList = [];
-    this.shadeMat = new StandardMaterial("rangeShadow", scene);
-    const shadeMat = this.shadeMat;
-    shadeMat.diffuseColor = new Color3(0, 0, 0); shadeMat.specularColor = new Color3(0, 0, 0);
-    shadeMat.emissiveColor = new Color3(0.2, 0.17, 0.12); shadeMat.disableLighting = true;
-    shadeMat.alpha = 0.5; shadeMat.backFaceCulling = false; shadeMat.zOffset = -2;
-    this.sun = sunDirection();
-    const proto = MeshBuilder.CreatePlane("targetBoard", { width: TW, height: TH }, scene);
-    proto.material = board; proto.isVisible = false; this.parts.push(proto);
-    this.targets = spots.map(([x, z], i) => {
-      const y = terrain.heightAt(x, z);
-      const root = new TransformNode("target", scene); root.position.set(x, y, z);
-      root.rotation.y = (i % 2 ? 0.08 : -0.06); // set up by hand: not quite square
-      const pivot = new TransformNode("targetPivot", scene); pivot.parent = root; // it falls over backwards about its foot
-      const b = proto.createInstance("targetBoard" + i); // all six boards in one draw call
-      b.position.set(0, 0.5 + TH / 2, 0); b.parent = pivot;
-      for (const px of [-1.8, 1.8]) {
-        const p = tint(MeshBuilder.CreateBox("targetPost", { width: 0.12, height: 1.4, depth: 0.12 }, scene), WOOD);
-        p.position.set(px, 0.6, 0.08); p.parent = root; propList.push(p);
-      }
-      this.parts.push(b, pivot, root);
-      const t = { root, pivot, board: b, x, y, z, fall: 0, down: 0, shake: 0 };
-      const item = this.breakables.add({ name: "target", kind: "topple", foot: new Vector3(x, y, z), radius: 2.2, height: 1.4, maxTilt: 1.45,
-        onBreak: () => { t.fall = 1; t.down = Math.max(t.down, 0.001); t.upAt = Infinity; } });
-      item.target = true; // shells are judged on the board itself (hitTest below), not on this
-      propList.slice(-2).forEach((m) => { m.metadata = { breakable: item }; });
-      return t;
-    });
-    // a red range flag at each firing position (red = live firing), so the row stands out from the compound exit
+    const POLE = [0.55, 0.5, 0.42], RED = [0.62, 0.16, 0.1], propList = [];
     for (const r of RAMPS) {
       const x = r.x - 4.6, z = r.z + 11, y = terrain.heightAt(x, z);
       const p = tint(MeshBuilder.CreateCylinder("rangePole", { height: 4, diameter: 0.06, tessellation: 6 }, scene), POLE);
@@ -75,89 +77,125 @@ export class FiringRange {
     const counts = propList.map((m) => m.getTotalVertices()), tags = propList.map((m) => ({ metadata: m.metadata }));
     this.props = Mesh.MergeMeshes(propList, true, true);
     this.breakables.claim(this.props, tags, counts); this.props.material = props; this.props.isPickable = false; this.parts.push(this.props);
-    this._shadows();
+    this.flagShade = this.shade.add(this.props, () => this.props._breakBase.livePos, (x, z) => terrain.heightAt(x, z));
   }
 
-  // baked sun shadows of everything standing (one mesh); re-made when a target is knocked down or set back up
-  _shadows() {
-    if (this.shadow) this.shadow.dispose();
-    const list = [this.props, ...this.targets.filter((t) => t.down < 0.05).map((t) => t.board)];
-    const shades = list.map((m) => { m.computeWorldMatrix(true); return projectShadow(this.scene, m, this.sun, this.terrain); }).filter(Boolean);
-    this.shadow = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0];
-    if (this.shadow) { this.shadow.material = this.shadeMat; this.shadow.isPickable = false; }
+  // every hole and scar on every vehicle: one little torn-metal picture, drawn as instances that ride on their vehicle
+  _holes(scene) {
+    const S = 64, t = new DynamicTexture("holeTex", { width: S, height: S }, scene, true), c = t.getContext(); c.clearRect(0, 0, S, S);
+    const blob = (r0, col, jag) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283, q = r0 * (1 + jag * Math.sin(i * 2.4) * Math.cos(i * 5.1)); c.lineTo(32 + Math.cos(a) * q, 32 + Math.sin(a) * q); } c.fill(); };
+    blob(29, "#5a5046", 0.16); blob(24, "#a9a297", 0.14); blob(19, "#c9c4ba", 0.18); blob(16, "#14110e", 0.14);
+    t.hasAlpha = true; t.update();
+    const m = new StandardMaterial("holeMat", scene); m.diffuseTexture = t; m.transparencyMode = 1; m.alphaCutOff = 0.4; m.specularColor = new Color3(0.2, 0.2, 0.2); m.backFaceCulling = false; m.zOffset = -2; m.emissiveColor = new Color3(0.1, 0.1, 0.1);
+    this.holeMesh = MeshBuilder.CreatePlane("holes", { size: 1 }, scene); this.holeMesh.material = m; this.holeMesh.isPickable = false; this.holeMesh.alwaysSelectAsActiveMesh = true;
+    this.holeBuf = new Float32Array(16 * 160); this.holeMesh.thinInstanceSetBuffer("matrix", this.holeBuf, 16, false); this.holeMesh.thinInstanceCount = 0; this.holeMesh.setEnabled(false);
+    this.parts.push(this.holeMesh);
   }
-
-  // the weapons ask every target: did this round (from a to b) hit you? -> the point, or null
-  hitTest(a, b) {
-    let best = null, bt = Infinity;
-    for (const t of this.targets) {
-      if (t.down > 0.5) continue; // lying flat
-      // the board's plane faces the ramps (-Z); use its world matrix so the slight hand-set twist counts
-      if (!t.inv || t.invDown !== t.down || t.invShake !== t.pivot.rotation.x) { // only rebuilt while the board moves
-        t.board.computeWorldMatrix(true);
-        t.inv = t.board.getWorldMatrix().clone().invert(); t.invDown = t.down; t.invShake = t.pivot.rotation.x;
+  _placeHoles() {
+    let n = 0; const M = new Matrix(), q = new Quaternion();
+    for (const h of this.hulks) {
+      h.newHoles = false;
+      if (h.holes.length > 40) h.holes.splice(0, h.holes.length - 40);
+      for (const o of h.holes) {
+        Quaternion.FromUnitVectorsToRef(Vector3.Forward(), o.n, q);
+        const sc = o.kind === 2 ? new Vector3(o.size * 2.4, o.size * 0.7, 1) : new Vector3(o.size, o.size, 1); // a scar is a smear, not a hole
+        Matrix.ComposeToRef(sc, Quaternion.RotationAxis(o.n, o.kind === 2 ? 0 : o.a).multiply(q), o.p, M);
+        M.multiply(h.M).copyToArray(this.holeBuf, n++ * 16);
       }
-      const inv = t.inv;
-      const la = Vector3.TransformCoordinates(a, inv), lb = Vector3.TransformCoordinates(b, inv);
-      if ((la.z > 0) === (lb.z > 0)) continue;
-      const k = la.z / (la.z - lb.z);
-      const px = la.x + (lb.x - la.x) * k, py = la.y + (lb.y - la.y) * k;
-      if (Math.abs(px) > TW * 0.45 || Math.abs(py) > TH * 0.45) continue;
-      if (py > TH * 0.05 && Math.abs(px) > TW * 0.25) continue; // above the hull only the turret is solid
-      if (k < bt) { bt = k; best = { t, p: a.add(b.subtract(a).scale(k)) }; }
     }
-    if (!best) { // or a range flag
-      this._last = null;
-      return this._flagHit(a, b);
-    }
-    this._last = best.t;
-    return best.p;
+    this.holeMesh.setEnabled(n > 0); this.holeMesh.thinInstanceCount = n; this.holeMesh.thinInstanceBufferUpdated("matrix");
   }
-  _flagHit(a, b) {
-    const keep = this.breakables.items; // targets' posts aren't shot down on their own
-    this.breakables.items = keep.filter((it) => !it.target);
-    const p = this.breakables.hitTest(a, b);
-    this.breakables.items = keep;
-    this._flag = !!p;
+
+  // ---------- the weapons ask every target: did this round (from a to b) hit you? -> the point, or null
+  hitTest(a, b) {
+    this._last = null; let best = null;
+    if (Math.max(a.z, b.z) > 140 && Math.min(a.z, b.z) < 250) {
+      for (const h of this.hulks) { const q = h.hitTest(a, b); if (q && (!best || q.t < best.t)) best = q; }
+      const m = this.dug.hitTest(a, b);
+      if (m && (!best || Vector3.DistanceSquared(m.p, a) < Vector3.DistanceSquared(best.p, a))) best = m;
+    }
+    if (best) { this._last = best; return best.p; }
+    const p = this.breakables.hitTest(a, b); this._flag = !!p;
     return p;
+  }
+  onHit(p, big, v) {
+    const h = this._last; this._last = null;
+    if (!h) { if (this._flag) { this._flag = false; this.breakables.onHit(p, big, v); } return; }
+    this.game.hitMark?.(big);
+    if (h.hulk) return h.hulk.struck(h, big, v);
+    this.dug.shot(h, big, v);
+    return { quiet: true, go: { p: p.add(v.normalizeToNew().scale(0.3)), v: v.clone() } }; // cardboard stops nothing
   }
   onBlast(p, v, o) {
     if (this.gone) return;
     this.breakables.onBlast(p, v);
-    if (o) for (const t of this.targets) if (t.down < 0.5 && Math.hypot(p.x - t.x, p.z - t.z) < o.radius) { t.fall = 1; t.down = Math.max(t.down, 0.001); t.upAt = t.upAt === Infinity ? Infinity : 8; this.game.hitMark?.(true); } // a mortar bomb close by blows them flat
+    const mortar = !!o?.radius;
+    const was = this._left().length;
+    if (this.dug.blast(p, mortar)) this.game.hitMark?.(true);
+    else if (!mortar && this.dug.posts.some((q) => !q.hit && Math.hypot(p.x - q.x, p.z - q.z) < 7)) this.told("dugShell");
+    for (const h of this.hulks) h.blast(p, o?.radius);
+    if (mortar && this._left().length < was) this.game.hitMark?.(true);
   }
-  bump(state) { return this.gone ? 0 : this.breakables.bump(state); }
-  onHit(p, big, v) {
-    if (this._flag) { this._flag = false; this.breakables.onHit(p, big, v); return; }
-    const t = this._last; if (!t) return;
-    this.game.hitMark?.(big);
-    if (big) { t.fall = 1; t.down = 0.001; t.upAt = 8; } else { t.shake = Math.min(1, t.shake + 0.35); this.game.sound?.ping?.(p); }
+  bump(state) {
+    if (this.gone) return 0;
+    this.dug.bump(state); let lose = this.breakables.bump(state);
+    for (const h of this.hulks) lose = Math.max(lose, h.bump(state));
+    return lose;
   }
+
+  // ---------- leading the player through it
+  _all() { return [...this.hulks, ...this.dug.posts]; }
+  _left() { return this._all().filter((t) => !t.hit); }
+  // something did not work: say why, at most every 12 s for the same thing
+  told(tip) { if (this.done || this.t < (this.tipAt[tip] || 0)) return; this.tipAt[tip] = this.t + 12; this.game.learn?.say(TIPS[tip], 4, 3); }
+  _guide(dt, tank) {
+    const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < 60;
+    if (!this.hulks.length) return;
+    const left = this._left();
+    if (!left.length) { // all of them, in whatever order: the desert opens up
+      this.done = true; this._cue(null); this.stage = null;
+      G.learn?.say("כל המטרות נפגעו! המדבר פתוח בפניכם. שימו לב לחול", 6, 4); G.rangeDone?.();
+      return;
+    }
+    const st = STAGES.find((s) => left.some((t) => t.kind === s.kind || t.label === s.kind));
+    const next = left.filter((t) => (t.kind || t.label) === st.kind).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
+    if (this.stage !== st || this.next !== next || this.here !== here) {
+      if (this.marker) { G.markers?.remove(this.marker); this.marker = null; }
+      if (here) this.marker = G.markers?.add("", next.x, next.z, 0, st.icon);
+      this._cue(here ? st.btn : null);
+      if (here && (this.stage !== st || !this.here)) { this.sayT = this.stage && this.stage !== st ? 1.6 : 0.6; this.again = 25; }
+      this.stage = st; this.next = next; this.here = here;
+    }
+    if (!here) return;
+    if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(st.text, 6, 2);
+    if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(st.text, 5, 1); } // stuck for a while: once more
+    // the crew never runs dry in the middle of practice: the range hands out shells
+    const w = G.weapons; if (w && w.ready + w.stowed < 2) w.stowed += 10, w.refill ||= w.ready ? 0 : 4;
+  }
+  _cue(id) { if (this.cued === id) return; if (this.cued) document.getElementById(this.cued)?.classList.remove("cue"); this.cued = id; if (id) document.getElementById(id)?.classList.add("cue"); }
 
   update(dt, tankPos) {
     if (this.gone) return;
+    if (document.body.classList.contains("lobby")) return;
     const dRamps = Math.hypot(tankPos.x - this.centre.x, tankPos.z - this.centre.z);
-    const dTargets = Math.hypot(tankPos.x + 72, tankPos.z - 215);
-    if (Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
+    const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 190);
+    if (this.done && Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
     this.t += dt;
     this.breakables.update(dt);
-    for (const t of this.targets) {
-      if (t.fall > 0) { // knocked flat: tips over backwards and lies there
-        t.down = Math.min(1, t.down + dt * 3.2);
-        t.upAt -= dt;
-        if (t.upAt <= 0) t.fall = 0;
-      } else if (t.down > 0) t.down = Math.max(0, t.down - dt * 0.6); // set back up (slowly, by the range crew)
-      const ease = t.down < 1 ? t.down * t.down : 1;
-      t.shake = Math.max(0, t.shake - dt * 2.5);
-      t.pivot.rotation.x = (Math.PI / 2) * ease * 0.97 + Math.sin(this.t * 40) * 0.03 * t.shake;
-      const standing = t.down < 0.05;
-      if (standing !== (t.standing ?? true)) { t.standing = standing; this._dirty = true; }
+    let holes = false, moved = [];
+    for (const h of this.hulks) { if (h.update(dt)) moved.push(h.shade); if (h.newHoles || moved.length) holes = true; }
+    if (this.dug.update(dt)) moved.push(this.dugShade);
+    if (holes) this._placeHoles();
+    for (const m of moved) (this.stale ||= new Set()).add(m);
+    if (this.stale?.size && (this.shadeT = (this.shadeT || 0) - dt) <= 0) { // shadows follow whatever moves, ten times a second
+      this.shadeT = 0.1; for (const m of this.stale) this.shade.update(m); this.stale.clear();
     }
-    if (this._dirty) { this._dirty = false; this._shadows(); }
+    if (!this.done) this._guide(dt, tankPos);
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.shadow?.dispose();
+    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null);
+    if (this.marker) this.game.markers?.remove(this.marker);
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
     const sand = this.terrain.mesh.material.diffuseTexture;
@@ -166,25 +204,30 @@ export class FiringRange {
   }
 }
 
-// plywood cut to a tank seen head-on, painted dark olive, sun-bleached, dusty and shot through
-function silhouette(scene) {
-  const W = 256, H = 112, t = new DynamicTexture("targetTex", { width: W, height: H }, scene, true), c = t.getContext();
-  c.clearRect(0, 0, W, H);
-  c.fillStyle = "#4a4632";
-  c.beginPath(); // hull and tracks
-  c.moveTo(6, H - 4); c.lineTo(W - 6, H - 4); c.lineTo(W - 12, H * 0.5); c.lineTo(12, H * 0.5); c.closePath(); c.fill();
-  c.beginPath(); // turret
-  c.moveTo(W * 0.27, H * 0.52); c.lineTo(W * 0.73, H * 0.52); c.lineTo(W * 0.66, H * 0.14); c.lineTo(W * 0.34, H * 0.14); c.closePath(); c.fill();
-  c.fillRect(W * 0.48, H * 0.02, W * 0.04, H * 0.16); // the gun, end-on
-  c.globalCompositeOperation = "source-atop";
-  let seed = 5; const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(200,188,155,${(0.06 + 0.12 * r()).toFixed(2)})`; c.beginPath(); c.ellipse(r() * W, r() * H, 8 + r() * 30, 4 + r() * 12, r() * 3, 0, 7); c.fill(); }
-  const g = c.createLinearGradient(0, H * 0.4, 0, H); g.addColorStop(0, "rgba(215,200,168,0)"); g.addColorStop(1, "rgba(215,200,168,0.55)");
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.strokeStyle = "rgba(60,50,35,0.4)"; c.lineWidth = 1; // plywood sheet joins
-  for (const x of [W / 3, (2 * W) / 3]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
-  for (let i = 0; i < 6; i++) { c.fillStyle = "rgba(25,20,15,0.8)"; c.beginPath(); c.arc(W * 0.3 + r() * W * 0.4, H * 0.3 + r() * H * 0.6, 1.5 + r(), 0, 7); c.fill(); } // old holes
-  c.globalCompositeOperation = "source-over";
-  t.hasAlpha = true; t.update();
-  return t;
+// Baked sun shadows of everything on the range, in one mesh: every prop's shape laid down along the sunlight onto the
+// sand. Only the part belonging to a prop that moved is worked out again.
+class Shade {
+  constructor(scene, sun) {
+    this.scene = scene; this.sun = sun; this.items = [];
+    const m = this.mat = new StandardMaterial("rangeShadow", scene);
+    m.diffuseColor = new Color3(0, 0, 0); m.specularColor = new Color3(0, 0, 0); m.emissiveColor = new Color3(0.2, 0.17, 0.12); m.disableLighting = true;
+    m.alpha = 0.5; m.backFaceCulling = false; m.zOffset = -2; m.depthFunction = Constants.LESS; // overlapping parts of a shadow draw once
+  }
+  add(mesh, live, ground) {
+    const it = { live, ground, n: mesh.getTotalVertices(), idx: Array.from(mesh.getIndices()) }; this.items.push(it);
+    let n = 0; const idx = []; for (const q of this.items) { q.start = n; for (const i of q.idx) idx.push(i + n); n += q.n; }
+    this.pos = new Float32Array(n * 3); for (const q of this.items) this._lay(q);
+    this.mesh?.dispose(); this.mesh = new Mesh("rangeShade", this.scene); const vd = new VertexData(); vd.positions = this.pos; vd.indices = idx; vd.applyToMesh(this.mesh, true);
+    this.mesh.material = this.mat; this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true;
+    return it;
+  }
+  _lay(it) {
+    const p = it.live(), o = this.pos, s = this.sun, k = it.start * 3;
+    for (let i = 0; i < it.n * 3; i += 3) {
+      const t = Math.max(0, (p[i + 1] - it.ground(p[i], p[i + 2])) / -s.y), x = p[i] + s.x * t, z = p[i + 2] + s.z * t;
+      o[k + i] = x; o[k + i + 1] = it.ground(x, z) + 0.03; o[k + i + 2] = z;
+    }
+  }
+  update(it) { this._lay(it); this.mesh.updateVerticesData("position", this.pos); }
+  dispose() { this.mesh?.dispose(); this.mat.dispose(); }
 }

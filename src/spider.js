@@ -500,6 +500,8 @@ export class CamelSpider {
         // compounds are safe ground (Gal 2026-12-22): no new enemy is born while the tank is inside one,
         // so nothing piles up waiting outside; the first spider comes only after the tank has driven out
         if (inCompound(tp.x, tp.z)) return;
+        // nor before every target on the range has been hit (Gal 2026-12-24): first the player learns the weapons
+        if (this.game.holdEnemies?.()) return;
         this.wait -= dt;
         if (this.wait <= 0) this._spawn(tp, view.yaw);
         return;
