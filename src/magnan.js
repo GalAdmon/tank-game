@@ -6,7 +6,7 @@ import { bermHeight, SEGMENTS, BOUNDS, BERM_H, removeBerms, RAMPS } from "./berm
 import { sunDirection } from "./lighting.js";
 import { treadMaterial } from "./effects.js";
 
-const STEP = 0.6; // mesh spacing, m: fine enough for a crisp crest
+const SPACING = 0.6; // mesh spacing, m: fine enough for a crisp crest
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze as the dust and smoke
 
 export class Magnan {
@@ -123,7 +123,7 @@ export class Magnan {
 
 // One mesh draped over the ground for a shape added to the desert (berms, firing ramps): the same powder
 // as the sand around it, normals straight from the shape, plus its baked sun shadow if it throws one.
-export function drape(scene, terrain, heightFn, B, name, maxH) {
+export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING) {
   const out = [], BOUNDS = B, bermHeight = heightFn, BERM_H = maxH;
   const nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / STEP) + 1, nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / STEP) + 1;
     const H = new Float32Array(nx * nz), G = new Float32Array(nx * nz);

@@ -50,6 +50,16 @@ export const SOUNDS = [
     { id: "swing", name: "הדיפה קלה", what: "הקנה מפיל עמוד, או עכבישון עף מהטנק", play: (s) => s.swing(1) },
     { id: "ram", name: "נגיחה", what: "הטנק נכנס בעכביש במהירות", play: (s) => s.ram(1) },
   ] },
+  { group: "מטרות במטווח", list: [
+    { id: "pierce", name: "פגז חודר שריון", what: "הפגז נכנס לנגמ״ש ונשאר בפנים", fresh: true, play: (s, at) => s.pierce(at) },
+    { id: "ricochet", name: "ריקושט", what: "הפגז פוגע בשוליים וניתז הצידה", fresh: true, play: (s, at) => s.ricochet(at) },
+    { id: "carHit", name: "פח נמחץ", what: "פגז עובר דרך רכב ישן", fresh: true, play: (s, at) => s.carHit(at) },
+    { id: "scrap", name: "חלק נופל", what: "דלת או מכסה מנוע נוחתים על החול", fresh: true, play: (s, at) => s.scrap(at) },
+    { id: "glass", name: "שמשה נשברת", what: "כדור או פגז פוגעים בחלון של רכב", fresh: true, play: (s, at) => s.glass(at) },
+    { id: "tin", name: "כדור בפח", what: "כדור מקלע חודר רכב", fresh: true, play: (s, at) => s.tin(at), times: 4, every: 0.12 },
+    { id: "cardboard", name: "קרטון נפגע", what: "פגיעה בחייל קרטון", fresh: true, play: (s, at) => s.cardboard(at) },
+    { id: "netTear", name: "רשת הסוואה נקרעת", what: "פצצת מרגמה מעיפה את הסוכה", fresh: true, play: (s, at) => s.netTear(at) },
+  ] },
   { group: "עכביש ענק", list: [
     { id: "heave", name: "רעידת אדמה", what: "עכביש או עכבישונים בוקעים מהחול", fresh: true, play: (s, at) => s.heave(at, 1) },
     { id: "spider:step", name: "צעדי עכביש", what: "הרגליים שלו בחול כשהוא קרוב", play: (s, at) => s.spider("step", at, 1), times: 4, every: 0.32 },

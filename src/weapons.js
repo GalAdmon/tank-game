@@ -565,24 +565,51 @@ export class Weapons {
     ps.start();
   }
 
+  // steel struck hard: a spray of white-hot splinters along dir, and a small bright flash (k = 1 for a shell)
+  sparks(p, dir, k = 1) {
+    if (k < 0.2 && Math.random() < 0.5) return; // machine gun: not every round, and only a few splinters
+    if (k > 0.3) this._pooledFlash(p, 1.4 * k, 0.09, 14 * k);
+    const s = this.scene, ps = new ParticleSystem("sparks", 90, s);
+    keepTexture(ps); ps.particleTexture = this.flashTex; ps.emitter = p.clone(); ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
+    ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
+    const w = 5 + 7 * Math.min(1, k), f = 16 * Math.sqrt(Math.min(1.5, k) + 0.1);
+    ps.direction1 = dir.scale(f * 0.4).add(new Vector3(-w, -w * 0.3, -w)); ps.direction2 = dir.scale(f).add(new Vector3(w, w * 1.1, w)); ps.minEmitPower = 0.5; ps.maxEmitPower = 1.2;
+    ps.color1 = new Color4(1, 0.9, 0.6, 1); ps.color2 = new Color4(1, 0.65, 0.25, 1); ps.colorDead = new Color4(0.8, 0.25, 0.05, 0);
+    ps.minSize = 0.05; ps.maxSize = 0.05 + 0.08 * Math.min(1, k); ps.minScaleY = 3; ps.maxScaleY = 9; ps.minLifeTime = 0.15; ps.maxLifeTime = 0.35 + 0.4 * Math.min(1, k);
+    ps.gravity = new Vector3(0, -G, 0); ps.blendMode = ParticleSystem.BLENDMODE_ONEONE;
+    ps.manualEmitCount = Math.ceil(Math.min(80, 4 + 50 * k) * Math.max(0.5, Q.particles)); ps.disposeOnStop = true; ps.targetStopDuration = 0.15; ps.start();
+  }
+
+  // years of poodra jump off every surface of something that has just been struck, and drift away
+  shaken(c, h, dir) {
+    const ps = smokePS("shaken", 60, this.scene);
+    ps.emitter = c.clone(); ps.minEmitBox = h.scale(-0.9); ps.maxEmitBox = h.scale(0.95);
+    ps.direction1 = dir.scale(1).add(new Vector3(-1.6, 0.2, -1.6)); ps.direction2 = dir.scale(3).add(new Vector3(1.6, 2.2, 1.6)); ps.minEmitPower = 0.5; ps.maxEmitPower = 1.1;
+    ps.addColorGradient(0, new Color4(1.05, 0.97, 0.82, 0.55)); ps.addColorGradient(0.4, new Color4(1.12, 1.05, 0.92, 0.3)); ps.addColorGradient(1, new Color4(1.17, 1.12, 1, 0));
+    ps.addSizeGradient(0, 0.7); ps.addSizeGradient(1, 4.5); ps.minLifeTime = 1.2; ps.maxLifeTime = 3.2; ps.addDragGradient(0, 0.3); ps.addDragGradient(1, 0.95);
+    ps.gravity = new Vector3(WIND.x, -0.2, WIND.z); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    ps.manualEmitCount = Math.round(46 * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.3; ps.start();
+  }
+
   // something the size of a house breaks out of the ground: a wide curtain of powder and grains thrown up, and a hollow left
-  sandHeave(p) {
+  // (k < 1: a mortar bomb inside a dug position: narrower, but as high)
+  sandHeave(p, k = 1) {
     const s = this.scene, up = new Vector3(0, 1, 0);
     const c = smokePS("heave", 200, s);
-    c.emitter = p.clone(); c.minEmitBox = new Vector3(-5, 0, -5); c.maxEmitBox = new Vector3(5, 0.6, 5);
+    c.emitter = p.clone(); c.minEmitBox = new Vector3(-5 * k, 0, -5 * k); c.maxEmitBox = new Vector3(5 * k, 0.6, 5 * k);
     c.direction1 = new Vector3(-4, 5, -4); c.direction2 = new Vector3(4, 13, 4); c.minEmitPower = 0.5; c.maxEmitPower = 1.2;
     c.addColorGradient(0, new Color4(0.98, 0.9, 0.76, 0.85)); c.addColorGradient(0.35, new Color4(1.1, 1.02, 0.88, 0.6)); c.addColorGradient(1, new Color4(1.17, 1.12, 1.01, 0));
-    c.addSizeGradient(0, 2.5); c.addSizeGradient(1, 11); c.minLifeTime = 1.6; c.maxLifeTime = 5;
+    c.addSizeGradient(0, 2.5 * k); c.addSizeGradient(1, 11 * k); c.minLifeTime = 1.6; c.maxLifeTime = 5;
     c.addDragGradient(0, 0.1); c.addDragGradient(1, 0.9); c.gravity = new Vector3(WIND.x, -4, WIND.z);
-    c.manualEmitCount = Math.round(170 * Q.particles); c.disposeOnStop = true; c.targetStopDuration = 0.5; c.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+    c.manualEmitCount = Math.round(170 * Math.sqrt(k) * Q.particles); c.disposeOnStop = true; c.targetStopDuration = 0.5; c.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     c.start();
     const g = new ParticleSystem("heaveGrains", 260, s); // sand pouring off its back
     g.particleTexture = this.puff; g.emitter = p.clone(); keepTexture(g);
-    g.minEmitBox = new Vector3(-5, 0, -5); g.maxEmitBox = new Vector3(5, 1, 5); g.direction1 = new Vector3(-5, 7, -5); g.direction2 = new Vector3(5, 17, 5); g.minEmitPower = 0.5; g.maxEmitPower = 1;
+    g.minEmitBox = new Vector3(-5 * k, 0, -5 * k); g.maxEmitBox = new Vector3(5 * k, 1, 5 * k); g.direction1 = new Vector3(-5, 7, -5); g.direction2 = new Vector3(5, 17, 5); g.minEmitPower = 0.5; g.maxEmitPower = 1;
     g.color1 = new Color4(0.93, 0.86, 0.72, 1); g.color2 = new Color4(0.8, 0.72, 0.58, 1); g.colorDead = new Color4(0.9, 0.84, 0.7, 0);
     g.minSize = 0.08; g.maxSize = 0.24; g.minLifeTime = 1.2; g.maxLifeTime = 2.4; g.gravity = new Vector3(0, -G, 0); g.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    g.manualEmitCount = Math.round(240 * Q.particles); g.disposeOnStop = true; g.targetStopDuration = 0.4; g.start();
-    Matrix.ComposeToRef(new Vector3(9, 1, 9), Quaternion.RotationAxis(up, Math.random() * 6.3), new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
+    g.manualEmitCount = Math.round(240 * Math.sqrt(k) * Q.particles); g.disposeOnStop = true; g.targetStopDuration = 0.4; g.start();
+    Matrix.ComposeToRef(new Vector3(9 * k, 1, 9 * k), Quaternion.RotationAxis(up, Math.random() * 6.3), new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
     this.nextCrater = (this.nextCrater + 1) % 60; this.crater.thinInstanceBufferUpdated("matrix");
   }
 
@@ -739,9 +766,13 @@ export class Weapons {
       const next = pr.p.add(pr.v.scale(dt));
       pr.v.y -= G * dt;
       pr.life -= dt;
-      let struck = null;
-      for (const tg of this.targets) { struck = tg.hitTest(pr.p, next); if (struck) { tg.onHit(struck, pr.big, pr.v); break; } }
-      if (struck) { if (pr.big) this._explode(struck, true); continue; }
+      let struck = null, after = null;
+      for (const tg of this.targets) { struck = tg.hitTest(pr.p, next); if (struck) { after = tg.onHit(struck, pr.big, pr.v); break; } }
+      if (struck) { // most things stop a round and a shell bursts on them; some let it through or throw it off (hulk.js)
+        if (pr.big && !after?.quiet) this._explode(struck, true);
+        if (after?.go && (pr.hops = (pr.hops || 0) + 1) < 8) { pr.p = after.go.p; pr.v = after.go.v; live.push(pr); }
+        continue;
+      }
       const gy = this.terrain.heightAt(next.x, next.z);
       if (next.y <= gy) {
         // find the crossing point between this frame and the last
