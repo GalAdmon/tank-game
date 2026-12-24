@@ -438,7 +438,7 @@ scene.onBeforeRenderObservable.add(() => {
   camera.setTarget(target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4)));
   // on the firing ramps, standing still and looking at a target: the view closes in on it, so the hit is seen
   const near = Math.abs(state.speed) < 0.6 && !mortar.aiming ? 1 - ((range.steady?.(view.yaw) ?? 1) - 0.3) / 0.7 : 0;
-  zoom = approach(zoom, near, dt * 1.6); camera.fov = FOV * (1 - 0.38 * zoom * zoom * (3 - 2 * zoom));
+  zoom = approach(zoom, near, dt * 1.6); camera.fov = FOV * (1 - 0.44 * zoom * zoom * (3 - 2 * zoom));
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);

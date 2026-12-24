@@ -45,7 +45,7 @@ export async function loadVehicles(scene, terrain, spots) {
     vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx;
     const mesh = new Mesh("wreck-" + s.model, scene); vd.applyToMesh(mesh, true); mesh.isPickable = false;
     const mat = f.mat ||= new StandardMaterial("wreck-" + s.model, scene);
-    mat.diffuseTexture = f.texture; mat.emissiveColor = new Color3(0.2, 0.185, 0.155); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
+    mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 0.6; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
     mesh.material = mat;
     return { mesh, parts };
   });
