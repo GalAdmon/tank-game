@@ -47,6 +47,7 @@ import rackRecUrl from "./assets/rack-refill.mp3?inline";
 import breechRecUrl from "./assets/breech-shut.mp3?inline";
 import sizzleRecUrl from "./assets/barrel-sizzle.mp3?inline";
 import boltRecUrl from "./assets/bolt-click.mp3?inline";
+import blastRecUrl from "./assets/mortar-blast.mp3?inline"; // Gal's Pixabay explosion (Universfield, 24.12)
 import fallRecUrl from "./assets/mortar-fall.mp3?inline"; // Gal's Pixabay incoming mortar (24.12)
 import burnRecUrl from "./assets/smoke-burn.mp3?inline";
 import woodRecUrl from "./assets/wood-snap.mp3?inline";
@@ -290,7 +291,7 @@ export function initSound(game) {
     oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(ricFarUrl, "ricFarRec"); oneShot(ricNearUrl, "ricNearRec"); oneShot(hoodRecUrl, "hoodRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
-    for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"],
+    for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
       [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
@@ -597,7 +598,12 @@ export function initSound(game) {
     else play(S.popBuf, { dest: S.weapons, gain: 0.6, rate: 0.72, send: 0.35 }); // recording not loaded yet: the sound made in code
     jolt += 0.6;
   };
-  api.mortarHit = (p) => { if (!S) return; const f = far(p, 45); play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.36 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); if (S.boomRec) play(S.boomRec, { at: f.at, dest: S.weapons, gain: 0.28 * f.k, lowpass: f.lp }); };
+  api.mortarHit = (p) => { // Gal's recording: the bomb going off in the sand, quieter and duller with distance
+    if (!S) return;
+    const f = far(p, 45);
+    if (S.blastRec) play(S.blastRec, { at: f.at, dest: S.weapons, gain: 0.62 * f.k, send: 0.35, lowpass: f.lp });
+    else play(S.cannonBuf, { at: f.at, dest: S.weapons, gain: 0.36 * f.k, rate: 1.15, send: 0.6, lowpass: f.lp }); // not loaded yet: the sound made in code
+  };
   api.latch = (v = 1) => { if (S?.latchRec) play(S.latchRec, { gain: 0.5 * v, rate: 0.7, lowpass: 1600 }); };
   api.launcherTurn = (side) => { if (S?.launcherRec) play(S.launcherRec, { gain: 0.7, rate: 1.6, pan: -0.35 * side, lowpass: 4000 }); };
   api.trophy = (side, p) => { // a hard double bang: the charge on the roof, the burst a few metres out

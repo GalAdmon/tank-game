@@ -52,6 +52,14 @@ export const CREDITS = [
     changes: "Deepest rumble trimmed, volume evened out, ends faded; plays just before the bomb lands, quieter with distance.",
   },
   {
+    what: "Mortar bomb explosion sound (epic cinematic explosion)",
+    by: "Universfield, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (epic cinematic explosion, #454857)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Silence at both ends trimmed, made mono; quieter and duller with distance.",
+  },
+  {
     what: "Sand walk (small things hitting the sand)",
     by: "freesound_community, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (sand walk, #106366)",
