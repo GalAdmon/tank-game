@@ -59,7 +59,7 @@ import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay s
 // - Automatic 4-speed gearbox: the engine climbs, shifts, drops, climbs again.
 // - Steel tracks: every link (about 18 cm) slaps the sprocket and wheels, so clanks per second = speed / 0.18.
 //   Slow = separate clanks, fast = one steel rattle.
-// - Electric turret drive: a motor whine that rises with turning speed, a clunk when it starts and stops.
+// - Electric turret drive: a motor whine that rises with turning speed, fading in and out smoothly.
 // - 120 mm gun: a huge low thump, a blast, and the echo rolling off the desert for seconds.
 // - Coax MG (7.62 mm): a sharp crack per round.
 //
@@ -748,7 +748,7 @@ export function initSound(game) {
     if (usingRec) play(S.startRec, { dest: S.master, gain: 0.9, send: 0.15 });
   };
   api.startDemo = () => { if (S?.startRec) play(S.startRec, { dest: S.preview, gain: 0.9, send: 0.15 }); }; // the same start-up, for the catalog: the engine itself stays off
-  let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0, turWasMoving = false;
+  let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0;
   let jolt = 0; let chainWait = 0;
   const nextHit = [null, null]; let mixed = game.state; // whose driving the mixer last followed
   const keyDown = (...c) => c.some((k) => game.keys?.has(k));
@@ -873,8 +873,7 @@ export function initSound(game) {
     dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw));
     const want = clamp(Math.abs(dYaw / dt) / TURRET_MAX, 0, 1);
     turFrac += (want - turFrac) * (1 - Math.exp(-dt * 12));
-    const moving = turFrac > 0.15;
-    if (moving !== turWasMoving) { play(S.clunk, { dest: S.turBus, gain: 0.16 * near, rate: moving ? 1.3 : 1.1 }); turWasMoving = moving; jolt += 0.4; }
+    // (no clunk when it starts or stops: Gal heard it as an odd metallic knock)
     S.turOsc.frequency.setTargetAtTime(70 + 230 * turFrac, now, 0.05);
     S.turOsc2.frequency.setTargetAtTime((70 + 230 * turFrac) * 6.5, now, 0.05);
     if (S.turRec) {
