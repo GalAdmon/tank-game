@@ -5,10 +5,12 @@
 import { SceneLoader, Texture, Mesh, VertexData, StandardMaterial, Color3, Matrix, Vector3, VertexBuffer } from "@babylonjs/core";
 import m113Url from "./assets/wreck-m113.glb?inline";
 import sedanUrl from "./assets/wreck-sedan.glb?inline";
+import unoUrl from "./assets/wreck-uno.glb?inline";
 import m113Pic from "./assets/wreck-m113.webp?inline";
 import sedanPic from "./assets/wreck-sedan.webp?inline";
+import unoPic from "./assets/wreck-uno.webp?inline";
 
-const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic] };
+const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic] };
 
 async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
   const res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + MODELS[name][0].split(",")[1], scene, null, ".glb");

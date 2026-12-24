@@ -76,6 +76,14 @@ export const CREDITS = [
     changes: "Made lighter, tyres flattened, more rust, dust and bullet holes; bonnet, doors, boot and wheels come off when it is hit.",
   },
   {
+    what: "Scrapped car on the target range: \"Fiat Uno 1994\"",
+    by: "ARDmation (Sketchfab)",
+    source: "https://sketchfab.com/3d-models/fiat-uno-1994-e81d01b9513947ac9e223fff1e669eff",
+    license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    why: "CC BY: the author must be credited and changes must be stated.",
+    changes: "Made lighter, pictures joined into one, tyres flattened, windscreen and a hubcap gone, more rust, dust and bullet holes; bonnet, doors, tailgate and wheels come off when it is hit.",
+  },
+  {
     what: "Target range: ricochets, crushed car, falling scrap, breaking glass, ringing hull, bonnet knock",
     by: "craigsmith, aust_paul, magnuswaker, SamsterBirdies, kyles, JeffPearson and LPA134, via Freesound",
     source: "https://freesound.org (sounds 675955, 30932, 592388, 587443, 452668, 850040, 329516)",
