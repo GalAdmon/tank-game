@@ -27,6 +27,7 @@ import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
+import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
 
 const canvas = document.getElementById("game");
@@ -96,7 +97,7 @@ skyDome.applyFog = false;
 const camera = new UniversalCamera("cam", new Vector3(0, 6, -14), scene);
 camera.minZ = 0.2;
 camera.maxZ = 600;
-const FOV = camera.fov = 0.9; let zoom = 0;
+const FOV = camera.fov = 0.9;
 camera.inputs.clear();
 
 // ---------- ground ----------
@@ -116,7 +117,7 @@ document.addEventListener("pointerlockchange", () => { hint.style.opacity = docu
 addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (G.mortar?.aiming) { G.mortar.drag(e.movementX * 0.6, e.movementY * 0.6); return; } // R held: the mouse moves the circle
-  const f = G.range?.steady?.(view.yaw) ?? 1; // near a range target the aim gets finer
+  const f = G.focus?.steady(view.yaw) ?? 1; // near a far or small target the aim gets finer
   view.yaw -= e.movementX * 0.0025 * f;
   view.pitch = Scalar.Clamp(view.pitch + e.movementY * 0.002 * f, -0.05, 1.2);
 });
@@ -160,7 +161,7 @@ addEventListener("pointermove", (e) => {
     const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
     touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
-    const f = G.range?.steady?.(view.yaw) ?? 1;
+    const f = G.focus?.steady(view.yaw) ?? 1;
     view.yaw -= (e.clientX - touch.lx) * 0.006 * f;
     view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004 * f, -0.05, 1.2);
     touch.lx = e.clientX; touch.ly = e.clientY;
@@ -306,6 +307,7 @@ const wreckables = () => [camp.breakables, range.gone ? null : range.breakables]
 const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
 weapons.held = () => spin.active;
+const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little on far and small targets
 const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
 function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
@@ -439,10 +441,19 @@ scene.onBeforeRenderObservable.add(() => {
   camPos.y = Math.max(camPos.y, terrain.heightAt(camPos.x, camPos.z) + 0.8);
   if (weapons.shake > 0) camPos.addInPlace(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).scale(weapons.shake * 0.6));
   camera.position.copyFrom(camPos);
-  camera.setTarget(target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4)));
-  // on the firing ramps, standing still and looking at a target: the view closes in on it, so the hit is seen
-  const near = Math.abs(state.speed) < 0.6 && !mortar.aiming ? 1 - ((range.steady?.(view.yaw) ?? 1) - 0.3) / 0.7 : 0;
-  zoom = approach(zoom, near, dt * 1.6); camera.fov = FOV * (1 - 0.44 * zoom * zoom * (3 - 2 * zoom));
+  // Near a far or small target the view closes in a little (focus.js). It closes in on the sight, not on the middle of
+  // the picture: the camera tips just enough that the sight stays where it was on the screen.
+  const ahead = target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4));
+  const elev = 0.06 - view.pitch * 0.35, gunY = state.y + 2.2;
+  focus.update(dt, state.pos, gunY, { yaw: view.yaw, elev }, state.speed, mortar.aiming || spin.active || document.body.classList.contains("lobby"));
+  if (focus.z > 0.001) {
+    const flat = Math.hypot(ahead.x - camPos.x, ahead.z - camPos.z), axis = Math.atan2(ahead.y - camPos.y, flat);
+    const sight = Math.atan2(gunY + focus.dist * Math.tan(elev) - camPos.y, focus.dist + view.dist * Math.cos(lift));
+    const tip = sight - Math.atan(Math.tan(sight - axis) / focus.mag);
+    ahead.y = camPos.y + flat * Math.tan(tip);
+  }
+  camera.setTarget(ahead);
+  camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / focus.mag);
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);

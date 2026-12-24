@@ -155,7 +155,7 @@ export class FiringRange {
   // something did not work: say why, at most every 12 s for the same thing
   told(tip) { if (this.done || this.t < (this.tipAt[tip] || 0)) return; this.tipAt[tip] = this.t + 12; this.game.learn?.say(TIPS[tip], 4, 3); }
   _guide(dt, tank) {
-    this.tank = tank; const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < (this.here ? 48 : 38);
+    const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < (this.here ? 48 : 38);
     if (!this.hulks.length) return;
     const left = this._left();
     if (!left.length) { // all of them, in whatever order: the desert opens up
@@ -183,17 +183,8 @@ export class FiringRange {
     // the crew never runs dry in the middle of practice: the range hands out shells
     const w = G.weapons; if (w && w.ready + w.stowed < 2) w.stowed += 10, w.refill ||= w.ready ? 0 : 4;
   }
-  // The targets are far and small, and a thumb is coarse: looking near one that still stands, the aim turns slower (0.3..1)
-  steady(yaw) {
-    if (!this.here || !this.tank) return 1;
-    let k = 1; const p = this.tank;
-    for (const t of this._all()) {
-      if (t.hit && this.t - (t.hitT ??= this.t) > 3.2) continue; // a target just hit is watched for a moment
-      const d = Math.abs(((Math.atan2(t.x - p.x, t.z - p.z) - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-      k = Math.min(k, 0.3 + 0.7 * Math.max(0, Math.min(1, (d - 0.05) / 0.08)));
-    }
-    return k;
-  }
+  // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
+  watched() { return this._all().filter((t) => !t.hit || this.t - (t.hitT ??= this.t) < 3.2); }
   _cue(id) { if (this.cued === id) return; if (this.cued) document.getElementById(this.cued)?.classList.remove("cue"); this.cued = id; if (id) document.getElementById(id)?.classList.add("cue"); }
 
   update(dt, tankPos) {
