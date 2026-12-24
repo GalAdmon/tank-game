@@ -9,7 +9,7 @@
 import { Constants, Matrix, Mesh, ParticleSystem, RenderTargetTexture, ShaderMaterial, Effect, Vector2, Vector3, Vector4, VertexBuffer, VertexData, Color4 } from "@babylonjs/core";
 
 const GRID = 0.05;                 // m: details smaller than this are left out of the simplified copy
-const THIN = /whip|rope|pennant/;  // antennas and their cords would only clutter the outline
+const THIN = /whip|rope|pennant|^Object_44/; // antennas, their feet and cords would only clutter the outline
 const SHOW = 0.62, HIDE = 0.48;    // how much of the tank must be covered to bring the halo up, and to let it go
 const PUFF = 0.75;                 // how solid the middle of one smoke picture is
 const POINTS = [[0, 1.2, 2.8], [0, 1.2, -2.8], [1.6, 1.2, 0], [-1.6, 1.2, 0], [0, 2.4, -0.6], [0, 2.3, 4]].map((p) => new Vector3(...p));
@@ -40,16 +40,20 @@ uniform sampler2D mask;
 uniform vec2 px;
 uniform float strength;
 void main() {
-  float inside = texture2D(mask, vUv).r, line = 0.0, glow = 0.0;
+  float inside = texture2D(mask, vUv).r, line = 0.0, near = 0.0, far = 0.0;
   for (int i = 0; i < 12; i++) {
     float a = float(i) * 0.5235988;
     vec2 d = vec2(cos(a), sin(a)) * px;
     line = max(line, texture2D(mask, vUv + d * 1.3).r);
-    glow += texture2D(mask, vUv + d * 3.0).r + texture2D(mask, vUv + d * 6.0).r;
+    near += texture2D(mask, vUv + d * 3.0).r / 12.0;
+    far += texture2D(mask, vUv + d * 6.0).r / 12.0;
   }
-  float a = max(line, min(1.0, glow / 12.0) * 0.45) * (1.0 - inside) * strength;
+  float white = max(line, min(1.0, near + far) * 0.45) * (1.0 - inside);
+  white *= smoothstep(0.0, 0.08, far) * (1.0 - smoothstep(0.7, 0.85, far)); // no loose specks, and a small gap inside the tank is not its edge
+  float shade = inside * (1.0 - min(near, far)) * 0.4 * smoothstep(0.1, 0.3, far); // a soft shade just inside, or the white would be lost on white smoke
+  float a = max(white, shade) * strength;
   if (a < 0.004) discard;
-  gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+  gl_FragColor = vec4(vec3(white > shade ? 1.0 : 0.3), a);
 }`;
 
 // one light mesh out of many: corners closer together than GRID are merged, and triangles that vanish are dropped
@@ -136,8 +140,8 @@ export class Halo {
   }
 
   update(dt) {
-    // one point a frame, in turn: the picture is renewed ten times a second and costs next to nothing
-    this.cover[this.turn] = this._covered(POINTS[this.turn]); this.turn = (this.turn + 1) % POINTS.length;
+    // one point every other frame, in turn: renewed five times a second, and spread out so no frame feels it
+    if ((this.odd = !this.odd)) { this.cover[this.turn] = this._covered(POINTS[this.turn]); this.turn = (this.turn + 1) % POINTS.length; }
     this.hidden = this.cover.reduce((a, b) => a + b, 0) / POINTS.length;
     this.on = this.hidden > (this.on ? HIDE : SHOW);
     this.level += ((this.on ? 1 : 0) - this.level) * (1 - Math.exp(-dt * (this.on ? 7 : 3.5)));
