@@ -60,6 +60,14 @@ export const CREDITS = [
     changes: "Silence at both ends trimmed, made mono; quieter and duller with distance.",
   },
   {
+    what: "Barrel hitting a spider sound (punch)",
+    by: "Universfield, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (punch, #140236)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Silence at both ends trimmed, made mono, slightly quieter; pitch varied a little, higher for the young spiders, with a low thump added under it.",
+  },
+  {
     what: "Sand walk (small things hitting the sand)",
     by: "freesound_community, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (sand walk, #106366)",
