@@ -127,26 +127,26 @@ if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch"
 const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
 const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
 const JOY_R = 55;
-const joyRest = () => { // park the ring where the left thumb naturally rests
-  if (touch.joyId !== null) return;
-  joyBase.classList.add("rest"); joyBase.style.opacity = "";
-  joyBase.style.left = `${Math.max(90, innerWidth * 0.13)}px`; joyBase.style.top = `${innerHeight - Math.max(90, innerHeight * 0.3)}px`;
+// The ring has one fixed place, where the left thumb naturally rests. It never follows the finger: it used to, and an
+// aiming thumb that strayed just left of the middle dragged the ring onto the gun sight (Gal 2026-12-24).
+const joyHome = () => ({ x: Math.max(90, innerWidth * 0.13), y: innerHeight - Math.max(90, innerHeight * 0.3) });
+const inDriveZone = (x, y) => { const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
+const joyPlace = () => {
+  const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
   document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // mirror of the ring's gap to the left edge
   document.body.style.setProperty("--btnsBottom", `${Math.max(90, innerHeight * 0.3) + 55 - (joyBase.offsetHeight || 114)}px`); // fire column ends level with the ring (by numbers: the ring is hidden in the lobby, so it cannot be measured then)
-  joyKnob.style.transform = "translate(-50%,-50%)";
 };
-joyRest(); addEventListener("resize", joyRest);
+const joyRest = () => { joyBase.classList.add("rest"); joyKnob.style.transform = "translate(-50%,-50%)"; };
+joyPlace(); joyRest(); addEventListener("resize", joyPlace);
 setTimeout(() => document.getElementById("touchHelp")?.classList.add("gone"), 9000);
 if (document.body.classList.contains("touch")) setupMobile(touch);
 const tiltSteering = () => touch.tilt?.on && touch.tilt.live;
 canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "touch") return;
   document.body.classList.add("touch");
-  if (e.clientX < innerWidth / 2 && touch.joyId === null) {
-    touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY;
+  if (touch.joyId === null && inDriveZone(e.clientX, e.clientY)) {
+    touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY; // steering is measured from where the thumb landed, so touching off-centre causes no jerk
     joyBase.classList.remove("rest");
-    joyBase.style.left = `${e.clientX}px`; joyBase.style.top = `${e.clientY}px`; joyBase.style.opacity = 1;
-    joyKnob.style.transform = "translate(-50%,-50%)";
   } else if (touch.lookId === null) {
     touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY;
   }
@@ -230,6 +230,10 @@ for (const ev of ["gesturestart", "gesturechange", "gestureend"]) document.addEv
 document.addEventListener("dblclick", (e) => e.preventDefault(), { passive: false });
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 document.addEventListener("selectstart", (e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); });
+// Holding a finger down on iPhone (or tapping and then holding) opens Safari's round text magnifier, even where text can't be
+// selected (WebKit bug 231161). Only cancelling the touch itself stops it. The controls use pointer events, which still arrive;
+// whatever needs a real click (lobby, menu button, graphics chip) is left alone.
+document.addEventListener("touchstart", (e) => { if (e.cancelable && !e.target.closest?.("#lobby, #menuBtn, #perfChip, a, input, label")) e.preventDefault(); }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener("touchend", (e) => { // a second tap within 300 ms would zoom on older iOS
   const now = performance.now();
