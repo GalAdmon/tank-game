@@ -52,12 +52,20 @@ export const CREDITS = [
     changes: "Trimmed to one hit, faded out, made mono, volume evened out; plays quietly, lower with distance.",
   },
   {
-    what: "Target range hit sounds (shell into armour, hull ringing, car body, falling scrap, glass, net, cardboard)",
+    what: "Target range hit sounds (shell into armour, net, cardboard)",
     by: "Leon Lin (earshot), from public-domain recordings by BigSoundBank, Joseph Sardin, Kenney and others",
     source: "https://www.npmjs.com/package/@storytype/sounds-earshot",
     license: "MIT", licenseUrl: "https://opensource.org/license/mit",
     why: "MIT: the author's notice is kept. The recordings behind the sounds are CC0 and need no credit; they are listed in the package.",
-    changes: "Trimmed, made mono, slowed down or sped up, quieter and duller with distance. The howl of a ricochet is made in code.",
+    changes: "Trimmed, made mono, slowed down or sped up, quieter and duller with distance.",
+  },
+  {
+    what: "Target range: ricochets, crushed car, falling scrap, breaking glass, ringing hull, bonnet knock",
+    by: "craigsmith, aust_paul, magnuswaker, SamsterBirdies, kyles, JeffPearson and LPA134, via Freesound",
+    source: "https://freesound.org (sounds 675955, 30932, 592388, 587443, 452668, 850040, 329516)",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "No credit required; listed out of courtesy to the people who recorded them.",
+    changes: "One hit cut out of each, made mono; pitch, volume and muffling set by the game.",
   },
   {
     what: "Driving tank engine sound",

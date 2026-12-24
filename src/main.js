@@ -96,7 +96,7 @@ skyDome.applyFog = false;
 const camera = new UniversalCamera("cam", new Vector3(0, 6, -14), scene);
 camera.minZ = 0.2;
 camera.maxZ = 600;
-camera.fov = 0.9;
+const FOV = camera.fov = 0.9; let zoom = 0;
 camera.inputs.clear();
 
 // ---------- ground ----------
@@ -116,8 +116,9 @@ document.addEventListener("pointerlockchange", () => { hint.style.opacity = docu
 addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (G.mortar?.aiming) { G.mortar.drag(e.movementX * 0.6, e.movementY * 0.6); return; } // R held: the mouse moves the circle
-  view.yaw -= e.movementX * 0.0025;
-  view.pitch = Scalar.Clamp(view.pitch + e.movementY * 0.002, -0.05, 1.2);
+  const f = G.range?.steady?.(view.yaw) ?? 1; // near a range target the aim gets finer
+  view.yaw -= e.movementX * 0.0025 * f;
+  view.pitch = Scalar.Clamp(view.pitch + e.movementY * 0.002 * f, -0.05, 1.2);
 });
 addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY * 0.01, 7, 30); }, { passive: true });
 
@@ -159,8 +160,9 @@ addEventListener("pointermove", (e) => {
     const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
     touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
-    view.yaw -= (e.clientX - touch.lx) * 0.006;
-    view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004, -0.05, 1.2);
+    const f = G.range?.steady?.(view.yaw) ?? 1;
+    view.yaw -= (e.clientX - touch.lx) * 0.006 * f;
+    view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004 * f, -0.05, 1.2);
     touch.lx = e.clientX; touch.ly = e.clientY;
   }
 });
@@ -282,7 +284,8 @@ window.__game.camp = camp;
 window.__game.antennas = antennas;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
 // first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
-markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
+const markRange = () => markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
+let rangeMark = markRange();
 let range = window.__game.range = new FiringRange(scene, terrain, window.__game);
 weapons.targets.push(range, camp);
 weapons.targets.push(spider);
@@ -303,7 +306,7 @@ const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
 function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 G.holdEnemies = () => !range.done && !drilled;
-G.rangeDone = () => { spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
+G.rangeDone = () => { markers.remove(rangeMark); rangeMark = null; spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -433,6 +436,9 @@ scene.onBeforeRenderObservable.add(() => {
   if (weapons.shake > 0) camPos.addInPlace(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).scale(weapons.shake * 0.6));
   camera.position.copyFrom(camPos);
   camera.setTarget(target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4)));
+  // on the firing ramps, standing still and looking at a target: the view closes in on it, so the hit is seen
+  const near = Math.abs(state.speed) < 0.6 && !mortar.aiming ? 1 - ((range.steady?.(view.yaw) ?? 1) - 0.3) / 0.7 : 0;
+  zoom = approach(zoom, near, dt * 1.6); camera.fov = FOV * (1 - 0.38 * zoom * zoom * (3 - 2 * zoom));
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
@@ -508,7 +514,7 @@ G.practice = (kind) => {
   G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range";
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
-    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
+    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range); rangeMark ||= markRange();
   }
   const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);

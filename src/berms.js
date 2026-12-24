@@ -90,7 +90,7 @@ export function restoreRamps() { rampsOn = true; } // the range is set up again 
 
 // ---------- dug-in infantry on the range (Gal 2026-12-24): the sand dug out of each position is heaped round it as a
 // chest-high horseshoe, open at the back. Flat fire hits the heap; only the mortar drops in behind it.
-export const DUGOUTS = [{ x: -113, z: 186 }, { x: -45, z: 190 }];
+export const DUGOUTS = [{ x: -113, z: 158 }, { x: -45, z: 163 }];
 export const DUG = { a: 3.7, b: 2.3, h: 0.95, w: 1.5 }; // the crest line is an ellipse a x b, w = crest to foot
 export const dugBounds = (d) => ({ x0: d.x - DUG.a - 3, x1: d.x + DUG.a + 3, z0: d.z - DUG.b - 3, z1: d.z + DUG.b + 3 });
 export function dugoutHeight(x, z) {

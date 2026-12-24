@@ -33,6 +33,7 @@ export class Learn {
   // a line that is not once-ever (the target range): cuts in over anything less urgent
   say(text, secs, level = 2) {
     if (this.left > 0 && this.level > level) return;
+    if (this.left <= 0) this.game.sound?.hint?.();
     this.showing = null; this.level = level; this.el.textContent = text; this.el.classList.add("on"); this.left = secs;
   }
   update(dt) {

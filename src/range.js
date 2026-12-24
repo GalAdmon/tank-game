@@ -1,7 +1,7 @@
 // Firing positions and a target range (Gal 2026-12-22). Four sand ramps to the right of the compound,
 // in view from its exit (shape in berms.js), and in front of them, out toward the horizon, the targets
 // (Gal 2026-12-24): one kind for every weapon that shoots, each at the distance that suits it.
-//   machine gun: scrapped cars, ~90 m      mortar: dug-in cardboard infantry, ~120 m      cannon: old APCs, ~150 m
+//   machine gun: scrapped cars, ~60 m      mortar: dug-in cardboard infantry, ~90 m      cannon: old APCs, ~120 m
 // The player is led through them in an order (an icon of the weapon in the objective hexagon, one short line, and the
 // right button pulsing), but any order counts. Nothing hunts the tank until all of them have been hit.
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
@@ -18,8 +18,8 @@ import { loadVehicles } from "./vehicles.js";
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
 const SPOTS = [
-  { kind: "soft", x: -63, z: 158, yaw: 1.25, model: 0 }, { kind: "soft", x: -93, z: 164, yaw: -1.9, model: 1 },
-  { kind: "armor", x: -84, z: 214, yaw: 1.42, model: 2 }, { kind: "armor", x: -66, z: 226, yaw: -1.05, model: 2 },
+  { kind: "soft", x: -64, z: 128, yaw: 1.25, model: 0 }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: 1 },
+  { kind: "armor", x: -85, z: 186, yaw: 1.42, model: 2 }, { kind: "armor", x: -67, z: 196, yaw: -1.05, model: 2 },
 ];
 const STAGES = [ // the suggested order: the main gun first, the mortar (the one that has to be learned) last
   { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז" },
@@ -109,7 +109,7 @@ export class FiringRange {
   // ---------- the weapons ask every target: did this round (from a to b) hit you? -> the point, or null
   hitTest(a, b) {
     this._last = null; let best = null;
-    if (Math.max(a.z, b.z) > 140 && Math.min(a.z, b.z) < 250) {
+    if (Math.max(a.z, b.z) > 100 && Math.min(a.z, b.z) < 230) {
       for (const h of this.hulks) { const q = h.hitTest(a, b); if (q && (!best || q.t < best.t)) best = q; }
       const m = this.dug.hitTest(a, b);
       if (m && (!best || Vector3.DistanceSquared(m.p, a) < Vector3.DistanceSquared(best.p, a))) best = m;
@@ -149,7 +149,7 @@ export class FiringRange {
   // something did not work: say why, at most every 12 s for the same thing
   told(tip) { if (this.done || this.t < (this.tipAt[tip] || 0)) return; this.tipAt[tip] = this.t + 12; this.game.learn?.say(TIPS[tip], 4, 3); }
   _guide(dt, tank) {
-    const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < 60;
+    this.tank = tank; const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < (this.here ? 48 : 38);
     if (!this.hulks.length) return;
     const left = this._left();
     if (!left.length) { // all of them, in whatever order: the desert opens up
@@ -159,6 +159,7 @@ export class FiringRange {
     }
     const st = STAGES.find((s) => left.some((t) => t.kind === s.kind || t.label === s.kind));
     const next = left.filter((t) => (t.kind || t.label) === st.kind).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
+    if (this.next && this.next !== next && this.next.hit && this.stage === st && here) { G.learn?.say("פגיעה! נשארה עוד מטרה אחת כזאת", 3, 2); this.again = 14; }
     if (this.stage !== st || this.next !== next || this.here !== here) {
       if (this.marker) { G.markers?.remove(this.marker); this.marker = null; }
       if (here) this.marker = G.markers?.add("", next.x, next.z, 0, st.icon);
@@ -166,11 +167,26 @@ export class FiringRange {
       if (here && (this.stage !== st || !this.here)) { this.sayT = this.stage && this.stage !== st ? 1.6 : 0.6; this.again = 25; }
       this.stage = st; this.next = next; this.here = here;
     }
-    if (!here) return;
+    if (!here) { // not on the ramps yet, or wandered off: nothing happens out there until the range is done, so say where to go
+      if ((this.lostT = (this.lostT ?? 2.5) - dt) <= 0) { this.lostT = 40; G.learn?.say(left.length < this._all().length ? "נשארו עוד מטרות. חזרו למטווח, נקודה א" : "סעו לנקודה א: מטווח הירי", 5, 1); }
+      return;
+    }
+    this.lostT = 12;
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(st.text, 6, 2);
     if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(st.text, 5, 1); } // stuck for a while: once more
     // the crew never runs dry in the middle of practice: the range hands out shells
     const w = G.weapons; if (w && w.ready + w.stowed < 2) w.stowed += 10, w.refill ||= w.ready ? 0 : 4;
+  }
+  // The targets are far and small, and a thumb is coarse: looking near one that still stands, the aim turns slower (0.3..1)
+  steady(yaw) {
+    if (!this.here || !this.tank) return 1;
+    let k = 1; const p = this.tank;
+    for (const t of this._all()) {
+      if (t.hit && this.t - (t.hitT ??= this.t) > 3.2) continue; // a target just hit is watched for a moment
+      const d = Math.abs(((Math.atan2(t.x - p.x, t.z - p.z) - yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      k = Math.min(k, 0.3 + 0.7 * Math.max(0, Math.min(1, (d - 0.05) / 0.08)));
+    }
+    return k;
   }
   _cue(id) { if (this.cued === id) return; if (this.cued) document.getElementById(this.cued)?.classList.remove("cue"); this.cued = id; if (id) document.getElementById(id)?.classList.add("cue"); }
 
@@ -178,7 +194,7 @@ export class FiringRange {
     if (this.gone) return;
     if (document.body.classList.contains("lobby")) return;
     const dRamps = Math.hypot(tankPos.x - this.centre.x, tankPos.z - this.centre.z);
-    const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 190);
+    const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 160);
     if (this.done && Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
     this.t += dt;
     this.breakables.update(dt);

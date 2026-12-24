@@ -24,12 +24,15 @@ import swingRecUrl from "./assets/barrel-swing.mp3?inline";
 import spinRecUrl from "./assets/spin-whoosh.mp3?inline"; // turret spin: rush of air
 import whirrRecUrl from "./assets/spin-whirr.mp3?inline"; // turret spin: whirring up and down
 import lockRecUrl from "./assets/lock-buzz.mp3?inline"; // two short low buzzes: something has locked on
-// Target range (24.12): earshot sounds by Leon Lin (MIT, made from CC0 recordings), trimmed
+// Target range (24.12): Freesound recordings (all CC0, see credits.js) and earshot sounds by Leon Lin (MIT, made from CC0 recordings), trimmed
 import pierceRecUrl from "./assets/armor-pierce.mp3?inline"; // shell going into an APC
 import ringRecUrl from "./assets/armor-ring.mp3?inline"; // the whole hull ringing after it
 import carHitUrl from "./assets/car-hit.mp3?inline"; // tin caving in
 import scrapRecUrl from "./assets/scrap-drop.mp3?inline"; // a door or bonnet coming down
 import glassRecUrl from "./assets/car-glass.mp3?inline";
+import ricFarUrl from "./assets/ricochet-far.mp3?inline"; // real ricochets, whining away
+import ricNearUrl from "./assets/ricochet-near.mp3?inline";
+import hoodRecUrl from "./assets/hood-hit.mp3?inline"; // a knock on a car bonnet
 import netRecUrl from "./assets/net-tear.mp3?inline";
 import cardHitUrl from "./assets/cardboard-hit.mp3?inline";
 import cardTearUrl from "./assets/cardboard-tear.mp3?inline";
@@ -280,7 +283,7 @@ export function initSound(game) {
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
     const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
-    oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
+    oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(ricFarUrl, "ricFarRec"); oneShot(ricNearUrl, "ricNearRec"); oneShot(hoodRecUrl, "hoodRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [rushRecUrl, "rushRec"],
       [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
@@ -567,20 +570,15 @@ export function initSound(game) {
   // ---------- hits on the range's targets (range.js). Heard from where they happen, never louder than the cannon
   const hitAt = (key, p, gain, o = {}, ref = 55) => { if (!S?.[key]) return; const f = far(p, ref); play(S[key], { at: f.at + (o.after || 0), dest: S.weapons, gain: gain * f.k, rate: (o.rate || 1) * rnd(0.95, 1.05), send: o.send ?? 0.3, lowpass: Math.min(f.lp, o.lp || 9000) }); };
   api.pierce = (p) => { hitAt("pierceRec", p, 1.5, { rate: 0.62 }); hitAt("ringRec", p, 0.8, { rate: 0.7, after: 0.03, send: 0.5 }); hitAt("thumpRec", p, 0.9, { rate: 0.8, lp: 900 }); };
-  api.ricochet = (p) => { // a hard clang, then the shell howls away, tumbling
-    if (!S) return;
-    hitAt("pierceRec", p, 1.1, { rate: 1.05 }); hitAt("ringRec", p, 0.4, { rate: 1.25 });
-    const f = far(p, 55), t = f.at + 0.02, T = 1.3, o = ctx.createOscillator(), n = ctx.createOscillator(), wob = ctx.createGain(), g = ctx.createGain(), lp = S.filt("lowpass", 5200);
-    o.type = "sawtooth"; o.frequency.setValueAtTime(rnd(2100, 2600), t); o.frequency.exponentialRampToValueAtTime(rnd(520, 700), t + T);
-    n.frequency.setValueAtTime(rnd(34, 44), t); n.frequency.linearRampToValueAtTime(15, t + T); wob.gain.value = 0.035 * f.k; n.connect(wob).connect(g.gain);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07 * f.k, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0008, t + T);
-    o.connect(lp).connect(g).connect(S.weapons); o.start(t); n.start(t); o.stop(t + T); n.stop(t + T);
+  api.ricochet = (p) => { // a hard clang, then the shell howls away, tumbling (slowed down: a shell is a lot heavier than a bullet)
+    hitAt("pierceRec", p, 1.1, { rate: 1.05 }); hitAt("ringRec", p, 0.35, { rate: 1.15 });
+    if (Math.random() < 0.6) hitAt("ricFarRec", p, 1.2, { rate: 0.72, after: 0.03, send: 0.5 }); else hitAt("ricNearRec", p, 1.2, { rate: 0.6, after: 0.03, send: 0.5 });
   };
-  api.carHit = (p) => { hitAt("carHitRec", p, 1.5, { rate: 0.8 }); hitAt("glassRec", p, 0.7, { after: 0.04 }); hitAt("thumpRec", p, 0.6, { rate: 1.1, lp: 1200 }); };
+  api.carHit = (p) => { hitAt("carHitRec", p, 1.4, { rate: 0.85 }); hitAt("hoodRec", p, 0.8, { rate: 0.7 }); hitAt("thumpRec", p, 0.6, { rate: 1.1, lp: 1200 }); };
   api.scrap = (p, v = 1) => hitAt("scrapRec", p, 0.8 * v, { rate: v > 0.7 ? 0.75 : 1.1 });
   api.glass = (p) => hitAt("glassRec", p, 0.8);
   let tinNext = 0;
-  api.tin = (p) => { if (!S || ctx.currentTime < tinNext) return; tinNext = ctx.currentTime + 0.07; hitAt("carHitRec", p, 0.42, { rate: rnd(1.7, 2.3), send: 0.15 }); };
+  api.tin = (p) => { if (!S || ctx.currentTime < tinNext) return; tinNext = ctx.currentTime + 0.07; hitAt("hoodRec", p, 0.5, { rate: rnd(1.3, 1.9), send: 0.15 }); };
   let cardNext = 0;
   api.cardboard = (p, v = 1) => { if (!S || ctx.currentTime < cardNext) return; cardNext = ctx.currentTime + 0.05; hitAt("cardHitRec", p, 0.7 * v, { rate: 0.8, lp: 3500 }); if (v > 0.8) hitAt("cardTearRec", p, 0.6, { after: 0.04, rate: 0.8 }); };
   api.netTear = (p) => { hitAt("netRec", p, 0.9, { after: 0.08, rate: 0.75 }); hitAt("sandRec", p, 0.5, { after: 0.9 }); };
