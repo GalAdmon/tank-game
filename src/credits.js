@@ -140,12 +140,20 @@ export const CREDITS = [
     changes: "One single shot cut out (no voice in it), repeated for every round.",
   },
   {
-    what: "Ability sounds: ramming, mortar tube, mortar hatch, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning",
+    what: "Ability sounds: ramming, mortar tube, mortar hatch, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning, cannon wind-up, falling mortar bomb, menu click",
     by: "Wyzowl (SFX Kit 1.0.0)",
     source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
     license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     why: "CC0: free for any use, no credit needed. Named here so we know where they came from.",
-    changes: "Nine sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
+    changes: "Twelve sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
+  },
+  {
+    what: "Ammo rack, breech, trigger click, hot barrel, machine-gun bolt, burning smoke pellets, wood and canvas breaking, steel pole, ground tremor",
+    by: "Leon Lin (earshot 1.0.0), some made from CC0 recordings by BigSoundBank",
+    source: "https://github.com/Leonxlnx/earshot (via the npm package @storytype/sounds-earshot 1.6.1)",
+    license: "MIT, Copyright (c) 2026 Leon Lin", licenseUrl: "https://opensource.org/license/mit",
+    why: "MIT: the author's copyright notice and the licence must travel with the sounds (licenses/earshot-LICENSE.txt).",
+    changes: "Ten sounds picked, some cut short, made mono; pitch, volume and muffling set by the game.",
   },
   {
     what: "Babylon.js 3D engine and model loader",

@@ -505,6 +505,7 @@ export class CamelSpider {
         return;
       case "burst": { // buried: the sand trembles, the legs break through, then the body heaves itself out
         face = false; goal.rear = 0.7; goal.palpUp = 0.8; goal.jawOpen = 1;
+        if (this.t < dt * 1.5) this.game.sound?.heave?.(this.pos, 1);
         if (this.t < 0.9 && (this.puffT -= dt) <= 0) { // the warning: small spurts of sand over the spot
           this.puffT = 0.28;
           const x = this.pos.x + rnd(-3, 3), z = this.pos.z + rnd(-3, 3);

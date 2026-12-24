@@ -393,7 +393,8 @@ export class Exhaust {
   update(dt, speed, throttle) {
     const v = Math.abs(speed);
     if (this.prev < 0.3 && throttle > 0.3) this.burst = 1.2;         // pulling away: a black puff
-    if (this.prev > 1.5 && v < 0.4 && throttle < 0.1) this.cough = 0.35; // coming to a stop: a short cough
+    if (v > 1.5) this.moved = true;
+    if (this.moved && v < 0.4 && throttle < 0.1) { this.moved = false; this.cough = 0.35; window.__game?.sound?.cough?.(); } // coming to a stop: a short cough
     this.prev = v;
     this.burst = Math.max(0, this.burst - dt); this.cough = Math.max(0, this.cough - dt);
     const rate = 3 + throttle * 6 + this.burst * 45 + this.cough * 90; // a thin trickle at idle
