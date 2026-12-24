@@ -121,6 +121,7 @@ export class Chains {
     this.link.thinInstanceSetBuffer("matrix", this.linkBuf, 16, false);
     this.ball.thinInstanceSetBuffer("matrix", this.ballBuf, 16, false);
     this._m = new Matrix(); this._q = new Quaternion();
+    this.driven = { ax: { x: 0, v: 0 }, az: { x: 0, v: 0 } };
     this.update(1 / 60, 0, 0, 0);
   }
 
@@ -129,6 +130,9 @@ export class Chains {
     // forces in turret coordinates: the chains lag behind what the tank does
     const c = Math.cos(turretYaw), s = Math.sin(turretYaw);
     const fz = -(accel * c + side * s), fx = -(-accel * s + side * c);
+    // the same swing without the turret's part in it, for the sound
+    spring(this.driven.ax, Math.max(-0.9, Math.min(0.9, fz * 0.06)), dt, 30, 3);
+    spring(this.driven.az, Math.max(-0.9, Math.min(0.9, -fx * 0.06)), dt, 30, 3);
     let li = 0;
     this.chains.forEach((ch, idx) => {
       const out = Math.atan2(ch.top.x, ch.top.z + 1.5); // swinging out from turret spin
@@ -149,9 +153,9 @@ export class Chains {
     });
     this.link.thinInstanceBufferUpdated("matrix");
     this.ball.thinInstanceBufferUpdated("matrix");
-    // how hard the chains are swinging (rad/s, averaged): the sound plays the rattle only while they really swing
-    let sw = 0; for (const ch of this.chains) sw += Math.abs(ch.ax.v) + Math.abs(ch.az.v);
-    this.swing = sw / this.chains.length;
+    // how hard driving swings the chains (rad/s): the sound plays the rattle only while they really swing.
+    // The turret's own starts and stops don't count: Gal heard them as an odd metallic knock.
+    this.swing = Math.abs(this.driven.ax.v) + Math.abs(this.driven.az.v);
   }
 }
 
