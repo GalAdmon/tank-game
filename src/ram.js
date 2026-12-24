@@ -67,7 +67,7 @@ export class Ram {
         this.swingWait = 1.3;
         const grabbed = sp.mode === "grab";
         sp.shove(grabbed ? 12 : 8, v.normalizeToNew(), grabbed ? 9 : 5, h.p);
-        w.shake = Math.max(w.shake, 0.4); this.game.haptic?.(0.5); this.game.sound?.swing?.(1);
+        w.shake = Math.max(w.shake, 0.4); this.game.haptic?.(0.5); this.game.sound?.softHit?.(grabbed ? 1 : 0.8);
         this.game.learn?.on("swung");
         break;
       }

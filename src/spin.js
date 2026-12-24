@@ -76,28 +76,28 @@ export class Spin {
     const swept = (x, z, r) => { const d = Math.hypot(x - c.x, z - c.z); if (d > R + REACH + r) return false; const b = (((now - Math.atan2(x - c.x, z - c.z)) % TAU) + TAU) % TAU; return b <= this.step + Math.min(1, r / Math.max(d, 1)); };
     const along = (x, z) => { const d = Math.hypot(x - c.x, z - c.z) || 1; return new Vector3((z - c.z) / d, 0, -(x - c.x) / d); }; // the way the barrel moves there
     const out = (x, z) => { const d = Math.hypot(x - c.x, z - c.z) || 1; return new Vector3((x - c.x) / d, 0, (z - c.z) / d); };
-    let hits = 0;
+    let hits = 0, hard = 0, soft = 0; // soft = how hard it landed on flesh, which sounds different
 
     const sp = this.spider;
     if (!this.hit.has(sp) && sp.visible && !["wait", "dying", "dead"].includes(sp.mode)) {
       for (const s of sp._spheres().slice(1)) if (swept(s.c.x, s.c.z, s.r)) {
-        this.hit.add(sp); hits += 2;
+        this.hit.add(sp); hits += 2; soft = 1;
         sp.shove(14, along(s.c.x, s.c.z).add(out(s.c.x, s.c.z).scale(1.2)).normalize(), 10, new Vector3(s.c.x, y, s.c.z).add(out(s.c.x, s.c.z).scale(-s.r)));
         this.game.learn?.on("swung"); break;
       }
     }
     for (const x of this.game.brood?.list || []) {
       if (this.hit.has(x) || ["dead", "flat", "dig"].includes(x.mode) || !swept(x.p.x, x.p.z, 0.5)) continue;
-      this.hit.add(x); hits++;
+      this.hit.add(x); hits++; soft = Math.max(soft, 0.55);
       const push = along(x.p.x, x.p.z).scale(8).add(out(x.p.x, x.p.z).scale(6)).add(new Vector3(0, 4.5, 0));
       this.game.brood._kill(x, push); this.game.hitMark?.(false);
     }
     for (const br of this.wreckables()) for (const it of br.items) {
       if (it.state !== "up" || it.solid || it.kind !== "topple" || !swept(it.foot.x, it.foot.z, it.radius || 0.1)) continue;
       if (y > it.foot.y + (it.target ? 3.1 : it.height)) continue;
-      br.break(it, along(it.foot.x, it.foot.z), 8); hits++;
+      br.break(it, along(it.foot.x, it.foot.z), 8); hits++; hard++;
     }
-    if (hits) { w.shake = Math.max(w.shake, 0.45); this.game.haptic?.(0.8); this.game.sound?.spinHit?.(Math.min(1, 0.5 + hits * 0.25)); }
+    if (hits) { w.shake = Math.max(w.shake, 0.45); this.game.haptic?.(0.8); if (soft) this.game.sound?.softHit?.(soft); if (hard) this.game.sound?.spinHit?.(Math.min(1, 0.5 + hard * 0.25)); }
 
     // streaks: laid out behind the barrel in the world, no longer than the way it has already come
     const m = this.mesh; if (!show) return;

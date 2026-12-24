@@ -25,6 +25,7 @@ import boomRecUrl from "./assets/trophy-boom.mp3?inline";
 import latchRecUrl from "./assets/mortar-latch.mp3?inline";
 import launcherRecUrl from "./assets/launcher-turn.mp3?inline";
 import swingRecUrl from "./assets/barrel-swing.mp3?inline";
+import punchRecUrl from "./assets/barrel-punch.mp3?inline"; // Gal's Pixabay punch (Universfield, 24.12): the barrel hitting flesh
 import spinRecUrl from "./assets/spin-whoosh.mp3?inline"; // turret spin: rush of air
 import whirrRecUrl from "./assets/spin-whirr.mp3?inline"; // turret spin: whirring up and down
 import lockRecUrl from "./assets/lock-buzz.mp3?inline"; // two short low buzzes: something has locked on
@@ -290,7 +291,7 @@ export function initSound(game) {
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
     oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(ricFarUrl, "ricFarRec"); oneShot(ricNearUrl, "ricNearRec"); oneShot(hoodRecUrl, "hoodRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
-    oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
+    oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
       [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
@@ -632,10 +633,17 @@ export function initSound(game) {
     if (S.latchRec) play(S.latchRec, { at: t + 0.92, dest: S.weapons, gain: 0.55, rate: 0.55, lowpass: 1400 });
     jolt += 1;
   };
-  api.spinHit = (v = 1) => { // six metres of steel barrel landing
+  api.spinHit = (v = 1) => { // six metres of steel barrel landing on something hard
     if (!S) return;
     if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.85 * v, rate: 1.1, lowpass: 1600 });
     if (S.ramRec) play(S.ramRec, { dest: S.weapons, gain: 0.5 * v, rate: 1.25, lowpass: 3500 });
+    jolt += 2 * v;
+  };
+  let softNext = 0;
+  api.softHit = (v = 1) => { // the barrel landing on something soft (Gal's recording): a spider, big or small. No metal in it
+    if (!S || ctx.currentTime < softNext) return; softNext = ctx.currentTime + 0.07; // a spin through the brood: separate blows, not one roar
+    if (S.punchRec) play(S.punchRec, { dest: S.weapons, gain: 0.9 * v, rate: rnd(0.92, 1.04) * (v < 0.7 ? 1.2 : 1), send: 0.12 });
+    if (S.thumpRec) play(S.thumpRec, { dest: S.weapons, gain: 0.45 * v, rate: 0.9, lowpass: 700 }); // the barrel's weight under it
     jolt += 2 * v;
   };
   api.locked = () => { if (S?.lockRec) for (const d of [0, 0.42]) play(S.lockRec, { at: ctx.currentTime + d, dest: S.weapons, gain: 0.5, lowpass: 2600 }); };
