@@ -41,6 +41,6 @@ export class Learn {
     this.queue.sort((a, b) => HINTS[b.e][2] - HINTS[a.e][2]);
     const { e } = this.queue.shift();
     this.seen.add(e); this._save(); this.showing = e; this.level = HINTS[e][2];
-    this.el.textContent = HINTS[e][0]; this.el.classList.add("on"); this.left = HINTS[e][1];
+    this.el.textContent = HINTS[e][0]; this.el.classList.add("on"); this.game.sound?.hint?.(); this.left = HINTS[e][1];
   }
 }

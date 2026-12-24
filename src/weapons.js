@@ -692,21 +692,24 @@ export class Weapons {
     if (this.reload > 0) this.reload = Math.max(0, this.reload - dt);
     if (this.refill > 0) {
       this.refill -= dt;
-      if (this.refill <= 0) { const n = Math.min(READY_ROUNDS, this.stowed); this.ready += n; this.stowed -= n; this.refill = 0; }
+      if (this.refill > 1 && Math.floor(this.refill / 2.2) !== Math.floor((this.refill + dt) / 2.2)) window.__game?.sound?.rack?.();
+      if (this.refill <= 0) { window.__game?.sound?.rackDone?.(); const n = Math.min(READY_ROUNDS, this.stowed); this.ready += n; this.stowed -= n; this.refill = 0; }
     }
     if (this.smokeCooldown > 0) this.smokeCooldown -= dt;
 
     // machine gun
     this.mgCooldown -= dt;
+    if (mgHeld && !this.mgWas && this.mgOverheat) window.__game?.sound?.dry?.();
+    this.mgWas = mgHeld;
     const firing = mgHeld && !this.mgOverheat;
     if (firing) {
       while (this.mgCooldown <= 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
       this.mgHeat = Math.min(1, this.mgHeat + dt / MG_HEAT_TIME);
-      if (this.mgHeat >= 1) this.mgOverheat = true; // barrel too hot: stop and let it cool
+      if (this.mgHeat >= 1) { this.mgOverheat = true; window.__game?.sound?.mgHot?.(); } // barrel too hot: stop and let it cool
     } else {
       if (this.mgCooldown < 0) this.mgCooldown = 0;
       this.mgHeat = Math.max(0, this.mgHeat - dt / (this.mgOverheat ? MG_COOL_TIME : MG_COOL_TIME * 1.5));
-      if (this.mgHeat <= 0) this.mgOverheat = false;
+      if (this.mgHeat <= 0) { if (this.mgOverheat) window.__game?.sound?.mgReady?.(); this.mgOverheat = false; }
     }
 
     // barrel recoil: slams back, then runs out again
