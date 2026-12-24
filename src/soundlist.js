@@ -33,7 +33,6 @@ export const SOUNDS = [
     { id: "mgReady", name: "המקלע התקרר", what: "המקלע שוב מוכן לירי", fresh: true, play: (s) => s.mgReady() },
   ] },
   { group: "מרגמה", list: [
-    { id: "latch", name: "פתח המרגמה", what: "הפתח נפתח כשמחזיקים את הכפתור, ונסגר אחרי הירי", play: (s) => s.latch(1) },
     { id: "mortarLoad", name: "טעינת מרגמה", what: "הפצצה הבאה נכנסת, רגע לפני שאפשר לירות שוב", fresh: true, play: (s) => s.mortarLoad() },
     { id: "mortar", name: "ירי מרגמה", what: "הפצצה יוצאת מהקנה", play: (s) => s.mortar() },
     { id: "bombFall", name: "פצצה נופלת", what: "רשרוש קצר ממש לפני הפיצוץ", fresh: true, play: (s, at) => s.bombFall(at) },
@@ -43,6 +42,7 @@ export const SOUNDS = [
     { id: "smoke", name: "ירי רימוני עשן", what: "שישה רימונים יוצאים ומתפוצצים באוויר", play: (s) => s.smoke() },
     { id: "smokeBurn", name: "עשן בוער", what: "הזרחן נדלק ובוער אחרי הפיצוץ באוויר", fresh: true, play: (s) => s.smokeBurn() },
     { id: "locked", name: "אזהרת נעילה", what: "האויב מכוון אליכם, אפשר להפעיל מעיל רוח", play: (s) => s.locked() },
+    { id: "latch", name: "דריכת מעיל רוח", what: "לחצתם על מעיל רוח והוא דרוך, או שמשגר ריק נטען שוב", play: (s) => s.latch(0.8) },
     { id: "launcherTurn", name: "משגר מסתובב", what: "משגר מעיל רוח פונה אל האיום", play: (s) => s.launcherTurn(1) },
     { id: "trophy", name: "יירוט מעיל רוח", what: "המשגר מפוצץ את האיום באוויר", play: (s, at) => s.trophy(1, at) },
     { id: "spin", name: "מכת צריח", what: "הצריח עושה סיבוב מלא ומהיר", play: (s) => s.spin() },

@@ -180,7 +180,7 @@ export const CREDITS = [
     changes: "One single shot cut out (no voice in it), repeated for every round.",
   },
   {
-    what: "Ability sounds: ramming, mortar tube, mortar hatch, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning, cannon wind-up, falling mortar bomb, menu click",
+    what: "Ability sounds: ramming, mortar tube, Trophy arming, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning, cannon wind-up, falling mortar bomb, menu click",
     by: "Wyzowl (SFX Kit 1.0.0)",
     source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
     license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
