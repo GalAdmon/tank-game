@@ -36,6 +36,22 @@ export const CREDITS = [
     changes: "Silence trimmed, faded out, made mono and volume evened out; plays once when the tower's legs snap.",
   },
   {
+    what: "Mortar firing sound (mortar shots)",
+    by: "freesound_community, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (mortar shots, #88650)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Its four shots cut apart and played in turn, a faint electronic whine filtered out, made mono, volume evened out.",
+  },
+  {
+    what: "Falling mortar bomb sound (incoming mortar 1)",
+    by: "freesound_community, via Pixabay",
+    source: "https://pixabay.com/sound-effects/ (incoming mortar 1, #104653)",
+    license: "Pixabay Content License", licenseUrl: "https://pixabay.com/service/license-summary/",
+    why: "The Pixabay licence doesn't require credit, but we give it anyway (Gal's choice, and good practice).",
+    changes: "Deepest rumble trimmed, volume evened out, ends faded; plays just before the bomb lands, quieter with distance.",
+  },
+  {
     what: "Sand walk (small things hitting the sand)",
     by: "freesound_community, via Pixabay",
     source: "https://pixabay.com/sound-effects/ (sand walk, #106366)",
@@ -180,12 +196,12 @@ export const CREDITS = [
     changes: "One single shot cut out (no voice in it), repeated for every round.",
   },
   {
-    what: "Ability sounds: ramming, mortar tube, Trophy arming, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning, cannon wind-up, falling mortar bomb, menu click",
+    what: "Ability sounds: ramming, low thump under heavy hits, Trophy arming, Trophy burst, launcher turning, barrel swing, turret spin (two), lock-on warning, cannon wind-up, menu click",
     by: "Wyzowl (SFX Kit 1.0.0)",
     source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
     license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     why: "CC0: free for any use, no credit needed. Named here so we know where they came from.",
-    changes: "Twelve sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
+    changes: "Eleven sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
   },
   {
     what: "Ammo rack, breech, trigger click, hot barrel, machine-gun bolt, burning smoke pellets, wood and canvas breaking, steel pole, ground tremor",
