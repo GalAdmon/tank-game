@@ -13,6 +13,7 @@ const modelAsText = {
 
 export default {
   base: "./",
+  assetsInclude: ["**/*.glb"], // the wrecks on the range go inside the script (src/vehicles.js)
   plugins: [modelAsText],
   build: { target: "esnext", chunkSizeWarningLimit: 20000, rolldownOptions: { output: { codeSplitting: false } } },
   optimizeDeps: { esbuildOptions: { target: "esnext" } },

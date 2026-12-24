@@ -18,8 +18,8 @@ import { loadVehicles } from "./vehicles.js";
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
 const SPOTS = [
-  { kind: "soft", x: -64, z: 128, yaw: 1.25, model: 0 }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: 1 },
-  { kind: "armor", x: -85, z: 186, yaw: 1.42, model: 2 }, { kind: "armor", x: -67, z: 196, yaw: -1.05, model: 2 },
+  { kind: "soft", x: -64, z: 128, yaw: 1.25, model: "sedan" }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: "sedan" },
+  { kind: "armor", x: -85, z: 186, yaw: 1.42, model: "m113" }, { kind: "armor", x: -67, z: 196, yaw: -1.05, model: "m113" },
 ];
 const STAGES = [ // the suggested order: the main gun first, the mortar (the one that has to be learned) last
   { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז" },
@@ -82,28 +82,34 @@ export class FiringRange {
 
   // every hole and scar on every vehicle: one little torn-metal picture, drawn as instances that ride on their vehicle
   _holes(scene) {
-    const S = 64, t = new DynamicTexture("holeTex", { width: S, height: S }, scene, true), c = t.getContext(); c.clearRect(0, 0, S, S);
-    const blob = (r0, col, jag) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 22; i++) { const a = (i / 22) * 6.283, q = r0 * (1 + jag * Math.sin(i * 2.4) * Math.cos(i * 5.1)); c.lineTo(32 + Math.cos(a) * q, 32 + Math.sin(a) * q); } c.fill(); };
-    blob(29, "#5a5046", 0.16); blob(24, "#a9a297", 0.14); blob(19, "#c9c4ba", 0.18); blob(16, "#14110e", 0.14);
-    t.hasAlpha = true; t.update();
-    const m = new StandardMaterial("holeMat", scene); m.diffuseTexture = t; m.transparencyMode = 1; m.alphaCutOff = 0.4; m.specularColor = new Color3(0.2, 0.2, 0.2); m.backFaceCulling = false; m.zOffset = -2; m.emissiveColor = new Color3(0.1, 0.1, 0.1);
-    this.holeMesh = MeshBuilder.CreatePlane("holes", { size: 1 }, scene); this.holeMesh.material = m; this.holeMesh.isPickable = false; this.holeMesh.alwaysSelectAsActiveMesh = true;
-    this.holeBuf = new Float32Array(16 * 160); this.holeMesh.thinInstanceSetBuffer("matrix", this.holeBuf, 16, false); this.holeMesh.thinInstanceCount = 0; this.holeMesh.setEnabled(false);
-    this.parts.push(this.holeMesh);
+    const make = (name, W, H, draw) => { // thin instances of one drawn picture
+      const t = new DynamicTexture(name, { width: W, height: H }, scene, true), c = t.getContext(); c.clearRect(0, 0, W, H);
+      const blob = (r0, col, jag, sy = 1) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, q = r0 * (1 + jag * Math.sin(i * 2.4) * Math.cos(i * 5.1)); c.lineTo(W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q * sy); } c.fill(); };
+      draw(blob, c); t.update(); t.hasAlpha = true;
+      const m = new StandardMaterial(name, scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.transparencyMode = 1; m.alphaCutOff = 0.4; m.specularColor = new Color3(0.15, 0.15, 0.15); m.backFaceCulling = false; m.twoSidedLighting = true; m.zOffset = -2; m.emissiveColor = new Color3(0.2, 0.19, 0.17);
+      const mesh = MeshBuilder.CreatePlane(name, { size: 1 }, scene); mesh.material = m; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true;
+      const buf = new Float32Array(16 * 160); mesh.thinInstanceSetBuffer("matrix", buf, 16, false); mesh.thinInstanceCount = 0; mesh.setEnabled(false); this.parts.push(mesh);
+      return { mesh, buf, n: 0 };
+    };
+    // a hole: burnt edge, bright torn metal, black inside. A scar: paint scraped off down to the metal, rust round it
+    this.holeSets = [
+      make("holes", 64, 64, (blob) => { blob(29, "#6b5a47", 0.16); blob(23, "#b3aa9c", 0.14); blob(18, "#8f877b", 0.18); blob(16, "#14110e", 0.14); }),
+      make("scars", 128, 48, (blob, c) => { blob(60, "#7d5a3e", 0.1, 0.3); blob(52, "#a59c8e", 0.12, 0.2); c.fillStyle = "#4a4138"; for (let i = 0; i < 5; i++) c.fillRect(24 + i * 6, 18 + i * 3, 66 - i * 5, 1.6); }),
+    ];
   }
   _placeHoles() {
-    let n = 0; const M = new Matrix(), q = new Quaternion();
+    const M = new Matrix(), q = new Quaternion(); for (const s of this.holeSets) s.n = 0;
     for (const h of this.hulks) {
       h.newHoles = false;
       if (h.holes.length > 40) h.holes.splice(0, h.holes.length - 40);
       for (const o of h.holes) {
+        const scar = o.kind === 2, set = this.holeSets[scar ? 1 : 0];
         Quaternion.FromUnitVectorsToRef(Vector3.Forward(), o.n, q);
-        const sc = o.kind === 2 ? new Vector3(o.size * 2.4, o.size * 0.7, 1) : new Vector3(o.size, o.size, 1); // a scar is a smear, not a hole
-        Matrix.ComposeToRef(sc, Quaternion.RotationAxis(o.n, o.kind === 2 ? 0 : o.a).multiply(q), o.p, M);
-        M.multiply(h.M).copyToArray(this.holeBuf, n++ * 16);
+        Matrix.ComposeToRef(scar ? new Vector3(o.size * 2.4, o.size * 0.9, 1) : new Vector3(o.size, o.size, 1), Quaternion.RotationAxis(o.n, scar ? (o.a - 3.1) * 0.1 : o.a).multiply(q), o.p, M);
+        M.multiply(o.part.chunk ? o.part.chunk.matrix() : h.M).copyToArray(set.buf, set.n++ * 16); // a hole in a door goes with the door
       }
     }
-    this.holeMesh.setEnabled(n > 0); this.holeMesh.thinInstanceCount = n; this.holeMesh.thinInstanceBufferUpdated("matrix");
+    for (const s of this.holeSets) { s.mesh.setEnabled(s.n > 0); s.mesh.thinInstanceCount = s.n; s.mesh.thinInstanceBufferUpdated("matrix"); }
   }
 
   // ---------- the weapons ask every target: did this round (from a to b) hit you? -> the point, or null

@@ -60,6 +60,22 @@ export const CREDITS = [
     changes: "Trimmed, made mono, slowed down or sped up, quieter and duller with distance.",
   },
   {
+    what: "Old armoured carriers on the target range: \"M113 Game-Ready\"",
+    by: "Pan_Ar4ik (Sketchfab)",
+    source: "https://sketchfab.com/3d-models/m113-game-ready-6276ad2208b84c7988e31917ba9af5fa",
+    license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    why: "CC BY: the author must be credited and changes must be stated.",
+    changes: "Made lighter, one road wheel removed, repainted as a faded, rusty, dusty hulk full of old holes; reacts to hits.",
+  },
+  {
+    what: "Scrapped car on the target range: \"Abandoned Generic Sedan 1 - Game Ready\"",
+    by: "Rashad Ibrahimli (Sketchfab)",
+    source: "https://sketchfab.com/3d-models/abandoned-generic-sedan-1-game-ready-6a2169dafc254f399387a679305bb1bf",
+    license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    why: "CC BY: the author must be credited and changes must be stated.",
+    changes: "Made lighter, tyres flattened, more rust, dust and bullet holes; bonnet, doors, boot and wheels come off when it is hit.",
+  },
+  {
     what: "Target range: ricochets, crushed car, falling scrap, breaking glass, ringing hull, bonnet knock",
     by: "craigsmith, aust_paul, magnuswaker, SamsterBirdies, kyles, JeffPearson and LPA134, via Freesound",
     source: "https://freesound.org (sounds 675955, 30932, 592388, 587443, 452668, 850040, 329516)",

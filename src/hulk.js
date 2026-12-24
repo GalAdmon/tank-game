@@ -26,6 +26,16 @@ export class Hulk {
     this.s = { x: 0, z: 0, vx: 0, vz: 0, yaw: 0, w: 0, px: 0, pz: 0, qx: 0, qz: 0 }; this.awake = false;
     this.car = kind === "soft" ? new Chunk(this.body.box.c, this.body.box.h, { bounce: 0.12, grip: 0.75 }) : null; // soft: flies as one solid box
     if (this.car) this.car.still = true;
+    this._old(kind === "armor" ? [[0.36, 0, 2], [0.34, 2, 3], [0.07, 2, 6]] : [[0.075, 1, 13], [0.16, 0, 1]]);
+  }
+  // it has been shot at for years: holes and scars from before, mostly on the side that faces the ramps
+  _old(list) {
+    const r = (a) => (Math.random() * 2 - 1) * a, S = Math.max(this.h.x, this.h.z);
+    for (const [size, kind, n] of list) for (let i = 0; i < n; i++) {
+      const from = new Vector3(this.c.x + r(S), this.c.y + 1, this.c.z - 14), to = new Vector3(this.c.x + r(S * 0.8), this.c.y + r(this.h.y * 0.75), this.c.z), d = to.subtract(from);
+      const x = this._cross(from, from.add(d.scale(1.5)))[0]; if (!x) continue;
+      this._hole(from.add(d.scale(1.5 * x.k)), this._normal(x.tri, d.normalize()), size, kind, x.tri);
+    }
   }
   get pos() { return Vector3.TransformCoordinates(this.c, this.M); }
 
@@ -64,7 +74,7 @@ export class Hulk {
   struck(h, big, v) {
     const dir = v.normalizeToNew(), ld = Vector3.TransformNormal(dir, this.inv), ln = this._normal(h.tri, ld), n = Vector3.TransformNormal(ln, this.M);
     const lp = Vector3.TransformCoordinates(h.p, this.inv), S = this.game.sound, W = this.game.weapons;
-    if (!big) return this._bullet(h.p, lp, ln, n, dir, S, W);
+    if (!big) return this._bullet(h.p, lp, ln, n, dir, S, W, h.tri);
     if (this.kind === "armor") {
       // the edge: would the same shot a hand's breadth further out have missed altogether?
       const side = Vector3.Cross(ld, Vector3.Up()).normalize(), far = ld.scale(9), miss = (o) => { const a = lp.add(o).subtract(ld.scale(3)); return !this._cross(a, a.add(far)).length; };
@@ -74,11 +84,11 @@ export class Hulk {
         const o = out ? Vector3.TransformNormal(out.normalize(), this.M).scale(0.3 + Math.random() * 0.2) : n.scale(2 * cos);
         const nv = dir.add(o).add(new Vector3(0, 0.12 + Math.random() * 0.16, 0)).normalize().scale(v.length() * 0.42);
         W?.sparks(h.p, nv.normalizeToNew(), 1); S?.ricochet?.(h.p);
-        this._hole(lp, ln, 0.34, 2); this._lurch(h.p, dir, 0.25);
+        this._hole(lp, ln, 0.34, 2, h.tri); this._lurch(h.p, dir, 0.25);
         this.game.range?.told("ricochet");
         return { quiet: true, go: { p: h.p.add(nv.normalizeToNew().scale(0.4)), v: nv } };
       }
-      this._hole(lp, ln, 0.36, 0); this._lurch(h.p, dir, 1);
+      this._hole(lp, ln, 0.36, 0, h.tri); this._lurch(h.p, dir, 1);
       W?.sparks(h.p, n, 1.6); W?.sparks(h.p.add(dir.scale(0.2)), n.add(new Vector3(0, 0.6, 0)).normalize(), 1);
       W?.shaken(this.pos, this.h, n); S?.pierce?.(h.p);
       this.hit = true;
@@ -87,7 +97,7 @@ export class Hulk {
     // soft: right through. The way out is torn wider than the way in
     const x = this._cross(lp.subtract(ld.scale(0.3)), lp.add(ld.scale(14))), last = x[x.length - 1], outK = last ? last.k * 14.3 - 0.3 : 1.5;
     const lq = lp.add(ld.scale(Math.max(0.6, outK)));
-    this._hole(lp, ln, 0.3, 0); if (last) this._hole(lq, this._normal(last.tri, ld.scale(-1)), 0.55, 0);
+    this._hole(lp, ln, 0.3, 0, h.tri); if (last) this._hole(lq, this._normal(last.tri, ld.scale(-1)), 0.55, 0, last.tri);
     const q = Vector3.TransformCoordinates(lq, this.M);
     W?.sparks(h.p, n, 0.6); W?.sparks(q, dir, 0.8); W?.shaken(this.pos, this.h, dir); S?.carHit?.(h.p);
     this._throw(h.p, dir, 1);
@@ -95,12 +105,12 @@ export class Hulk {
     return { quiet: true, go: { p: q.add(dir.scale(0.3)), v: v.scale(0.86) } };
   }
 
-  _bullet(p, lp, ln, n, dir, S, W) {
+  _bullet(p, lp, ln, n, dir, S, W, tri) {
     if (this.kind === "armor") {
-      this._hole(lp, ln, 0.07, 2); W?.sparks(p, n, 0.12); S?.ping?.(p); this.game.range?.told("mgArmor");
+      this._hole(lp, ln, 0.07, 2, tri); W?.sparks(p, n, 0.12); S?.ping?.(p); this.game.range?.told("mgArmor");
       return { quiet: true };
     }
-    this._hole(lp, ln, 0.075, 1); W?.sparks(p, n, 0.08); S?.tin?.(p);
+    this._hole(lp, ln, 0.075, 1, tri); W?.sparks(p, n, 0.08); S?.tin?.(p);
     if (this.car.still) { this.jolt = Math.min(1, (this.jolt || 0) + 0.3); this.awake = true; }
     if (++this.mg === RIDDLED) { this.hit = true; this._drop(dir); S?.glass?.(p); W?.dustPuff(this.pos, 0.5); }
     else if (this.mg > RIDDLED && this.mg % 14 === 0) this._drop(dir); // keeps shedding bits while it is being shot up
@@ -154,7 +164,7 @@ export class Hulk {
     q.chunk.p.y += 0.12; q.chunk.v.copyFrom(v); q.chunk.w.set((Math.random() - 0.5) * 2 * spin, (Math.random() - 0.5) * spin, (Math.random() - 0.5) * 2 * spin); this.awake = true;
   }
   // kind 0: shell, 1: bullet through tin, 2: a scar on armour
-  _hole(p, n, size, kind) { this.holes.push({ p: p.add(n.scale(0.012 + this.holes.length * 0.00015)), n, size, kind, a: Math.random() * 6.3 }); this.newHoles = true; }
+  _hole(p, n, size, kind, tri) { this.holes.push({ part: this.parts[this.owner[this.idx[tri]]], p: p.add(n.scale(0.012 + this.holes.length * 0.00015)), n, size, kind, a: Math.random() * 6.3 }); this.newHoles = true; }
 
   update(dt) {
     if (this.rung > 0) this.rung -= dt;
