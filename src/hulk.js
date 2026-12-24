@@ -166,7 +166,7 @@ export class Hulk {
       for (let i = 0, m = Math.ceil(dt / 0.01), d = dt / m; i < m; i++) { s.qx += (-s.px * 95 - s.qx * 5.5) * d; s.qz += (-s.pz * 95 - s.qz * 5.5) * d; s.px += s.qx * d; s.pz += s.qz * d; }
       moving = v > 0.02 || Math.abs(s.qx) + Math.abs(s.qz) + (Math.abs(s.px) + Math.abs(s.pz)) * 5 > 0.012;
       const foot = c.y - this.h.y, dy = this.patch.at(c.x + s.x, c.z + s.z) - this.patch.at(c.x, c.z);
-      this.M = Matrix.Translation(-c.x, -foot, -c.z).multiply(Matrix.RotationQuaternion(Quaternion.RotationAxis(Vector3.Up(), s.yaw))).multiply(Matrix.RotationX(s.px)).multiply(Matrix.RotationZ(s.pz)).multiply(Matrix.Translation(c.x + s.x, foot + dy, c.z + s.z));
+      this.M = Matrix.Translation(-c.x, -foot, -c.z).multiply(Matrix.RotationY(s.yaw)).multiply(Matrix.RotationX(s.px)).multiply(Matrix.RotationZ(s.pz)).multiply(Matrix.Translation(c.x + s.x, foot + dy, c.z + s.z));
     } else {
       if (!this.car.still) { const k = this.car.step(dt, this.patch.at); if (k > 2 && !(this.thud > 0)) { this.thud = 0.5; this.game.sound?.scrap?.(this.car.p, 1); this.game.weapons?.dustPuff(new Vector3(this.car.p.x, this.patch.at(this.car.p.x, this.car.p.z), this.car.p.z), 0.7); } moving = true; }
       this.thud = Math.max(0, (this.thud || 0) - dt);

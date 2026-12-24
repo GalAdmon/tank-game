@@ -37,8 +37,8 @@ export class Dugouts {
     vd.positions = b.p; vd.uvs = b.u; vd.colors = b.c; vd.indices = b.i; vd.normals = []; VertexData.ComputeNormals(b.p, b.i, vd.normals);
     vd.applyToMesh(mesh, true); mesh.isPickable = false;
     const mat = new StandardMaterial("dugoutMat", scene);
-    mat.diffuseTexture = drawAtlas(scene); mat.diffuseTexture.hasAlpha = true; mat.transparencyMode = 1; mat.alphaCutOff = 0.4;
-    mat.specularColor = new Color3(0, 0, 0); mat.backFaceCulling = false; mat.twoSidedLighting = true; mat.emissiveColor = new Color3(0.12, 0.1, 0.08);
+    mat.diffuseTexture = drawAtlas(scene); mat.diffuseTexture.hasAlpha = true; mat.useAlphaFromDiffuseTexture = true; mat.transparencyMode = 1; mat.alphaCutOff = 0.4;
+    mat.specularColor = new Color3(0, 0, 0); mat.backFaceCulling = false; mat.twoSidedLighting = true; mat.emissiveColor = new Color3(0.2, 0.18, 0.14);
     mesh.material = mat;
     this.posed = new Posed(mesh);
     for (const p of this.posts) this._net(p);
@@ -60,7 +60,7 @@ export class Dugouts {
     });
     // poles for the net: tall in front so the men show under it, lower behind; and pegs with cords
     post.pins = [];
-    for (const [i, j, h] of [[1, 1, 2.75], [5, 1, 2.95], [9, 1, 2.7], [1, 6, 2.2], [5, 6, 2.4], [9, 6, 2.25]]) {
+    for (const [i, j, h] of [[1, 0, 2.95], [5, 0, 3.1], [9, 0, 2.9], [1, 6, 2.2], [5, 6, 2.4], [9, 6, 2.25]]) {
       const x = (i / (NX - 1) - 0.5) * NW, z = (j / (NZ - 1) - 0.5) * ND, s = b.n, g = T.heightAt(d.x + x, d.z + z) - y0;
       b.bar(at(x, g - 0.1, z), at(x, h, z), 0.07, UV.wood);
       post.poles.push({ start: s, count: b.n - s, up: true }); post.pins.push([i, j, h]);
@@ -84,7 +84,7 @@ export class Dugouts {
       if (rim && (j === NZ - 1 || ((i === 0 || i === NX - 1) && j > 0)) && (i + j) % 2 === 0) c.pin[k] = 1;
     }
     for (const [i, j, h] of post.pins) { const k = j * NX + i; c.pin[k] = 2; P[k * 3 + 1] = post.y + h; }
-    c.o = Float32Array.from(P); c.sx = (NW / (NX - 1)) * 1.03; c.sz = (ND / (NZ - 1)) * 1.03;
+    c.o = Float32Array.from(P); c.sx = (NW / (NX - 1)) * 1.008; c.sz = (ND / (NZ - 1)) * 1.008;
     for (let n = 0; n < 160; n++) this._clothStep(post, 1 / 60, 0.9);
     c.o.set(P); this._clothPose(post);
   }
@@ -231,8 +231,8 @@ function drawAtlas(scene) {
   c.clearRect(0, 0, W, H);
   // desert camouflage net: a string mesh with torn strips of cloth tied all over it, sand, tan and dull olive
   c.save(); c.beginPath(); c.rect(0, 0, 508, H); c.clip();
-  c.strokeStyle = "#4b4431"; c.lineWidth = 1.6; for (let k = -512; k < 1024; k += 15) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 512, 512); c.moveTo(k + 512, 0); c.lineTo(k, 512); c.stroke(); }
-  const cloth = ["#a08a5e", "#8a7750", "#77693f", "#5f5a36", "#b39c70", "#6d6242"];
+  c.strokeStyle = "#85775a"; c.lineWidth = 1.6; for (let k = -512; k < 1024; k += 15) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + 512, 512); c.moveTo(k + 512, 0); c.lineTo(k, 512); c.stroke(); }
+  const cloth = ["#c9b48a", "#b8a176", "#a3925f", "#8b8455", "#d6c39b", "#988a5f"];
   for (let i = 0; i < 1500; i++) {
     const x = r(0, 508), y = r(0, 512), patch = Math.sin(x * 0.021 + 1) + Math.sin(y * 0.027 + x * 0.009);
     c.fillStyle = cloth[Math.max(0, Math.min(5, Math.floor(2.6 + patch * 1.3 + r(-1, 1))))];
@@ -256,7 +256,7 @@ function soldier(c, x0, w, H, r, kind) {
   body.bezierCurveTo(m + 62, 112, m + 80, 128, m + 84, 176); body.lineTo(m + 80, 268); body.lineTo(m + 62, 300); body.lineTo(m + 58, H); body.lineTo(m - 58, H); body.lineTo(m - 62, 300);
   body.lineTo(m - 80, 268); body.lineTo(m - 84, 176); body.bezierCurveTo(m - 80, 128, m - 62, 112, m - 20, 104); body.lineTo(m - 26, 86); body.closePath();
   c.fillStyle = "#b99a68"; c.fill(body); c.save(); c.clip(body);
-  const olive = kind ? "#59603f" : "#4f5a3c", dark = "#343a26";
+  const olive = kind ? "#7d8159" : "#727a52", dark = "#535a3a";
   c.fillStyle = olive; c.fillRect(0, 100, w, H); // uniform
   c.fillStyle = "#a57c58"; c.fillRect(m - 20, 58, 40, 50); // face and neck
   c.fillStyle = "#3b2f22"; c.fillRect(m - 14, 68, 9, 4); c.fillRect(m + 5, 68, 9, 4); c.fillRect(m - 7, 90, 14, 3); c.fillStyle = "rgba(60,35,20,.35)"; c.fillRect(m - 20, 58, 40, 7); c.fillRect(m + 8, 62, 12, 40);
