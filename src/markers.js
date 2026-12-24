@@ -25,7 +25,7 @@ export class Markers {
   }
 
   // icon: a weapon's icon (icons.js) in place of the letter: "hit this one with that"
-  add(letter, x, z, radius = 80, icon = null) {
+  add(letter, x, z, radius = 80, icon = null, lift = 0) {
     const el = document.createElement("div");
     el.className = "objMark";
     // flat hexagon: points left and right, like the reference
@@ -48,7 +48,7 @@ export class Markers {
     };
     centre(); document.fonts?.ready.then(centre);
     const id = this.next++;
-    this.list.set(id, { el, radius, hidden: false, pos: new Vector3(x, this.terrain.heightAt(x, z) + 3, z) });
+    this.list.set(id, { el, radius, lift, hidden: false, pos: new Vector3(x, this.terrain.heightAt(x, z) + 3, z) });
     return id;
   }
 
@@ -82,7 +82,8 @@ export class Markers {
           y = Vector3.Project(flat, Matrix.IdentityReadOnly, tm, vp).y * k - H / 2 - 10;
         }
       }
-      y = Math.min(Math.max(y, EDGE + 20), vh - EDGE - 60);
+      y = Math.min(Math.max(y, EDGE + 20 + m.lift), vh - EDGE - 60);
+      y -= m.lift; // over a target standing on the horizon: leave it in plain sight
       // never on top of the phone's fire buttons: over that column it rises to sit just above it
       const now = performance.now();
       if (!this.btnRect || now - this.btnT > 1000) { this.btnT = now; const b = document.getElementById("btns"); this.btnRect = b ? b.getBoundingClientRect() : null; }

@@ -18,7 +18,7 @@ import { loadVehicles } from "./vehicles.js";
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
 const SPOTS = [
-  { kind: "soft", x: -64, z: 128, yaw: 1.25, model: "sedan" }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: "sedan" },
+  { kind: "soft", x: -64, z: 128, yaw: 1.25, model: "uno" }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: "sedan" },
   { kind: "armor", x: -85, z: 186, yaw: 1.42, model: "m113" }, { kind: "armor", x: -67, z: 196, yaw: -1.05, model: "m113" },
 ];
 const STAGES = [ // the suggested order: the main gun first, the mortar (the one that has to be learned) last
@@ -168,7 +168,7 @@ export class FiringRange {
     if (this.next && this.next !== next && this.next.hit && this.stage === st && here) { G.learn?.say("פגיעה! נשארה עוד מטרה אחת כזאת", 3, 2); this.again = 14; }
     if (this.stage !== st || this.next !== next || this.here !== here) {
       if (this.marker) { G.markers?.remove(this.marker); this.marker = null; }
-      if (here) this.marker = G.markers?.add("", next.x, next.z, 0, st.icon);
+      if (here) this.marker = G.markers?.add("", next.x, next.z, 0, st.icon, 16);
       this._cue(here ? st.btn : null);
       if (here && (this.stage !== st || !this.here)) { this.sayT = this.stage && this.stage !== st ? 1.6 : 0.6; this.again = 25; }
       this.stage = st; this.next = next; this.here = here;
@@ -233,7 +233,8 @@ class Shade {
     this.scene = scene; this.sun = sun; this.items = [];
     const m = this.mat = new StandardMaterial("rangeShadow", scene);
     m.diffuseColor = new Color3(0, 0, 0); m.specularColor = new Color3(0, 0, 0); m.emissiveColor = new Color3(0.2, 0.17, 0.12); m.disableLighting = true;
-    m.alpha = 0.5; m.backFaceCulling = false; m.zOffset = -2; m.depthFunction = Constants.LESS; // overlapping parts of a shadow draw once
+    m.alpha = 0.5; m.backFaceCulling = false; m.zOffset = -2;
+    m.stencil.enabled = true; m.stencil.func = Constants.NOTEQUAL; m.stencil.funcRef = 1; m.stencil.opStencilDepthPass = Constants.REPLACE; // overlapping parts of a shadow draw once, one even tone
   }
   add(mesh, live, ground) {
     const it = { live, ground, n: mesh.getTotalVertices(), idx: Array.from(mesh.getIndices()) }; this.items.push(it);
