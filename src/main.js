@@ -28,6 +28,7 @@ import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
 import { Learn } from "./learn.js";
+import { Halo } from "./halo.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -35,6 +36,7 @@ const scene = new Scene(engine);
 // Dust and smoke are drawn last, after everything see-through (track marks, decals), keeping the depth so the
 // tank still hides them correctly. Before this, track marks showed through the dust and smoke (Gal's screenshots).
 scene.setRenderingAutoClearDepthStencil(1, false, false, false);
+scene.setRenderingAutoClearDepthStencil(2, false, false, false); // the halo round the hidden tank (halo.js), over the smoke
 scene.onBeforeRenderObservable.add(() => { for (const ps of scene.particleSystems) if (ps.renderingGroupId !== 1) ps.renderingGroupId = 1; }); // new effects are created all the time
 scene.useRightHandedSystem = true;
 scene.skipPointerMovePicking = true; // nothing in the game is picked with the pointer
@@ -295,6 +297,7 @@ weapons.targets.push(range, camp);
 weapons.targets.push(spider);
 // ---------- the tank's other abilities, and the enemies that call for them ----------
 const G = window.__game;
+const halo = (G.halo = new Halo(scene, tank, camera));
 const learn = (G.learn = new Learn(G));
 const spit = (G.spit = new Spit(scene, terrain, tank, weapons, G));     // what the giant spider throws
 const trophy = (G.trophy = new Trophy(scene, launchers, weapons, G));   // shoots it down by itself
@@ -443,6 +446,8 @@ scene.onBeforeRenderObservable.add(() => {
   // on the firing ramps, standing still and looking at a target: the view closes in on it, so the hit is seen
   const near = Math.abs(state.speed) < 0.6 && !mortar.aiming ? 1 - ((range.steady?.(view.yaw) ?? 1) - 0.3) / 0.7 : 0;
   zoom = approach(zoom, near, dt * 1.6); camera.fov = FOV * (1 - 0.44 * zoom * zoom * (3 - 2 * zoom));
+
+  halo.update(dt); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
