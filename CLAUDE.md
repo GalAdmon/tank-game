@@ -16,3 +16,11 @@ Rules, set by Gal:
 5. Write in short, plain Hebrew, using the template at the top of each file. Newest entry goes first, under "רישומים".
 6. Do not guess. Write that Gal liked something only if Gal said so, and say when something is not yet verified.
 7. If a later finding changes an entry, correct that entry. On a merge conflict in these files, keep both sides.
+
+## Specs: keep them true
+
+`docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`. Gal reads these instead of the code.
+
+1. **Any change to behaviour or numbers** (ammo, range, speed, damage, timing, new or removed abilities) updates the matching spec in the same pull request, including the date at its top.
+2. **Every new enemy gets its own file**, built like the existing ones, with links to it from the others.
+3. Write what the code does now, checked against the code. No plans, no ideas, no code names.
