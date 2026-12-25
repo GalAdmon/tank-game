@@ -10,14 +10,20 @@ const G = 9.81;
 const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
+// A full load: what the tank starts with and what an ammunition drop fills up to (supply.js). Nothing is kept in reserve.
+// Shells and machine gun: Gal 2026-12-25. Mortar and smoke: our suggestion, not settled yet.
+export const FULL = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
 const READY_ROUNDS = 10;      // rounds in the ready magazine
-const TOTAL_ROUNDS = 30;      // fewer than a real load (48), so finding ammo later matters (Gal 2026-12-21)
+const TOTAL_ROUNDS = FULL.shells; // more than READY_ROUNDS = the rest is stowed in the hull and brought up when the magazine is empty
 const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
 const MG_RATE = 11;           // rounds per second
-const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats (no round count: Gal 2026-12-21)
+const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats
 const MG_COOL_TIME = 4;       // s to cool down once overheated
+export const MG_BELT = FULL.mg; // rounds in a belt
+export const MG_BELT_SWAP = 6; // s for the crew to feed in a new belt
+const MG_BELTS = 0;           // spare belts carried
 const MG_SPEED = 820;
-const SMOKE_SALVOS = 3;
+const SMOKE_SALVOS = FULL.smoke;
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
 
 function glowTexture(scene, name, stops) {
@@ -186,11 +192,18 @@ export class Weapons {
     this.pellets = []; this._pm = new Matrix();
 
     // ---- state the HUD shows ----
-    this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS;
-    this.reload = 0; this.refill = 0;
+    this.rearm();
+    this.reload = 0;
     this.mgHeat = 0; this.mgOverheat = false; this.mgCooldown = 0; this.mgCount = 0;
-    this.smoke = SMOKE_SALVOS; this.smokeCooldown = 0;
+    this.smokeCooldown = 0;
     this.shake = 0;
+  }
+
+  // a full load of everything
+  rearm() {
+    this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS; this.refill = 0;
+    this.belt = MG_BELT; this.belts = MG_BELTS; this.beltSwap = 0; // beltSwap: s left until the new belt is in
+    this.smoke = SMOKE_SALVOS;
   }
 
   // ---------- helpers ----------
@@ -620,6 +633,7 @@ export class Weapons {
     const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
     const v = dir.add(spread).normalize().scale(MG_SPEED);
     this.mgCount++;
+    if (--this.belt === 0) { window.__game?.sound?.dry?.(); if (this.belts > 0) { this.belts--; this.beltSwap = MG_BELT_SWAP; } }
     this.projectiles.push({ p: m.clone(), v, life: 3, big: false, tracer: this.mgCount % 3 === 0 }); // every third round a tracer
     this.mgFlashTime = 0.04;
     this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
@@ -726,17 +740,18 @@ export class Weapons {
 
     // machine gun
     this.mgCooldown -= dt;
-    if (mgHeld && !this.mgWas && this.mgOverheat) window.__game?.sound?.dry?.();
+    if (mgHeld && !this.mgWas && (this.mgOverheat || !this.belt)) window.__game?.sound?.dry?.();
     this.mgWas = mgHeld;
-    const firing = mgHeld && !this.mgOverheat;
+    if (this.beltSwap > 0 && (this.beltSwap -= dt) <= 0) { this.beltSwap = 0; this.belt = MG_BELT; if (!this.mgOverheat) window.__game?.sound?.mgReady?.(); }
+    const firing = mgHeld && !this.mgOverheat && this.belt > 0;
     if (firing) {
-      while (this.mgCooldown <= 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
+      while (this.mgCooldown <= 0 && this.belt > 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
       this.mgHeat = Math.min(1, this.mgHeat + dt / MG_HEAT_TIME);
       if (this.mgHeat >= 1) { this.mgOverheat = true; window.__game?.sound?.mgHot?.(); } // barrel too hot: stop and let it cool
     } else {
       if (this.mgCooldown < 0) this.mgCooldown = 0;
       this.mgHeat = Math.max(0, this.mgHeat - dt / (this.mgOverheat ? MG_COOL_TIME : MG_COOL_TIME * 1.5));
-      if (this.mgHeat <= 0) { if (this.mgOverheat) window.__game?.sound?.mgReady?.(); this.mgOverheat = false; }
+      if (this.mgHeat <= 0) { if (this.mgOverheat && this.belt) window.__game?.sound?.mgReady?.(); this.mgOverheat = false; }
     }
 
     // barrel recoil: slams back, then runs out again
