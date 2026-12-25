@@ -12,6 +12,22 @@
 
 export const CREDITS = [
   {
+    what: "Ammunition crates and cans (Wooden Military Crate, Old Military Crate, Ammo Box)",
+    by: "Poly Haven",
+    source: "https://polyhaven.com/models",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Simplified, recoloured, put on one shared picture and stacked into an airdrop bundle and an abandoned pile. Shells, bombs, straps, pallet and parachute are our own.",
+  },
+  {
+    what: "Loading ammunition (Metal Ammo Box, Box of Ammo)",
+    by: "wchrapcynski and UnplugTheFridge, via Freesound",
+    source: "https://freesound.org/s/320353/ and https://freesound.org/s/531074/",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Short pieces cut out, evened out, played at different pitches.",
+  },
+  {
     what: "Merkava Mk.4M 3D model",
     by: "Jeyhun1985",
     source: "https://sketchfab.com/3d-models/merkava-mk4m-ea822e5723ce49148bcf2d2ea60936f2",
@@ -97,7 +113,7 @@ export const CREDITS = [
     source: "https://sketchfab.com/3d-models/m113-game-ready-6276ad2208b84c7988e31917ba9af5fa",
     license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
     why: "CC BY: the author must be credited and changes must be stated.",
-    changes: "Made lighter, one road wheel removed, repainted as a faded, rusty, dusty hulk full of old holes; reacts to hits.",
+    changes: "Made lighter, split into parts that can come off, given openings and a simple inside, repainted as a faded, rusty, dusty hulk; shells cut real holes in it.",
   },
   {
     what: "Scrapped car on the target range: \"Abandoned Generic Sedan 1 - Game Ready\"",

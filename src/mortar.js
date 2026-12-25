@@ -4,11 +4,11 @@
 // Hold the button: the gun's sight gives way to a circle on the sand, tied to the tank by the arc the bomb will fly.
 // Slide the finger: the circle moves. Let go: it fires (Gal 2026-12-23).
 import { Vector3, Color3, Color4, MeshBuilder, Mesh, PBRMaterial, TransformNode, Quaternion, ParticleSystem } from "@babylonjs/core";
-import { smokePS } from "./weapons.js";
+import { smokePS, START } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const G = 9.81;
-export const MORTAR_RELOAD = 6; // s: about ten bombs a minute by hand, a real crew's pace. No limit on bombs for now (Gal)
+export const MORTAR_RELOAD = 6; // s: about ten bombs a minute by hand, a real crew's pace
 const MIN = 22, MAX = 180; // m. The real one reaches 2,700 m; the dust hides anything past ~200
 const YAW_PX = 0.0042, DIST_PX = 0.011; // how the circle follows the finger: rad per pixel sideways, share of the distance per pixel up or down
 const PAN_AT = 0.45, SIDE = 0.72; // rad off the middle of the screen where the view starts to turn after the circle, and the furthest it goes
@@ -19,7 +19,7 @@ const SLOT = new Vector3(0.83, 0.62, 0.98), UP = 0.5; // the tube's rest place u
 export class Mortar {
   constructor(scene, tank, terrain, weapons, game) {
     Object.assign(this, { scene, tank, terrain, weapons, game });
-    this.reload = 0; this.side = 0; this.dist = 60; this.view = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
+    this.reload = 0; this.bombs = START.mortar; this.side = 0; this.dist = 60; this.view = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
     this.target = new Vector3();
     // the tube: thin steel, painted like the turret, open at the top
     const mat = new PBRMaterial("mortarMat", scene);
@@ -43,6 +43,7 @@ export class Mortar {
 
   hold() {
     if (!this.unlocked || this.aiming) return;
+    if (this.bombs <= 0) { this.game.sound?.dry?.(); return; }
     this.aiming = true; this.queue = null; this.start = true; this.side = 0;
   }
   // the finger slid this many pixels while holding
@@ -96,7 +97,7 @@ export class Mortar {
   _mouth() { this.node.computeWorldMatrix(true); return Vector3.TransformCoordinates(new Vector3(0, 0.52, 0), this.node.getWorldMatrix()); }
 
   _launch(at) {
-    this.queue = null; this.reload = MORTAR_RELOAD;
+    this.queue = null; this.reload = MORTAR_RELOAD; this.bombs--;
     const m = this._mouth();
     const d = Math.hypot(at.x - m.x, at.z - m.z), T = flight(d);
     const v = new Vector3((at.x - m.x) / T, (at.y - m.y + 0.5 * G * T * T) / T, (at.z - m.z) / T);
@@ -114,7 +115,7 @@ export class Mortar {
   }
 
   update(dt, want, wantYaw, wantGun, toScreen) {
-    if (this.reload > 0.9 && this.reload - dt <= 0.9) this.game.sound?.mortarLoad?.(); // the next bomb goes in
+    if (this.bombs > 0 && this.reload > 0.9 && this.reload - dt <= 0.9) this.game.sound?.mortarLoad?.(); // the next bomb goes in
     this.reload = Math.max(0, this.reload - dt); this.up = Math.max(0, this.up - dt);
     if (this.aiming) this._aim(dt, want, wantYaw, wantGun);
     this.view += ((this.aiming ? 1 : 0) - this.view) * (1 - Math.exp(-dt * 7)); // the camera lifts a little while aiming (main.js)

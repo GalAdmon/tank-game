@@ -8,6 +8,7 @@
 // No map, score, timer or health bars: there are no enemies yet, and a map would break the endless desert.
 import { ICONS } from "./icons.js";
 import { MORTAR_RELOAD } from "./mortar.js";
+import { MG_BELT_SWAP } from "./weapons.js";
 
 const RING = 2 * Math.PI * 25; // circumference of the reload arc (r = 25 in a 56 box)
 
@@ -113,16 +114,21 @@ export class Hud {
     // loading = the button goes empty, then fills back up from the bottom in its normal colour (Gal 2026-12-21)
     const fill = (b, wait, k) => { b.el.classList.toggle("wait", wait); const v = wait ? Math.max(0, Math.min(1, k)).toFixed(2) : "1"; if (this.last["fill" + b.el.id] !== v) { this.last["fill" + b.el.id] = v; b.el.style.setProperty("--fill", v); } };
     fill(f, !ready, loading);
-    fill(m, w.mgOverheat, 1 - w.mgHeat);
+    // cooling down, or a new belt going in: whichever takes longer
+    fill(m, w.mgOverheat || !w.belt, Math.min(w.mgOverheat ? 1 - w.mgHeat : 1, w.belt ? 1 : w.beltSwap > 0 ? 1 - w.beltSwap / MG_BELT_SWAP : 0));
     const smokeWait = w.smoke <= 0 || w.smokeCooldown > 0;
     fill(s, smokeWait, w.smoke > 0 ? 1 - w.smokeCooldown / 3 : 0);
-    this._set("nf", f.n, "textContent", String(w.ready + w.stowed)); // one total
+    // ready to fire, and small beside it what is stowed (nothing there = no second number)
+    const count = (now, more) => `${now}${more ? `<small>+${more}</small>` : ""}`;
+    this._set("nf", f.n, "innerHTML", count(w.ready, w.stowed));
+    this._set("nm", m.n, "innerHTML", count(w.belt, w.mgStowed)); // left in the belt + in spare belts
     this._set("ns", s.n, "textContent", String(w.smoke));
 
     // mortar: hidden until it has been unlocked
     const o = this.btn.btnMortar;
     if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
-    fill(o, mortar.reload > 0, 1 - mortar.reload / MORTAR_RELOAD);
+    fill(o, mortar.reload > 0 || !mortar.bombs, mortar.bombs ? 1 - mortar.reload / MORTAR_RELOAD : 0);
+    this._set("no", o.n, "textContent", String(mortar.bombs));
     fill(this.btn.btnSpin, !spin.ready, spin.loading);
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
@@ -136,6 +142,7 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.mgOverheat ? "מתקרר" : Math.round(w.mgHeat * 100) + "%"} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.reload > 0 ? "נטענת" : "מוכנה"}` : ""}`);
+    const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }

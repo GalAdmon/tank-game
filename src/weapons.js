@@ -10,14 +10,20 @@ const G = 9.81;
 const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
-const READY_ROUNDS = 10;      // rounds in the ready magazine
-const TOTAL_ROUNDS = 30;      // fewer than a real load (48), so finding ammo later matters (Gal 2026-12-21)
+// Ammunition, in single rounds (Gal 2026-12-25). START: what the game begins with. FULL: what an ammunition drop fills up to, so
+// the most the tank ever holds from the first refill on. Shells: half of the real tank's 48. Machine gun: four belts of 200.
+// Smoke: 2 presses of 6 grenades = the real tank's 12. The mortar's 10 is our suggestion, not settled yet.
+export const START = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
+export const FULL = { shells: 24, mg: 800, mortar: 10, smoke: 2 };
+const READY_ROUNDS = 10;      // rounds in the ready magazine. The rest is stowed in the hull and brought up when the magazine is empty
 const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
 const MG_RATE = 11;           // rounds per second
-const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats (no round count: Gal 2026-12-21)
+const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats
 const MG_COOL_TIME = 4;       // s to cool down once overheated
+const MG_BELT = 200;          // rounds in a belt
+export const MG_BELT_SWAP = 6; // s for the crew to feed in a new belt
 const MG_SPEED = 820;
-const SMOKE_SALVOS = 3;
+const SMOKE_SALVOS = START.smoke;
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
 
 function glowTexture(scene, name, stops) {
@@ -186,11 +192,18 @@ export class Weapons {
     this.pellets = []; this._pm = new Matrix();
 
     // ---- state the HUD shows ----
-    this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS;
-    this.reload = 0; this.refill = 0;
+    this.rearm();
+    this.reload = 0;
     this.mgHeat = 0; this.mgOverheat = false; this.mgCooldown = 0; this.mgCount = 0;
-    this.smoke = SMOKE_SALVOS; this.smokeCooldown = 0;
+    this.smokeCooldown = 0;
     this.shake = 0;
+  }
+
+  // a full load of everything
+  rearm() {
+    this.ready = this.stowed = this.refill = 0; this.addShells(START.shells);
+    this.belt = this.mgStowed = this.beltSwap = 0; this.addMg(START.mg); // belt: rounds in the gun, mgStowed: rounds in spare belts, beltSwap: s left until the new belt is in
+    this.smoke = SMOKE_SALVOS;
   }
 
   // ---------- helpers ----------
@@ -221,6 +234,12 @@ export class Weapons {
   }
 
   // ---------- main gun ----------
+  // ammunition taken on board: first what is ready to fire, then the stowage
+  addShells(n) { const up = Math.min(n, READY_ROUNDS - this.ready); this.ready += up; this.stowed += n - up; if (up > 0) this.refill = 0; }
+  addMg(n) { const up = Math.min(n, MG_BELT - this.belt); this.belt += up; this.mgStowed += n - up; if (up > 0) this.beltSwap = 0; }
+  get shellsLeft() { return this.ready + this.stowed; }
+  get mgLeft() { return this.belt + this.mgStowed; }
+
   canFire() { return this.reload <= 0 && this.ready > 0; }
   // Firing is staged like an anime action beat (Gal's direction: dramatised action):
   //   1. wind-up, about a third of a second: the tank leans a touch forward and the dusty air round
@@ -591,6 +610,24 @@ export class Weapons {
     ps.manualEmitCount = Math.round(46 * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.3; ps.start();
   }
 
+  // a shell went into a closed hull: years of dust blown out of the roof (high enough to see from the firing ramps) and
+  // back out of the hole, then a
+  // column that keeps rising until the smoke of the player's own gun has cleared: that is when they look for the hit
+  blownOpen(roof, hole, n) {
+    const go = (at, a, b, count, size, life, stop, rate) => {
+      const ps = smokePS("blownOpen", count + 40, this.scene); ps.emitter = at.clone(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5);
+      ps.direction1 = a; ps.direction2 = b; ps.minEmitPower = 0.4; ps.maxEmitPower = 1.1;
+      ps.addColorGradient(0, new Color4(0.76, 0.67, 0.53, 0.9)); ps.addColorGradient(0.35, new Color4(0.9, 0.81, 0.67, 0.65)); ps.addColorGradient(1, new Color4(1.16, 1.1, 0.98, 0));
+      ps.addSizeGradient(0, size * 0.25); ps.addSizeGradient(1, size); ps.minLifeTime = life * 0.5; ps.maxLifeTime = life; ps.addDragGradient(0, 0.15); ps.addDragGradient(1, 0.95);
+      ps.gravity = new Vector3(WIND.x, -0.3, WIND.z); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.disposeOnStop = true; ps.targetStopDuration = stop;
+      if (rate) ps.emitRate = rate * Q.particles; else ps.manualEmitCount = Math.round(count * Q.particles);
+      ps.start();
+    };
+    go(roof, new Vector3(-2.5, 9, -2.5), new Vector3(2.5, 18, 2.5), 75, 6.5, 4, 0.4);
+    go(hole, n.scale(3).add(new Vector3(-1.5, -0.5, -1.5)), n.scale(10).add(new Vector3(1.5, 2.5, 1.5)), 30, 2.6, 2, 0.3);
+    go(roof, new Vector3(-0.5, 2.5, -0.5), new Vector3(0.5, 5, 0.5), 60, 4.5, 4, 14, 11);
+  }
+
   // something the size of a house breaks out of the ground: a wide curtain of powder and grains thrown up, and a hollow left
   // (k < 1: a mortar bomb inside a dug position: narrower, but as high)
   sandHeave(p, k = 1) {
@@ -620,6 +657,7 @@ export class Weapons {
     const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
     const v = dir.add(spread).normalize().scale(MG_SPEED);
     this.mgCount++;
+    if (--this.belt === 0) { window.__game?.sound?.dry?.(); if (this.mgStowed > 0) this.beltSwap = MG_BELT_SWAP; }
     this.projectiles.push({ p: m.clone(), v, life: 3, big: false, tracer: this.mgCount % 3 === 0 }); // every third round a tracer
     this.mgFlashTime = 0.04;
     this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
@@ -726,17 +764,18 @@ export class Weapons {
 
     // machine gun
     this.mgCooldown -= dt;
-    if (mgHeld && !this.mgWas && this.mgOverheat) window.__game?.sound?.dry?.();
+    if (mgHeld && !this.mgWas && (this.mgOverheat || !this.belt)) window.__game?.sound?.dry?.();
     this.mgWas = mgHeld;
-    const firing = mgHeld && !this.mgOverheat;
+    if (this.beltSwap > 0 && (this.beltSwap -= dt) <= 0) { this.beltSwap = 0; this.belt = Math.min(MG_BELT, this.mgStowed); this.mgStowed -= this.belt; if (!this.mgOverheat) window.__game?.sound?.mgReady?.(); }
+    const firing = mgHeld && !this.mgOverheat && this.belt > 0;
     if (firing) {
-      while (this.mgCooldown <= 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
+      while (this.mgCooldown <= 0 && this.belt > 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }
       this.mgHeat = Math.min(1, this.mgHeat + dt / MG_HEAT_TIME);
       if (this.mgHeat >= 1) { this.mgOverheat = true; window.__game?.sound?.mgHot?.(); } // barrel too hot: stop and let it cool
     } else {
       if (this.mgCooldown < 0) this.mgCooldown = 0;
       this.mgHeat = Math.max(0, this.mgHeat - dt / (this.mgOverheat ? MG_COOL_TIME : MG_COOL_TIME * 1.5));
-      if (this.mgHeat <= 0) { if (this.mgOverheat) window.__game?.sound?.mgReady?.(); this.mgOverheat = false; }
+      if (this.mgHeat <= 0) { if (this.mgOverheat && this.belt) window.__game?.sound?.mgReady?.(); this.mgOverheat = false; }
     }
 
     // barrel recoil: slams back, then runs out again

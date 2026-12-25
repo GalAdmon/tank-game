@@ -13,7 +13,7 @@ import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
 import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
-import { Weapons } from "./weapons.js";
+import { Weapons, START } from "./weapons.js";
 import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
 import { setupMobile } from "./mobile.js";
@@ -29,6 +29,7 @@ import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
+import { Supply } from "./supply.js";
 import { Halo } from "./halo.js";
 
 const canvas = document.getElementById("game");
@@ -314,8 +315,11 @@ const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little 
 const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
 function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
-G.holdEnemies = () => !range.done && !drilled;
-G.rangeDone = () => { markers.remove(rangeMark); rangeMark = null; spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
+const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
+G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
+G.rangeReached = () => { markers.remove(rangeMark); rangeMark = null; }; // been there: it never calls the player back (Gal 2026-12-25)
+G.rangeDone = () => { G.rangeReached(); unlockMortar(); if (!drilled) supply.first(); };
+G.supplied = () => { spider.wait = Math.max(spider.wait, 14); }; // full up: a breath before the first one
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -371,9 +375,10 @@ scene.onBeforeRenderObservable.add(() => {
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
     { const lose = camp.bump(state) + range.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
-    if (camp.blocks(state)) { // the tower (standing or wrecked) is solid; backing away out of it always works
+    const solid = () => camp.blocks(state) || supply.blocks(state);
+    if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
-      if (camp.blocks(state)) state.pos.addInPlace(step); else state.speed = 0;
+      if (solid()) state.pos.addInPlace(step); else state.speed = 0;
     } // runs things down (Gal 2026-12-22)
   }
 
@@ -477,10 +482,11 @@ scene.onBeforeRenderObservable.add(() => {
   spit.update(dt); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
-  // the mortar joins in once the player has reached the firing ramps or met a brood (or already knows it)
-  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || Math.hypot(state.pos.x - objectiveA.x, state.pos.z - objectiveA.z) < 40)) unlockMortar();
+  // the mortar joins in when its turn comes on the range (or the other two have been fired), or with the first brood (or if the player already knows it)
+  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || (!range.done && range.mortarTurn))) unlockMortar();
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
+  supply.update(dt, state.pos);
   markers.update(state.pos);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {
@@ -531,7 +537,8 @@ weapons.targets.push(brood);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
-  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range";
+  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range"; supply.clear(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
     range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range); rangeMark ||= markRange();
@@ -539,7 +546,7 @@ G.practice = (kind) => {
   const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
   view.yaw = at[2]; view.pitch = 0.28;
-  weapons.ready = 10; weapons.stowed = 20; weapons.smoke = 3; mortar.reload = 0; brood.list.length = 0; brood.wait = null;
+  weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
