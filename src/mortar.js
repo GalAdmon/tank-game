@@ -4,7 +4,7 @@
 // Hold the button: the gun's sight gives way to a circle on the sand, tied to the tank by the arc the bomb will fly.
 // Slide the finger: the circle moves. Let go: it fires (Gal 2026-12-23).
 import { Vector3, Color3, Color4, MeshBuilder, Mesh, PBRMaterial, TransformNode, Quaternion, ParticleSystem } from "@babylonjs/core";
-import { smokePS, FULL } from "./weapons.js";
+import { smokePS, START } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const G = 9.81;
@@ -19,7 +19,7 @@ const SLOT = new Vector3(0.83, 0.62, 0.98), UP = 0.5; // the tube's rest place u
 export class Mortar {
   constructor(scene, tank, terrain, weapons, game) {
     Object.assign(this, { scene, tank, terrain, weapons, game });
-    this.reload = 0; this.bombs = FULL.mortar; this.side = 0; this.dist = 60; this.view = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
+    this.reload = 0; this.bombs = START.mortar; this.side = 0; this.dist = 60; this.view = 0; this.unlocked = false; this.aiming = false; this.rise = 0; this.up = 0; this.shots = []; this.queue = null;
     this.target = new Vector3();
     // the tube: thin steel, painted like the turret, open at the top
     const mat = new PBRMaterial("mortarMat", scene);

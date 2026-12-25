@@ -167,7 +167,7 @@ export class FiringRange {
     return STAGES.every((s) => this._down(s)) || STAGES.every((s) => this.fired.has(s.btn)) ? "learned" : null;
   }
   _of(s) { return this._all().filter((t) => (t.kind || t.label) === s.kind); }
-  _out(s) { const G = this.game; return this.fired.has(s.btn) && !(s.btn === "btnFire" ? G.weapons.ready + G.weapons.stowed : s.btn === "btnMg" ? G.weapons.belt : G.mortar.bombs); } // nothing left to fire: on to the next weapon
+  _out(s) { const G = this.game; return this.fired.has(s.btn) && !(s.btn === "btnFire" ? G.weapons.shellsLeft : s.btn === "btnMg" ? G.weapons.mgLeft : G.mortar.bombs); } // nothing left to fire: on to the next weapon
   _down(s) { return this._of(s).some((t) => t.hit); }
   // which weapons have been fired so far (a mortar bomb counts when it lands, see onBlast: the hit is worth seeing first)
   _watch(w) {

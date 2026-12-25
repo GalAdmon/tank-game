@@ -18,8 +18,8 @@ import { inCompound, extraHeight } from "./berms.js";
 import { FULL } from "./weapons.js";
 
 // ---- numbers to play with ----
-const LOOT = { shells: 4, mg: 80, mortar: 3, smoke: 1 };  // what is left in an abandoned pile
-const LOW = { shells: 3, mg: 40 };                        // this little left of either: something turns up
+const LOOT = { shells: 6, mg: 200, mortar: 3, smoke: 1 };  // what is left in an abandoned pile
+const LOW = { shells: 4, mg: 100 };                       // this little left of either: something turns up
 const DROP_EVERY = 3;                                     // later on, every third one is a full airdrop, the others are leftovers
 const FIRST_AT = 95, LATER_AT = 225;                      // m from the tank. Later ones start out hidden by the dust
 const REACH = 12;                                         // m: close enough to load
@@ -171,10 +171,10 @@ export class Supply {
   }
 
   // ---- how much there is of each kind, and putting more in ----
-  _have(kind) { const w = this.game.weapons; return kind === "shells" ? w.ready + w.stowed : kind === "mg" ? w.belt : kind === "smoke" ? w.smoke : this.game.mortar.bombs; }
+  _have(kind) { const w = this.game.weapons; return kind === "shells" ? w.shellsLeft : kind === "mg" ? w.mgLeft : kind === "smoke" ? w.smoke : this.game.mortar.bombs; }
   _give(kind, n) {
     const w = this.game.weapons;
-    if (kind === "shells") { w.ready += n; w.refill = 0; } else if (kind === "mg") { w.belt += n; w.beltSwap = 0; } else if (kind === "smoke") w.smoke += n; else this.game.mortar.bombs += n;
+    if (kind === "shells") w.addShells(n); else if (kind === "mg") w.addMg(n); else if (kind === "smoke") w.smoke += n; else this.game.mortar.bombs += n;
   }
   _glow(id) { if (this.lit === id) return; for (const el of document.querySelectorAll(".loadAmmo")) el.classList.remove("loadAmmo"); this.lit = id; if (id) document.querySelectorAll(`#${id}, #hud [data-btn="${id}"]`).forEach((el) => el.classList.add("loadAmmo")); }
 

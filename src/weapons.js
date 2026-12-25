@@ -10,20 +10,20 @@ const G = 9.81;
 const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
-// A full load: what the tank starts with and what an ammunition drop fills up to (supply.js). Nothing is kept in reserve.
-// Shells, machine gun and smoke (2 presses of 6 grenades = the real tank's 12): Gal 2026-12-25. Mortar and no reserve: our suggestion, not settled yet.
-export const FULL = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
-const READY_ROUNDS = 10;      // rounds in the ready magazine
-const TOTAL_ROUNDS = FULL.shells; // more than READY_ROUNDS = the rest is stowed in the hull and brought up when the magazine is empty
+// Ammunition, in single rounds (Gal 2026-12-25). START: what the game begins with. FULL: what an ammunition drop fills up to, so
+// the most the tank ever holds from the first refill on. Shells: half of the real tank's 48. Machine gun: four belts of 200.
+// Smoke: 2 presses of 6 grenades = the real tank's 12. The mortar's 10 is our suggestion, not settled yet.
+export const START = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
+export const FULL = { shells: 24, mg: 800, mortar: 10, smoke: 2 };
+const READY_ROUNDS = 10;      // rounds in the ready magazine. The rest is stowed in the hull and brought up when the magazine is empty
 const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
 const MG_RATE = 11;           // rounds per second
 const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats
 const MG_COOL_TIME = 4;       // s to cool down once overheated
-export const MG_BELT = FULL.mg; // rounds in a belt
+const MG_BELT = 200;          // rounds in a belt
 export const MG_BELT_SWAP = 6; // s for the crew to feed in a new belt
-const MG_BELTS = 0;           // spare belts carried
 const MG_SPEED = 820;
-const SMOKE_SALVOS = FULL.smoke;
+const SMOKE_SALVOS = START.smoke;
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
 
 function glowTexture(scene, name, stops) {
@@ -201,8 +201,8 @@ export class Weapons {
 
   // a full load of everything
   rearm() {
-    this.ready = READY_ROUNDS; this.stowed = TOTAL_ROUNDS - READY_ROUNDS; this.refill = 0;
-    this.belt = MG_BELT; this.belts = MG_BELTS; this.beltSwap = 0; // beltSwap: s left until the new belt is in
+    this.ready = this.stowed = this.refill = 0; this.addShells(START.shells);
+    this.belt = this.mgStowed = this.beltSwap = 0; this.addMg(START.mg); // belt: rounds in the gun, mgStowed: rounds in spare belts, beltSwap: s left until the new belt is in
     this.smoke = SMOKE_SALVOS;
   }
 
@@ -234,6 +234,12 @@ export class Weapons {
   }
 
   // ---------- main gun ----------
+  // ammunition taken on board: first what is ready to fire, then the stowage
+  addShells(n) { const up = Math.min(n, READY_ROUNDS - this.ready); this.ready += up; this.stowed += n - up; if (up > 0) this.refill = 0; }
+  addMg(n) { const up = Math.min(n, MG_BELT - this.belt); this.belt += up; this.mgStowed += n - up; if (up > 0) this.beltSwap = 0; }
+  get shellsLeft() { return this.ready + this.stowed; }
+  get mgLeft() { return this.belt + this.mgStowed; }
+
   canFire() { return this.reload <= 0 && this.ready > 0; }
   // Firing is staged like an anime action beat (Gal's direction: dramatised action):
   //   1. wind-up, about a third of a second: the tank leans a touch forward and the dusty air round
@@ -633,7 +639,7 @@ export class Weapons {
     const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
     const v = dir.add(spread).normalize().scale(MG_SPEED);
     this.mgCount++;
-    if (--this.belt === 0) { window.__game?.sound?.dry?.(); if (this.belts > 0) { this.belts--; this.beltSwap = MG_BELT_SWAP; } }
+    if (--this.belt === 0) { window.__game?.sound?.dry?.(); if (this.mgStowed > 0) this.beltSwap = MG_BELT_SWAP; }
     this.projectiles.push({ p: m.clone(), v, life: 3, big: false, tracer: this.mgCount % 3 === 0 }); // every third round a tracer
     this.mgFlashTime = 0.04;
     this.mgFlash.position.copyFrom(m.add(dir.scale(0.25)));
@@ -742,7 +748,7 @@ export class Weapons {
     this.mgCooldown -= dt;
     if (mgHeld && !this.mgWas && (this.mgOverheat || !this.belt)) window.__game?.sound?.dry?.();
     this.mgWas = mgHeld;
-    if (this.beltSwap > 0 && (this.beltSwap -= dt) <= 0) { this.beltSwap = 0; this.belt = MG_BELT; if (!this.mgOverheat) window.__game?.sound?.mgReady?.(); }
+    if (this.beltSwap > 0 && (this.beltSwap -= dt) <= 0) { this.beltSwap = 0; this.belt = Math.min(MG_BELT, this.mgStowed); this.mgStowed -= this.belt; if (!this.mgOverheat) window.__game?.sound?.mgReady?.(); }
     const firing = mgHeld && !this.mgOverheat && this.belt > 0;
     if (firing) {
       while (this.mgCooldown <= 0 && this.belt > 0) { this._mgShot(); this.mgCooldown += 1 / MG_RATE; }

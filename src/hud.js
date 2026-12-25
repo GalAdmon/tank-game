@@ -118,8 +118,10 @@ export class Hud {
     fill(m, w.mgOverheat || !w.belt, Math.min(w.mgOverheat ? 1 - w.mgHeat : 1, w.belt ? 1 : w.beltSwap > 0 ? 1 - w.beltSwap / MG_BELT_SWAP : 0));
     const smokeWait = w.smoke <= 0 || w.smokeCooldown > 0;
     fill(s, smokeWait, w.smoke > 0 ? 1 - w.smokeCooldown / 3 : 0);
-    this._set("nf", f.n, "textContent", String(w.ready + w.stowed)); // one total
-    this._set("nm", m.n, "textContent", String(w.belt)); // rounds left in the belt
+    // ready to fire, and small beside it what is stowed (nothing there = no second number)
+    const count = (now, more) => `${now}${more ? `<small>+${more}</small>` : ""}`;
+    this._set("nf", f.n, "innerHTML", count(w.ready, w.stowed));
+    this._set("nm", m.n, "innerHTML", count(w.belt, w.mgStowed)); // left in the belt + in spare belts
     this._set("ns", s.n, "textContent", String(w.smoke));
 
     // mortar: hidden until it has been unlocked
@@ -140,6 +142,7 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.belt}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+    const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }
