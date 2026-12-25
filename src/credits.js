@@ -97,7 +97,7 @@ export const CREDITS = [
     source: "https://sketchfab.com/3d-models/m113-game-ready-6276ad2208b84c7988e31917ba9af5fa",
     license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
     why: "CC BY: the author must be credited and changes must be stated.",
-    changes: "Made lighter, one road wheel removed, repainted as a faded, rusty, dusty hulk full of old holes; reacts to hits.",
+    changes: "Made lighter, split into parts that can come off, given openings and a simple inside, repainted as a faded, rusty, dusty hulk; shells cut real holes in it.",
   },
   {
     what: "Scrapped car on the target range: \"Abandoned Generic Sedan 1 - Game Ready\"",
