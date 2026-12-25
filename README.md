@@ -14,3 +14,4 @@ Controls: W/S drive, A/D turn, click the game and move the mouse to look and aim
 - `src/terrain.js` – endless ground that follows the tank
 - `src/effects.js` – dust from the tracks, dust in the air, track marks, soft shadow
 - `model-tools/` – how the web model was made from `merkava_mk.4m.glb`
+- `docs/wins.md`, `docs/losses.md` – what worked and what did not, and the lessons (in Hebrew)
