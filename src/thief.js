@@ -39,6 +39,7 @@ export class Thief {
       this.file = f; this.wheelPart = f.parts.find((p) => p.name === "wheel"); this.parts = f.parts.filter((p) => p !== this.wheelPart);
       const m = this.mat = new StandardMaterial("pickup", scene);
       m.diffuseTexture = f.texture; m.specularColor = new Color3(0.16, 0.15, 0.13); m.specularPower = 40; m.backFaceCulling = false; m.twoSidedLighting = true;
+      this._build();
     }).catch((e) => console.error("the pickup did not load", e));
   }
   get alive() { return this.mode === "come" || this.mode === "load" || this.mode === "flee"; }
@@ -48,7 +49,7 @@ export class Thief {
   sent(site) {
     if (site.safe || !this.file) return;
     if (!site.first && Math.random() > CHANCE[Math.min(this.without++, CHANCE.length - 1)]) return;
-    this.without = 0; this._start(site);
+    this.without = 0; this.next = site; // it sets out a frame later: the crates themselves are work enough for this one
   }
   _start(site) {
     this.remove(); this.site = site;
@@ -64,23 +65,29 @@ export class Thief {
     best ||= { x: site.x + Math.sin(out) * far, z: site.z + Math.cos(out) * far };
     this.pos.set(best.x, 0, best.z); this.yaw = Math.atan2(site.x - best.x, site.z - best.z); this.v = COME; this.steer = 0; this.roll = 0; this.lean = 0; this.dive = 0; this.t = 0; this.think = 0; this.want = this.yaw;
     this.hits = 0; this.cargo = null; this.seen = false; this.mode = "come";
-    this._build();
+    this._fresh();
   }
+  // made once, while the game loads, and then kept: building it in the middle of the game is a stutter
   _build() {
     const { mesh, parts } = join(this.scene, "pickup", this.parts, Matrix.Identity()); this.mesh = mesh; mesh.material = this.mat; mesh.alwaysSelectAsActiveMesh = true;
-    this.mat.diffuseColor = new Color3(1, 1, 1); this.mat.emissiveColor = new Color3(0.2, 0.185, 0.155);
     this.posed = new Posed(mesh); this.bits = parts.map((p) => ({ ...p, box: this.posed.box(p.start, p.count), chunk: null })); this.box = this.posed.box(0, mesh.getTotalVertices());
     const w = this.wheels = join(this.scene, "pickupWheels", [this.wheelPart], Matrix.Identity()).mesh; w.material = this.mat; w.alwaysSelectAsActiveMesh = true;
     this.wheelBuf = new Float32Array(64); w.thinInstanceSetBuffer("matrix", this.wheelBuf, 16, false);
     this.shade = mesh.clone("pickupShade"); this.shade.material = this.shadeMat; this.shade.isPickable = false; this.shade.alwaysSelectAsActiveMesh = true;
-    this.rolls = [0, 1, 2, 3].map((i) => ({ side: i % 2 ? -1 : 1, z: AXLE[i >> 1], front: i < 2, chunk: null }));
-    this.trail = this._trail(); this._stand(0);
+    this.rolls = [0, 1, 2, 3].map((i) => ({ side: i % 2 ? -1 : 1, z: AXLE[i >> 1], front: i < 2, chunk: null })); this._show(false);
+  }
+  _show(on) { for (const m of [this.mesh, this.wheels, this.shade]) m?.setEnabled(on); }
+  // whole and clean again
+  _fresh() {
+    this.mat.diffuseColor = new Color3(1, 1, 1); this.mat.emissiveColor = new Color3(0.2, 0.185, 0.155); this.glass = false;
+    for (const b of this.bits) { if (b.chunk) this.posed.pose(b.start, b.count, Matrix.Identity()); b.chunk = null; b.set = false; } this.posed.commit();
+    for (const w of this.rolls) w.chunk = null;
+    this._show(true); this.trail = this._trail(); this._stand(0);
   }
   remove() {
     this.trail?.stop(); if (this.trail) { this.trail.disposeOnStop = true; this.trail = null; }
     this.smoke?.stop(); this.flames?.stop(); this.smoke = this.flames = null;
-    for (const m of [this.shade, this.mesh, this.wheels, this.cargo]) m?.dispose(false, false);
-    this.shade = this.mesh = this.wheels = this.cargo = null; this.mode = "none"; this.game.sound?.pickupDrive?.(null);
+    this.cargo?.dispose(false, false); this.cargo = null; this._show(false); this.next = null; this.mode = "none"; this.game.sound?.pickupDrive?.(null);
   }
 
   // ---------- driving
@@ -252,6 +259,7 @@ export class Thief {
   }
 
   update(dt, tank) {
+    if (this.next) { const s = this.next; this.next = null; this._start(s); }
     if (this.mode === "none" || document.body.classList.contains("lobby")) { this.game.sound?.pickupDrive?.(null); return; }
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
     if (this.mode === "wreck") { this._wreck(dt); if (d > 340) this.remove(); return; }
