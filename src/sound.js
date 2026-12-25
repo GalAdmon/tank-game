@@ -58,6 +58,12 @@ import quakeRecUrl from "./assets/sand-quake.mp3?inline";
 import menuRecUrl from "./assets/menu-click.mp3?inline";
 import ammoBoxUrl from "./assets/ammo-box.mp3?inline"; // a full steel ammunition box set down
 import ammoRattleUrl from "./assets/ammo-rattle.mp3?inline"; // rounds rattling in their box
+// The ammunition thief's pickup (25.12): Freesound recordings, all CC0, trimmed. The first two are a real Hilux
+import pickupEngineUrl from "./assets/pickup-engine.mp3?inline";
+import pickupRoadUrl from "./assets/pickup-road.mp3?inline";
+import pickupEscapeUrl from "./assets/pickup-escape.mp3?inline"; // flooring it
+import pickupSkidUrl from "./assets/pickup-skid.mp3?inline";
+import fuelBlastUrl from "./assets/fuel-blast.mp3?inline"; // the fuel going up
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -295,7 +301,7 @@ export function initSound(game) {
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
-      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"]]) oneShot(url, key);
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -304,6 +310,9 @@ export function initSound(game) {
     S.trackRecG = gain(0); S.trackRecG.connect(S.trackBus);
     recLoop(tracksRecUrl, 0.25, S.trackRecG, (src) => (S.trackRec = src));
     S.turRecG = gain(0); S.turRecG.connect(S.turBus);
+    S.pickLP = S.filt("lowpass", 6000); S.pickLP.connect(S.vehicle);
+    S.pickEngG = gain(0); S.pickRoadG = gain(0); S.pickEngG.connect(S.pickLP); S.pickRoadG.connect(S.pickLP);
+    recLoop(pickupEngineUrl, 0.6, S.pickEngG, (src) => (S.pickEng = src)); recLoop(pickupRoadUrl, 0.6, S.pickRoadG, () => {});
     recLoop(turretRecUrl, 0.15, S.turRecG, (src) => (S.turRec = src));
     S.engIdleG = gain(1); S.engLoadG = gain(0);
     S.engIdle = loop(engIdleBuf, S.engIdleG); S.engIdleG.connect(S.engIn);
@@ -588,6 +597,17 @@ export function initSound(game) {
   api.glass = (p) => hitAt("glassRec", p, 0.8);
   let tinNext = 0;
   api.tin = (p) => { if (!S || ctx.currentTime < tinNext) return; tinNext = ctx.currentTime + 0.07; hitAt("hoodRec", p, 0.5, { rate: rnd(1.3, 1.9), send: 0.15 }); };
+  // the pickup, heard from where it is: p = null when there is none
+  api.pickupDrive = (p, v = 0, hard = false) => {
+    if (!S?.pickEngG) return;
+    if (!p) { if (S.pickOn) { S.pickOn = false; set(S.pickEngG.gain, 0, 0.15); set(S.pickRoadG.gain, 0, 0.15); } return; }
+    const f = far(p, 45); S.pickOn = true; set(S.pickLP.frequency, f.lp, 0.2);
+    set(S.pickEngG.gain, (0.35 + Math.min(1, v / 14) * 0.4 + (hard ? 0.2 : 0)) * f.k, 0.15); set(S.pickRoadG.gain, Math.min(1, v / 14) * 0.6 * f.k, 0.2);
+    const gear = v < 1 ? 0 : 0.35 + ((v * 0.16) % 1) * 0.4; if (S.pickEng) set(S.pickEng.playbackRate, 0.75 + gear + (hard ? 0.12 : 0), 0.12); // up through the gears
+  };
+  api.pickupEscape = (p) => hitAt("pickupEscape", p, 0.8, { send: 0.1 });
+  api.pickupSkid = (p) => hitAt("pickupSkid", p, 0.6, { send: 0.1 });
+  api.fuelBlast = (p) => hitAt("fuelBlast", p, 1.3, { send: 0.6 }, 70);
   let cardNext = 0;
   api.cardboard = (p, v = 1) => { if (!S || ctx.currentTime < cardNext) return; cardNext = ctx.currentTime + 0.05; hitAt("cardHitRec", p, 0.7 * v, { rate: 0.8, lp: 3500 }); if (v > 0.8) hitAt("cardTearRec", p, 0.6, { after: 0.04, rate: 0.8 }); };
   api.netTear = (p) => { hitAt("netRec", p, 0.9, { after: 0.08, rate: 0.75 }); hitAt("sandRec", p, 0.5, { after: 0.9 }); };

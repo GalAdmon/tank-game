@@ -36,6 +36,7 @@ export class Focus {
     if (G.range && !G.range.gone) for (const t of G.range.watched()) add(t, t.x, t.men ? t.y + 1 : t.c.y, t.z, t.men ? 1.5 : t.R);
     const s = G.spider; if (s?.visible && !["dead", "wait"].includes(s.mode)) add(s, s.pos.x, s.root.position.y, s.pos.z, 3.5);
     if (G.brood) for (const b of G.brood.list) if (!["dead", "flat", "on", "dig"].includes(b.mode)) add(b, b.p.x, b.p.y + 0.4, b.p.z, 0.62 * b.size);
+    if (G.thief?.alive) add(G.thief, G.thief.pos.x, G.thief.pos.y + 1, G.thief.pos.z, 1.9);
   }
   // can it be seen from the tank, over the berms and through the smoke? Looked up four times a second
   _seen(o, pos, y) {

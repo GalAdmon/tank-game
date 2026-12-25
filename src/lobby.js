@@ -44,7 +44,7 @@ export function setupLobby(game, { quality, touch }) {
       <label>גרפיקה</label>${seg("graphics", [["auto", "אוטומטי"], ["low", "נמוכה"], ["medium", "בינונית"], ["high", "גבוהה"]], set.graphics)}
       <label>מד FPS</label>${seg("fps", [["on", "הצג"], ["off", "הסתר"]], set.fps ? "on" : "off")}
       <label>יכולות</label>${seg("abilities", [["learn", "נפתחות בהדרגה"], ["all", "הכל פתוח"]], set.abilities)}
-      <label>תרגול</label><div class="seg"><button data-try="range">מטווח</button><button data-try="spider">יריקה</button><button data-try="ambush">מארב</button><button data-try="brood">עכבישונים</button></div>
+      <label>תרגול</label><div class="seg"><button data-try="range">מטווח</button><button data-try="spider">יריקה</button><button data-try="ambush">מארב</button><button data-try="brood">עכבישונים</button><button data-try="thief">טנדר</button></div>
       <label>רמזים</label><div class="seg"><button data-hints="reset">הצג שוב מההתחלה</button></div>
       <button class="back" data-go="main">חזרה</button>
     </div>
