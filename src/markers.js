@@ -52,6 +52,9 @@ export class Markers {
     return id;
   }
 
+  // the thing it marks is still coming down from the sky (true) or has landed (false)
+  falling(id, on) { const m = this.list.get(id); if (m) m.falling = on; }
+
   remove(id) { const m = this.list.get(id); if (m) { m.el.remove(); this.list.delete(id); } }
 
   update(tankPos) {
@@ -81,7 +84,11 @@ export class Markers {
           flat.set(fwd.x, 0, fwd.z).normalize().scaleInPlace(5000).addInPlace(cam.position);
           y = Vector3.Project(flat, Matrix.IdentityReadOnly, tm, vp).y * k - H / 2 - 10;
         }
+      } else if (m.falling) { // still coming down in plain sight: don't cover it, only point to it when it is off screen
+        if (!m.off) { m.off = true; m.el.style.visibility = "hidden"; }
+        continue;
       }
+      if (m.off) { m.off = false; m.el.style.visibility = ""; }
       y = Math.min(Math.max(y, EDGE + 20 + m.lift), vh - EDGE - 60);
       y -= m.lift; // over a target standing on the horizon: leave it in plain sight
       // never on top of the phone's fire buttons: over that column it rises to sit just above it
