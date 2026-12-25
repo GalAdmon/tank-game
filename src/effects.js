@@ -5,7 +5,7 @@ import {
   StandardMaterial, Matrix, Quaternion, TransformNode,
 } from "@babylonjs/core";
 
-function softPuffTexture(scene) {
+export function softPuffTexture(scene) {
   const S = 128;
   const tex = new DynamicTexture("puff", { width: S, height: S }, scene, false);
   const ctx = tex.getContext();
@@ -188,12 +188,13 @@ export function treadMaterial(scene, name = "treadMat") {
 }
 
 export class TrackMarks {
-  constructor(scene, terrain) {
+  // the tank's tracks unless told otherwise; the pickup's tyres use the same marks (wheeldust.js)
+  constructor(scene, terrain, { name = "treadMark", max = 1400, width = 0.62, side = 1.52, back = -0.2, every = 0.5, gap = 2, along = false, mat = treadMaterial(scene) } = {}) {
     this.terrain = terrain;
-    this.max = 1400;
-    const mat = treadMaterial(scene);
+    this.max = max;
+    this.sides = [side, -side]; this.back = back; this.every = every; this.gap = gap; this.along = along; // along: lie the way the wheel went, not the way the vehicle points
 
-    this.mesh = MeshBuilder.CreateGround("treadMark", { width: 0.62, height: 0.62 }, scene);
+    this.mesh = MeshBuilder.CreateGround(name, { width, height: 0.62 }, scene);
     this.mesh.material = mat;
     this.mesh.isPickable = false;
     this.mesh.alwaysSelectAsActiveMesh = true;
@@ -214,19 +215,26 @@ export class TrackMarks {
 
   // pos of each track's middle-bottom in world, heading in radians, turn rate in rad/s
   update(tank, heading, turn = 0, dt = 1 / 60) {
+    this.age(tank.root.position, dt);
+    this.press(tank.root.getWorldMatrix(), heading, turn);
+  }
+  // time passes: the marks fill back in (centre: where the player is)
+  age(centre, dt) {
     this.clock += dt;
+    if ((this.fadeTimer += dt) > 0.25) { this.fadeTimer = 0; this._fade(centre); }
+  }
+  // whatever stands at this matrix has moved: mark the sand it covered
+  press(world, heading, turn = 0) {
     this.turn = turn;
-    if ((this.fadeTimer += dt) > 0.25) { this.fadeTimer = 0; this._fade(tank.root.position); }
-    const sides = [1.52, -1.52];
     let changed = false;
     for (let s = 0; s < 2; s++) {
-      const local = new Vector3(sides[s], 0, -0.2);
-      const p = Vector3.TransformCoordinates(local, tank.root.getWorldMatrix());
+      const local = new Vector3(this.sides[s], 0, this.back);
+      const p = Vector3.TransformCoordinates(local, world);
       const last = this.last[s];
-      if (last && Vector3.DistanceSquared(last, p) < 0.5 * 0.5) continue;
+      if (last && Vector3.DistanceSquared(last, p) < this.every * this.every) continue;
       this.last[s] = p;
-      if (!last || Vector3.DistanceSquared(last, p) > 4) continue;
-      this._place(last, p, heading);
+      if (!last || Vector3.DistanceSquared(last, p) > this.gap * this.gap) continue;
+      this._place(last, p, this.along ? Math.atan2(p.x - last.x, p.z - last.z) : heading);
       changed = true;
     }
     if (changed) this.mesh.thinInstanceBufferUpdated("matrix");
@@ -248,7 +256,7 @@ export class TrackMarks {
     const rot = Quaternion.RotationQuaternionFromAxis(right, up, f2);
     // turning on the spot scrubs the track sideways: a wider, messier mark
     const wide = 1 + Math.min(0.6, Math.abs(this.turn || 0) * 0.9);
-    Matrix.ComposeToRef(new Vector3(wide, 1, len / 0.62), rot, new Vector3(p.x, y + 0.02, p.z), this._m);
+    Matrix.ComposeToRef(new Vector3(wide, 1, (len + (this.along ? 0.05 : 0)) / 0.62), rot, new Vector3(p.x, y + 0.02, p.z), this._m);
     this._m.copyToArray(this.buf, this.next * 16);
     this.born[this.next] = this.clock;
     this.col[this.next * 4 + 3] = 1;
