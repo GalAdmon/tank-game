@@ -11,7 +11,7 @@ const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
 // A full load: what the tank starts with and what an ammunition drop fills up to (supply.js). Nothing is kept in reserve.
-// Shells and machine gun: Gal 2026-12-25. Mortar and smoke: our suggestion, not settled yet.
+// Shells, machine gun and smoke (2 presses of 6 grenades = the real tank's 12): Gal 2026-12-25. Mortar and no reserve: our suggestion, not settled yet.
 export const FULL = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
 const READY_ROUNDS = 10;      // rounds in the ready magazine
 const TOTAL_ROUNDS = FULL.shells; // more than READY_ROUNDS = the rest is stowed in the hull and brought up when the magazine is empty
