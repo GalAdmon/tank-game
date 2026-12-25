@@ -65,9 +65,10 @@ export function inCompound(x, z, margin = 0) {
 // Each is a sand ramp a little wider than the tank and ~1.5 tanks long. The tank drives up it; at the top
 // the last stretch is almost flat, so the hull levels out and the gun (Merkava: down to about -7 deg)
 // can still aim a little below the horizon at the range ahead. After firing it backs down behind the mound.
-// Four in a row, about two tank-widths apart.
+// Four in a row, about two tank-widths apart. The first one = the nearest to the compound.
 export const RAMP = { len: 13, top: 1.55, half: 2.9, fall: 2.6, drop: 2.6 };
 export const RAMPS = [-95, -83, -71, -59].map((x) => ({ x, z: 60 })); // x of the centre line, z of the back foot (faces +Z)
+export const FIRST_RAMP = RAMPS[3];
 export const RAMP_BOUNDS = { x0: -95 - RAMP.half - RAMP.fall - 1, x1: -59 + RAMP.half + RAMP.fall + 1, z0: 59, z1: 60 + RAMP.len + RAMP.drop + 1 };
 let rampsOn = true;
 export function removeRamps() { rampsOn = false; }
@@ -90,7 +91,7 @@ export function restoreRamps() { rampsOn = true; } // the range is set up again 
 
 // ---------- dug-in infantry on the range (Gal 2026-12-24): the sand dug out of each position is heaped round it as a
 // chest-high horseshoe, open at the back. Flat fire hits the heap; only the mortar drops in behind it.
-export const DUGOUTS = [{ x: -113, z: 158 }, { x: -45, z: 163 }, { x: -131, z: 143 }, { x: -27, z: 147 }];
+export const DUGOUTS = [{ x: -113, z: 139 }, { x: -45, z: 143 }, { x: -131, z: 127 }, { x: -27, z: 130 }];
 export const DUG = { a: 3.7, b: 2.3, h: 0.95, w: 1.5 }; // the crest line is an ellipse a x b, w = crest to foot
 export const dugBounds = (d) => ({ x0: d.x - DUG.a - 3, x1: d.x + DUG.a + 3, z0: d.z - DUG.b - 3, z1: d.z + DUG.b + 3 });
 export function dugoutHeight(x, z) {

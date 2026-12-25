@@ -16,6 +16,7 @@ const ease = (k) => (k < UP ? (TOP * k * k) / (2 * UP) : k < 1 - STOP ? TOP * (k
 export class Spin {
   constructor(scene, tank, weapons, spider, wreckables, game) {
     Object.assign(this, { scene, tank, weapons, spider, wreckables, game });
+    this.unlocked = false; // no button until the first small spiders come (Gal 2026-12-25)
     this.t = -1; this.cool = 0; this.angle = 0; this.level = 0; this.hit = new Set();
     this._streaks();
   }
@@ -47,7 +48,7 @@ export class Spin {
   }
 
   start() {
-    if (!this.ready || this.weapons.charge) return false;
+    if (!this.unlocked || !this.ready || this.weapons.charge) return false;
     this.t = 0; this.angle = 0; this.hit.clear();
     this.game.sound?.spin?.(); this.game.haptic?.(0.4);
     this.game.learn?.done("riders"); this.game.learn?.done("grab");

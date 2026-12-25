@@ -6,7 +6,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
-import { bermHeight, RAMPS, restoreRamps } from "./berms.js";
+import { bermHeight, RAMPS, FIRST_RAMP, restoreRamps } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
@@ -27,6 +27,8 @@ import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
+import { Intro } from "./intro.js";
+import { Pointer } from "./pointer.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
 import { Supply } from "./supply.js";
@@ -213,8 +215,8 @@ const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; }
 const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
 let mouseMg = false, touchMg = false;
 // pressed with nothing ready to fire: a dry click (a held key repeats itself: only the first press counts)
-const fireGun = (again) => { if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
-const fireSmoke = (again) => { if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
+const fireGun = (again) => { if (!intro.armed) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
+const fireSmoke = (again) => { if (!intro.armed) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
   if (e.code === "Space") fireGun(e.repeat);
   if (e.code === "KeyG") fireSmoke(e.repeat);
@@ -294,7 +296,7 @@ window.__game.antennas = antennas;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
 // first objective: the firing positions to the right of the compound, where all the old tracks lead (Gal 2026-12-22)
 const markRange = () => markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0].z + 8, 40);
-let rangeMark = markRange();
+let rangeMark = null; // set when the opening gets to driving (intro.js)
 let range = window.__game.range = new FiringRange(scene, terrain, window.__game);
 weapons.targets.push(range, camp);
 weapons.targets.push(spider);
@@ -313,18 +315,30 @@ const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
 weapons.held = () => spin.active;
 const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little on far and small targets
-const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
-function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
 const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races the player to it
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
 G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
-G.rangeReached = () => { markers.remove(rangeMark); rangeMark = null; }; // been there: it never calls the player back (Gal 2026-12-25)
-G.rangeDone = () => { G.rangeReached(); unlockMortar(); if (!drilled) supply.first(); };
+const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
+// the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
+const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
+G.armed = () => intro.armed;
+G.rangeDone = () => { if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled) supply.first(); };
 G.supplied = () => { spider.wait = Math.max(spider.wait, 14); }; // full up: a breath before the first one
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
+
+// a point in the world -> where it is on the page (null: behind the camera)
+const toScreen = (p) => {
+  if (!p) return null;
+  const sp = Vector3.Project(p, Matrix.IdentityReadOnly, camera.getTransformationMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
+  const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
+  // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
+  const fwd = camera.getForwardRay(1).direction;
+  return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? { x: sp.x * k, y: sp.y * k } : null;
+};
+const pointer = (G.pointer = new Pointer(camera, toScreen)); // the green arrow: "this one"
 
 // ---------- driving ----------
 const MAX_FWD = 16;     // m/s (~58 km/h)
@@ -480,26 +494,20 @@ scene.onBeforeRenderObservable.add(() => {
 
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
-  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active);
+  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed);
   spider.update(dt, tank, state, view, rock);
   spit.update(dt); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
-  // the mortar joins in when its turn comes on the range (or the other two have been fired), or with the first brood (or if the player already knows it)
-  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || (!range.done && range.mortarTurn))) unlockMortar();
+  // the turret spin joins in when the first small spiders come out of the sand (Gal 2026-12-25)
+  if (!spin.unlocked && (G.unlockAll || brood?.waves)) spin.unlocked = true;
+  intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos);
   markers.update(state.pos);
+  pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
-  const toScreen = (p) => {
-    if (!p) return null;
-    const sp = Vector3.Project(p, Matrix.IdentityReadOnly, camera.getTransformationMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
-    const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
-    // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
-    const fwd = camera.getForwardRay(1).direction;
-    return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? { x: sp.x * k, y: sp.y * k } : null;
-  };
   refreshGun();
   const hit = weapons.predictImpact();
   tank.setAim(wantYaw, wantGun); refreshGun();
@@ -540,13 +548,13 @@ weapons.targets.push(brood);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
-  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range"; supply.clear(); thief.remove(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
-    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range); rangeMark ||= markRange();
+    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
   }
-  const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
+  const at = kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
   view.yaw = at[2]; view.pitch = 0.28;
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;

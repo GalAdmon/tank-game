@@ -129,6 +129,10 @@ export class Hud {
     if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
     fill(o, mortar.reload > 0 || !mortar.bombs, mortar.bombs ? 1 - mortar.reload / MORTAR_RELOAD : 0);
     this._set("no", o.n, "textContent", String(mortar.bombs));
+    if (this.last.su !== spin.unlocked) { // the turret spin too; when it turns up in the middle of the game its button blinks a few times
+      if (this.last.su === false && spin.unlocked && !document.body.classList.contains("unarmed")) { const b = this.btn.btnSpin.el; b.classList.add("fresh"); setTimeout(() => b.classList.remove("fresh"), 6000); }
+      this.last.su = spin.unlocked; document.body.classList.toggle("noSpin", !spin.unlocked);
+    }
     fill(this.btn.btnSpin, !spin.ready, spin.loading);
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
