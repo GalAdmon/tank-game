@@ -598,7 +598,7 @@ export class Weapons {
     const go = (at, a, b, count, size, life, stop, rate) => {
       const ps = smokePS("blownOpen", count + 40, this.scene); ps.emitter = at.clone(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5);
       ps.direction1 = a; ps.direction2 = b; ps.minEmitPower = 0.4; ps.maxEmitPower = 1.1;
-      ps.addColorGradient(0, new Color4(0.62, 0.55, 0.44, 0.9)); ps.addColorGradient(0.35, new Color4(0.78, 0.7, 0.58, 0.65)); ps.addColorGradient(1, new Color4(1.16, 1.1, 0.98, 0));
+      ps.addColorGradient(0, new Color4(0.76, 0.67, 0.53, 0.9)); ps.addColorGradient(0.35, new Color4(0.9, 0.81, 0.67, 0.65)); ps.addColorGradient(1, new Color4(1.16, 1.1, 0.98, 0));
       ps.addSizeGradient(0, size * 0.25); ps.addSizeGradient(1, size); ps.minLifeTime = life * 0.5; ps.maxLifeTime = life; ps.addDragGradient(0, 0.15); ps.addDragGradient(1, 0.95);
       ps.gravity = new Vector3(WIND.x, -0.3, WIND.z); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.disposeOnStop = true; ps.targetStopDuration = stop;
       if (rate) ps.emitRate = rate * Q.particles; else ps.manualEmitCount = Math.round(count * Q.particles);
