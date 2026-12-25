@@ -2,11 +2,12 @@
 // in view from its exit (shape in berms.js), and in front of them, out toward the horizon, the targets
 // (Gal 2026-12-24): one kind for every weapon that shoots, each at the distance that suits it.
 //   machine gun: scrapped cars, ~60 m      mortar: dug-in cardboard infantry, ~90 m      cannon: old APCs, ~120 m
-// The player is led through them in an order (an icon of the weapon in the objective hexagon, one short line, and the
-// right button pulsing), but any order counts. Nothing hunts the tank until all of them have been hit.
+// The player meets one weapon at a time (Gal 2026-12-25): its icon in the objective hexagon, one short line, a light glow
+// round its button and the other buttons a little dimmer. Nothing is blocked, and one hit is enough to go on to the next
+// weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "@babylonjs/core";
-import { rampHeight, RAMP_BOUNDS, RAMPS, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG } from "./berms.js";
+import { rampHeight, RAMP_BOUNDS, RAMPS, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
 import { sunDirection } from "./lighting.js";
 import { Breakables } from "./breakable.js";
@@ -17,14 +18,19 @@ import { loadVehicles } from "./vehicles.js";
 
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
+// the tutorial area (Gal 2026-12-25): ramps and targets, together with the compound (_over). Driving out of it means "no thanks"
+const AREA = { x0: -155, x1: -5, z0: 35, z1: 222 };
+const inside = (a, p) => p.x > a.x0 && p.x < a.x1 && p.z > a.z0 && p.z < a.z1;
 const SPOTS = [
   { kind: "soft", x: -64, z: 128, yaw: 1.25, model: "uno" }, { kind: "soft", x: -93, z: 135, yaw: -1.9, model: "sedan" },
   { kind: "armor", x: -85, z: 186, yaw: 1.42, model: "m113" }, { kind: "armor", x: -67, z: 196, yaw: -1.05, model: "m113" },
+  { kind: "soft", x: -45, z: 131, yaw: 2.2, model: "sedan" }, { kind: "soft", x: -112, z: 129, yaw: -0.9, model: "uno" }, { kind: "armor", x: -104, z: 190, yaw: 1.85, model: "m113" },
 ];
-const STAGES = [ // the suggested order: the main gun first, the mortar (the one that has to be learned) last
-  { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז" },
-  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע: החזיקו את הכפתור ורססו את הרכב הישן" },
-  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה: החזיקו, החליקו את העיגול אל העמדה ושחררו" },
+const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
+const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
+  { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז", keys: "תותח: כוונו למרכז הנגמ״ש ולחצו על העכבר" },
+  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע: החזיקו את הכפתור ורססו את הרכב הישן", keys: "מקלע: החזיקו את הלחצן הימני ורססו את הרכב הישן" },
+  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה: החזיקו, החליקו את העיגול אל העמדה ושחררו", keys: "מרגמה: החזיקו R, הזיזו את העיגול אל העמדה ושחררו" },
 ];
 const TIPS = {
   mgArmor: "המקלע לא חודר שריון. עברו לתותח",
@@ -35,12 +41,11 @@ const TIPS = {
 
 export class FiringRange {
   constructor(scene, terrain, game) {
-    this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0; this.done = false; this.hulks = []; this.stage = null; this.tipAt = {};
+    this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0; this.done = false; this.hulks = []; this.stage = null; this.tipAt = {}; this.fired = new Set();
     // the tank can run the flags down (Gal 2026-12-22)
     this.breakables = new Breakables(() => this.shade.update(this.flagShade), terrain);
-    for (const m of drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55)) this.parts.push(m);
-    { // the sand heaped round the dug-in infantry: both heaps and their shade as one mesh each
-      const heaps = DUGOUTS.map((d) => drape(scene, terrain, dugoutHeight, dugBounds(d), "heap", DUG.h, 0.35));
+    { // the ramps and the sand heaped round the dug-in infantry: all of it one mesh, and all its shade another
+      const heaps = [drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55), ...DUGOUTS.map((d) => drape(scene, terrain, dugoutHeight, dugBounds(d), "heap", DUG.h, 0.35))];
       for (const k of [0, 1]) { const list = heaps.map((h) => h[k]).filter(Boolean); if (list.length) this.parts.push(list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0]); }
     }
     this.centre = new Vector3((RAMPS[0].x + RAMPS[3].x) / 2, 0, RAMPS[0].z + 8);
@@ -48,7 +53,7 @@ export class FiringRange {
     this.shade = new Shade(scene, this.sun);
     this._flags(scene, terrain);
     this.dug = new Dugouts(scene, terrain, game);
-    this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => (Math.abs(x - DUGOUTS[0].x) < Math.abs(x - DUGOUTS[1].x) ? this.dug.posts[0] : this.dug.posts[1]).patch.at(x, z));
+    this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => this.dug.posts.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a)).patch.at(x, z));
     this._holes(scene);
     this.ready = loadVehicles(scene, terrain, SPOTS).then((list) => {
       if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
@@ -137,6 +142,7 @@ export class FiringRange {
     this.breakables.onBlast(p, v);
     const mortar = !!o?.radius;
     const was = this._left().length;
+    if (mortar) this.fired.add("btnMortar");
     if (this.dug.blast(p, mortar)) this.game.hitMark?.(true);
     else if (!mortar && this.dug.posts.some((q) => !q.hit && Math.hypot(p.x - q.x, p.z - q.z) < 7)) this.told("dugShell");
     for (const h of this.hulks) h.blast(p, o?.radius);
@@ -154,38 +160,65 @@ export class FiringRange {
   _left() { return this._all().filter((t) => !t.hit); }
   // something did not work: say why, at most every 12 s for the same thing
   told(tip) { if (this.done || this.t < (this.tipAt[tip] || 0)) return; this.tipAt[tip] = this.t + 12; this.game.learn?.say(TIPS[tip], 4, 3); }
+  // Over as soon as one of these is true (Gal 2026-12-25), and then for good, nobody is ever sent back here:
+  // one target of every kind is down; every weapon has been fired once, hit or miss; or the tank has driven out of the area
+  _over(tank) {
+    if (!inside(AREA, tank) && !inCompound(tank.x, tank.z, 35)) return "left";
+    return STAGES.every((s) => this._down(s)) || STAGES.every((s) => this.fired.has(s.btn)) ? "learned" : null;
+  }
+  _of(s) { return this._all().filter((t) => (t.kind || t.label) === s.kind); }
+  _down(s) { return this._of(s).some((t) => t.hit); }
+  // which weapons have been fired so far (a mortar bomb counts when it lands, see onBlast: the hit is worth seeing first)
+  _watch(w) {
+    if (!w) return;
+    if (this.lastShot === undefined) this.lastShot = w.lastShot || null;
+    if (w.lastShot && w.lastShot !== this.lastShot && this.t - (this.shotT ??= this.t) > 1) this.fired.add("btnFire"); // the shell has landed by now
+    if (w.mgHeat > 0) this.fired.add("btnMg");
+  }
+  get mortarTurn() { return this.stage?.btn === "btnMortar" || (this.fired.has("btnFire") && this.fired.has("btnMg")); }
+  end() { if (this.done) return; this.done = true; this._cue(null); this.stage = null; if (this.marker) this.game.markers?.remove(this.marker); this.marker = null; this.game.rangeDone?.(); }
   _guide(dt, tank) {
-    const G = this.game, here = Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < (this.here ? 48 : 38);
+    const G = this.game;
     if (!this.hulks.length) return;
-    const left = this._left();
-    if (!left.length) { // all of them, in whatever order: the desert opens up
-      this.done = true; this._cue(null); this.stage = null;
-      G.learn?.say("כל המטרות נפגעו! המדבר פתוח בפניכם. שימו לב לחול", 6, 4); G.rangeDone?.();
+    this._watch(G.weapons);
+    const over = this._over(tank);
+    if (over) { this.end(); if (over === "learned") G.learn?.say("האימון הושלם! המדבר פתוח בפניכם. שימו לב לחול", 6, 4); return; }
+    const here = this.here ? inside(AREA, tank) : Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < 38;
+    if (!here) { // not on the ramps yet: say where they are, once
+      if (this.here) { this.here = false; this._cue(null); G.markers?.remove(this.marker); this.marker = null; }
+      if (!this.led && (this.lostT = (this.lostT ?? 2.5) - dt) <= 0) { this.led = true; G.learn?.say("סעו לנקודה א: מטווח הירי", 5, 1); }
       return;
     }
-    const st = STAGES.find((s) => left.some((t) => t.kind === s.kind || t.label === s.kind));
-    const next = left.filter((t) => (t.kind || t.label) === st.kind).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
-    if (this.next && this.next !== next && this.next.hit && this.stage === st && here) { G.learn?.say("פגיעה! נשארה עוד מטרה אחת כזאת", 3, 2); this.again = 14; }
-    if (this.stage !== st || this.next !== next || this.here !== here) {
-      if (this.marker) { G.markers?.remove(this.marker); this.marker = null; }
-      if (here) this.marker = G.markers?.add("", next.x, next.z, 0, st.icon, 16);
-      this._cue(here ? st.btn : null);
-      if (here && (this.stage !== st || !this.here)) { this.sayT = this.stage && this.stage !== st ? 1.6 : 0.6; this.again = 25; }
-      this.stage = st; this.next = next; this.here = here;
+    if (!this.led || !this.been) { this.led = this.been = true; G.rangeReached?.(); }
+    // a target brought down with another weapon is fine, but its own weapon still gets its turn
+    const st = STAGES.find((s) => !this._down(s) || !this.fired.has(s.btn)) || STAGES[STAGES.length - 1];
+    if (this.stage && this.stage !== st && this.pause === undefined) { // this weapon is done: a moment to enjoy it, with nothing marked
+      this.pause = PRAISE; this._cue(null); G.markers?.remove(this.marker); this.marker = null; this.sayT = 0;
+      G.learn?.say("פגיעה! ועכשיו הנשק הבא", PRAISE, 2);
     }
-    if (!here) { // not on the ramps yet, or wandered off: nothing happens out there until the range is done, so say where to go
-      if ((this.lostT = (this.lostT ?? 2.5) - dt) <= 0) { this.lostT = 40; G.learn?.say(left.length < this._all().length ? "נשארו עוד מטרות. חזרו למטווח, נקודה א" : "סעו לנקודה א: מטווח הירי", 5, 1); }
-      return;
+    if (this.pause > 0) { this.pause -= dt; return; }
+    this.pause = undefined;
+    if (this.stage !== st || !this.here) {
+      const all = this._of(st), still = all.filter((t) => !t.hit), next = (still.length ? still : all).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0], at = next.hit && next.pos ? next.pos : next;
+      G.markers?.remove(this.marker); this.marker = G.markers?.add("", at.x, at.z, 0, st.icon, 16);
+      this._cue(st.btn);
+      this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
+      this.stage = st; this.next = next; this.here = true;
     }
-    this.lostT = 12;
-    if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(st.text, 6, 2);
-    if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(st.text, 5, 1); } // stuck for a while: once more
+    if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(this._line(st), 6, 2);
+    if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
     // the crew never runs dry in the middle of practice: the range hands out shells
     const w = G.weapons; if (w && w.ready + w.stowed < 2) w.stowed += 10, w.refill ||= w.ready ? 0 : 4;
   }
   // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
-  watched() { return this._all().filter((t) => !t.hit || this.t - (t.hitT ??= this.t) < 3.2); }
-  _cue(id) { if (this.cued === id) return; if (this.cued) document.getElementById(this.cued)?.classList.remove("cue"); this.cued = id; if (id) document.getElementById(id)?.classList.add("cue"); }
+  watched() { return this._all().filter((t) => !t.hit || t === this.next || this.t - (t.hitT ??= this.t) < 3.2); }
+  _line(st) { return document.body.classList.contains("touch") ? st.text : st.keys; }
+  // the weapon being taught: its button (on a computer, its row in the list of keys) glows, the others dim a little
+  _cue(id) {
+    if (this.cued === id) return; this.cued = id;
+    for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id);
+    for (const el of document.querySelectorAll("#btns button, #hud [data-btn]")) el.classList.toggle("cue", !!id && (el.dataset.btn || el.id) === id);
+  }
 
   update(dt, tankPos) {
     if (this.gone) return;

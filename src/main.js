@@ -315,7 +315,8 @@ const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
 function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 G.holdEnemies = () => !range.done && !drilled;
-G.rangeDone = () => { markers.remove(rangeMark); rangeMark = null; spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
+G.rangeReached = () => { markers.remove(rangeMark); rangeMark = null; }; // been there: it never calls the player back (Gal 2026-12-25)
+G.rangeDone = () => { G.rangeReached(); unlockMortar(); spider.wait = Math.max(spider.wait, 14); }; // a breath before the first one
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -477,8 +478,8 @@ scene.onBeforeRenderObservable.add(() => {
   spit.update(dt); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
-  // the mortar joins in once the player has reached the firing ramps or met a brood (or already knows it)
-  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || Math.hypot(state.pos.x - objectiveA.x, state.pos.z - objectiveA.z) < 40)) unlockMortar();
+  // the mortar joins in when its turn comes on the range (or the other two have been fired), or with the first brood (or if the player already knows it)
+  if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || (!range.done && range.mortarTurn))) unlockMortar();
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   markers.update(state.pos);
@@ -532,6 +533,7 @@ if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProp
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range";
+  if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
     range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range); rangeMark ||= markRange();
