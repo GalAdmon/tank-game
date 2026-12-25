@@ -9,6 +9,7 @@ import { Posed, Chunk, Patch } from "./debris.js";
 import { sunDirection } from "./lighting.js";
 import { inCompound, extraHeight } from "./berms.js";
 import { smokePS, keepTexture } from "./weapons.js";
+import { WheelDust } from "./wheeldust.js";
 import { Q } from "./quality.js";
 
 // ---- numbers to play with ----
@@ -31,6 +32,7 @@ export class Thief {
   constructor(scene, terrain, game) {
     Object.assign(this, { scene, terrain, game }); this.mode = "none"; this.without = 0;
     this.pos = new Vector3(); this.v = 0; this.yaw = 0; this.M = Matrix.Identity(); this.inv = Matrix.Identity();
+    this.dust = new WheelDust(scene, terrain, AXLE, TRACK);
     this.fire = new Texture("fx/fuel-explosion.webp", scene, false, true);
     const s = this.shadeMat = new StandardMaterial("thiefShade", scene);
     s.diffuseColor = s.specularColor = new Color3(0, 0, 0); s.emissiveColor = new Color3(0.2, 0.17, 0.12); s.disableLighting = true; s.alpha = 0.5; s.zOffset = -2; s.backFaceCulling = false;
@@ -83,10 +85,10 @@ export class Thief {
     this.mat.diffuseColor = new Color3(1, 1, 1); this.mat.emissiveColor = new Color3(0.2, 0.185, 0.155); this.glass = false;
     for (const b of this.bits) { if (b.chunk) this.posed.pose(b.start, b.count, Matrix.Identity()); b.chunk = null; b.set = false; } this.posed.commit();
     for (const w of this.rolls) w.chunk = null;
-    this._show(true); this.trail = this._trail(); this._stand(0);
+    this._show(true); this.dust.start(this.pos, this.yaw); this._stand(0);
   }
   remove() {
-    this.trail?.stop(); if (this.trail) { this.trail.disposeOnStop = true; this.trail = null; }
+    this.dust.stop();
     this.smoke?.stop(); this.flames?.stop(); this.smoke = this.flames = null;
     this.cargo?.setEnabled(false); this.cargo = null; this._show(false); this.next = null; this.mode = "none"; this.game.sound?.pickupDrive?.(null);
   }
@@ -130,22 +132,6 @@ export class Thief {
     for (const [i, a] of [n.x, n.y, n.z].entries()) P.push((i === 0) - a * s.x * k, (i === 1) - a * s.y * k, (i === 2) - a * s.z * k, 0);
     P.push(d * s.x * k, d * s.y * k + 0.05, d * s.z * k, 1);
     this.shade.freezeWorldMatrix(M.multiply(Matrix.FromArray(P)));
-  }
-  _trail() { // the wall of poodra behind anything that drives fast out here
-    const ps = smokePS("pickupDust", 320, this.scene); ps.emitter = this.pos.clone();
-    ps.addColorGradient(0, new Color4(1.4, 1.27, 1.04, 0)); ps.addColorGradient(0.06, new Color4(1.4, 1.27, 1.04, 0.5)); ps.addColorGradient(0.45, new Color4(1.46, 1.34, 1.12, 0.3)); ps.addColorGradient(1, new Color4(1.5, 1.4, 1.2, 0));
-    ps.addSizeGradient(0, 0.9); ps.addSizeGradient(0.25, 3.4); ps.addSizeGradient(1, 8.5); ps.minLifeTime = 3; ps.maxLifeTime = 6.5;
-    ps.addDragGradient(0, 0.05); ps.addDragGradient(0.3, 0.6); ps.addDragGradient(1, 0.9); ps.gravity = new Vector3(1.6, 0.25, 0.55);
-    ps.minAngularSpeed = -0.5; ps.maxAngularSpeed = 0.5; ps.minInitialRotation = 0; ps.maxInitialRotation = TAU;
-    ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = 0; ps.updateSpeed = 1 / 60; ps.start(); return ps;
-  }
-  _dust() {
-    const s = Math.sin(this.yaw), c = Math.cos(this.yaw), e = this.trail.emitter, v = this.v, side = 1.1;
-    e.set(this.pos.x - s * 1.7, this.pos.y + 0.25, this.pos.z - c * 1.7);
-    this.trail.minEmitBox.set(-side, 0, -side); this.trail.maxEmitBox.set(side, 0.3, side);
-    this.trail.direction1.set(-s * 1.2 - 1.1, 0.4, -c * 1.2 - 1.1); this.trail.direction2.set(-s * 2.4 + 1.1, 1.9, -c * 2.4 + 1.1);
-    this.trail.minEmitPower = 0.5 + v * 0.06; this.trail.maxEmitPower = 1 + v * 0.14;
-    this.trail.emitRate = v < 1 ? 0 : (4 + v * 2.6) * Q.particles;
   }
 
   // ---------- stealing
@@ -213,7 +199,7 @@ export class Thief {
   explode(dir) {
     if (!this.alive) return;
     const W = this.game.weapons, p = this.pos.clone(), M = this.M, v = new Vector3(Math.sin(this.yaw) * this.v, 0, Math.cos(this.yaw) * this.v), r = (a) => (Math.random() * 2 - 1) * a;
-    this.mode = "wreck"; this.awake = true; this.t = 0; this.trail.stop(); this.trail.disposeOnStop = true; this.trail = null; this.cargo?.setEnabled(false); this.cargo = null;
+    this.mode = "wreck"; this.awake = true; this.t = 0; this.dust.stop(); this.cargo?.setEnabled(false); this.cargo = null;
     this.patch = new Patch(this.terrain, p.x, p.z, 16); this.game.sound?.pickupDrive?.(null); this.game.sound?.fuelBlast?.(p);
     W._explode(p.add(new Vector3(0, 0.3, 0)), true, 0.8); W.dustPuff(p, 1.6); W.shaken(p.add(UP), new Vector3(1.4, 0.8, 2.2), dir);
     this.mesh.unfreezeWorldMatrix(); this.mesh.freezeWorldMatrix(Matrix.Identity());
@@ -263,6 +249,7 @@ export class Thief {
   }
 
   update(dt, tank) {
+    this.dust.update(dt, tank);
     if (this.next) { const s = this.next; this.next = null; this._start(s); }
     if (this.mode === "none" || document.body.classList.contains("lobby")) { this.game.sound?.pickupDrive?.(null); return; }
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
@@ -285,7 +272,7 @@ export class Thief {
       if ((this.think -= dt) <= 0) { this.think = 0.35; const away = Math.atan2(this.pos.x - tank.x, this.pos.z - tank.z); this.want = this._steerFor(away + Math.sin(this.t * 0.9) * 0.3, 45); }
       this._drive(dt, FLEE, 5.5); if (d > GONE) { this.remove(); return; }
     }
-    this._stand(dt); this._dust();
+    this._stand(dt); this.dust.drive(dt, this.M, this.pos, this.yaw, this.v, this.turnRate || 0);
     this.game.sound?.pickupDrive?.(this.pos, this.v, this.mode === "flee");
   }
 }
