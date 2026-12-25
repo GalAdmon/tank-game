@@ -83,13 +83,13 @@ export class Supply {
   first() {
     if (this.sent || this.failed) return;
     this.pending = true; this.sent = 1; this._send("drop", FIRST_AT);
-    this.game.learn?.say("האימון הושלם! תחמושת מוצנחת בדרך. סעו לסימון", 6, 4);
+    this.game.learn?.say("האימון הושלם! תחמושת מוצנחת בדרך. סעו אליה", 6, 4);
   }
   // the first drop was robbed: another one, close by, that nobody else goes for. Comes by itself once the leftovers are
   // collected, or at once when asked for
   again() {
     if (this.failed) return; this.follow = 0; this._send("drop", 80); 
-    this.game.learn?.say("הצנחה נוספת בדרך. סעו לסימון", 5, 4);
+    this.game.learn?.say("הצנחה נוספת בדרך. סעו אליה", 5, 4);
   }
   // a practice scenario starts: nothing lying about from before
   clear() { this._remove(); this.queued = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
@@ -115,7 +115,7 @@ export class Supply {
     const mesh = new Mesh("supply", this.scene); f.data.applyToMesh(mesh, true); mesh.material = this.mat; mesh.isPickable = false; mesh.receiveShadows = true;
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
     const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: new Posed(mesh), groups: f.groups, taken: false, step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
-    s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo");
+    s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo"); if (kind === "drop") this.game.markers?.falling?.(s.marker, true);
     if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this._canopy(); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
     else this._land(s);
     s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; for (const f of this.onSent) f(s);
@@ -159,7 +159,7 @@ export class Supply {
     const p = new Vector3(s.x, s.y, s.z); this.game.weapons?.dustPuff?.(p, 1.2); this.game.sound?.supplyLand?.(p);
     this._show(s, "chute", 5); s.posed.commit(); this._land(s);
   }
-  _land(s) { s.landed = true; this._shade(s); }
+  _land(s) { s.landed = true; if (s.marker) this.game.markers?.falling?.(s.marker, false); this._shade(s); }
   _shade(s) {
     s.shade?.dispose();
     s.shade = projectShadow(this.scene, s.mesh, sunDirection(), this.terrain); if (s.shade) s.shade.material = this.shadeMat;
@@ -229,6 +229,6 @@ export class Supply {
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
     this._send(drop ? "drop" : "loot", drop ? 110 : LATER_AT);
-    this.game.learn?.say(drop ? "תחמושת מוצנחת בדרך. סעו לסימון" : "התחמושת אוזלת. חפשו ארגזים שננטשו, ליד הסימון", 5, 2);
+    this.game.learn?.say(drop ? "תחמושת מוצנחת בדרך. סעו אליה" : "התחמושת אוזלת. חפשו ארגזים שננטשו, ליד הסימון", 5, 2);
   }
 }

@@ -217,6 +217,7 @@
     body.touch #btns { gap: 9px !important; }
     body.touch #btns #btnMortar { position: absolute !important; right: calc(100% + 12px) !important; bottom: 0 !important; touch-action: none; }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
+    body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
     body.touch #btns #btnMortar:not(.locked) { animation: newBtn 1.2s ease-out 3; }
     @keyframes newBtn { 0% { border-color: #7dff9a; } 100% { border-color: rgba(255,250,235,.5); } }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
