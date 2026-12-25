@@ -208,6 +208,7 @@
     body.touch #btns button::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: -1;
       height: calc(var(--fill, 1) * 100%); background: rgba(30,26,20,.16); }
     body.touch #btns button.wait > svg:not(.rl), body.touch #btns button.wait .n { opacity: .45; }
+    #btns button .n { direction: ltr; white-space: nowrap; } #btns button .n small { font-size: 11px; opacity: .75; margin-left: 1px; } /* stowed */
     #btns button .rl { display: none !important; }
     body.touch #btns #btnFire > svg:not(.rl) { width: 50%; height: 50%; }
     body.touch #btns #btnMg > svg:not(.rl) { width: 48%; height: 48%; transform: translateY(-6px); }
