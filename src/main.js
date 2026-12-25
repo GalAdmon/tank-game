@@ -539,7 +539,7 @@ G.practice = (kind) => {
   const at = kind === "range" ? [-77, 52, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
   view.yaw = at[2]; view.pitch = 0.28;
-  weapons.ready = 10; weapons.stowed = 20; weapons.smoke = 3; mortar.reload = 0; brood.list.length = 0; brood.wait = null;
+  weapons.rearm(); mortar.reload = 0; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }

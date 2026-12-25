@@ -21,7 +21,7 @@ export const SOUNDS = [
     { id: "cannon", name: "ירי תותח", what: "הפגז יוצא", play: (s) => s.cannon() },
     { id: "reload", name: "טעינת תותח", what: "הפגז הבא נכנס לתותח", play: (s) => s.reload() },
     { id: "impact", name: "פיצוץ פגז בחול", what: "הפגז פוגע בקרקע", play: (s, at) => s.impact(at, true) },
-    { id: "dry", name: "נקישת הדק", what: "לחיצה על ירי כשאין מה לירות: בטעינה, מקלע חם או בלי עשן", fresh: true, play: (s) => s.dry() },
+    { id: "dry", name: "נקישת הדק", what: "לחיצה על ירי כשאין מה לירות: בטעינה, מקלע חם או ריק, או בלי עשן", fresh: true, play: (s) => s.dry() },
     { id: "rack", name: "מילוי תחמושת", what: "אחרי 10 פגזים, הצוות מעביר פגזים מהבטן לצריח", fresh: true, play: (s) => s.rack() },
     { id: "rackDone", name: "התחמושת מוכנה", what: "סוף המילוי, אפשר לירות שוב", fresh: true, play: (s) => s.rackDone() },
   ] },
@@ -30,7 +30,7 @@ export const SOUNDS = [
     { id: "sand:mg", name: "כדורים בחול", what: "כדורי המקלע פוגעים בקרקע", play: (s, at) => { s.sand(at, 0.25); s.impact(at, false); }, times: 5, every: 0.12 },
     { id: "ping", name: "כדור על מטרה", what: "כדור מקלע פוגע במטרה במטווח", play: (s, at) => s.ping(at) },
     { id: "mgHot", name: "קנה לוהט", what: "אחרי 7 שניות ירי המקלע מתחמם ונעצר", fresh: true, play: (s) => s.mgHot() },
-    { id: "mgReady", name: "המקלע התקרר", what: "המקלע שוב מוכן לירי", fresh: true, play: (s) => s.mgReady() },
+    { id: "mgReady", name: "המקלע התקרר", what: "המקלע שוב מוכן לירי, אחרי שהתקרר או אחרי ששרשור חדש נכנס", fresh: true, play: (s) => s.mgReady() },
   ] },
   { group: "מרגמה", list: [
     { id: "mortarLoad", name: "טעינת מרגמה", what: "הפצצה הבאה נכנסת, רגע לפני שאפשר לירות שוב", fresh: true, play: (s) => s.mortarLoad() },
