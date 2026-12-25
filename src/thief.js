@@ -10,6 +10,7 @@ import { sunDirection } from "./lighting.js";
 import { inCompound, extraHeight } from "./berms.js";
 import { smokePS, keepTexture } from "./weapons.js";
 import { Q } from "./quality.js";
+import { Weave, Nerve } from "./evade.js";
 
 // ---- numbers to play with ----
 const COME = 12.5, FLEE = 22;            // m/s: 45 km/h on the way, 80 running away (the tank tops out at 58)
@@ -29,7 +30,7 @@ const say = (g, t, s = 4) => g.learn?.say(t, s, 3);
 
 export class Thief {
   constructor(scene, terrain, game) {
-    Object.assign(this, { scene, terrain, game }); this.mode = "none"; this.without = 0;
+    Object.assign(this, { scene, terrain, game }); this.mode = "none"; this.without = 0; this.weave = new Weave(); this.nerve = new Nerve([0.3, 0.7], [0.9, 2.2]);
     this.pos = new Vector3(); this.v = 0; this.yaw = 0; this.M = Matrix.Identity(); this.inv = Matrix.Identity();
     this.fire = new Texture("fx/fuel-explosion.webp", scene, false, true);
     const s = this.shadeMat = new StandardMaterial("thiefShade", scene);
@@ -65,7 +66,7 @@ export class Thief {
     }
     best ||= { x: site.x + Math.sin(out) * far, z: site.z + Math.cos(out) * far };
     this.pos.set(best.x, 0, best.z); this.yaw = Math.atan2(site.x - best.x, site.z - best.z); this.v = COME; this.steer = 0; this.roll = 0; this.lean = 0; this.dive = 0; this.t = 0; this.think = 0; this.want = this.yaw;
-    this.hits = 0; this.cargo = null; this.seen = false; this.mode = "come";
+    this.hits = 0; this.cargo = null; this.seen = false; this.mode = "come"; this.weave.reset(); this.nerve.reset();
     this._fresh();
   }
   // made once, while the game loads, and then kept: building it in the middle of the game is a stutter
@@ -106,8 +107,8 @@ export class Thief {
   }
   _drive(dt, speed, accel) {
     const b = this.v; this.v = toward(this.v, speed, accel * dt);
-    const turn = Math.min(this.v / 6.5, 6.5 / Math.max(1, this.v)); // its turning circle, and how hard loose sand can hold it
-    const e = wrap(this.want - this.yaw), rate = Math.max(-turn, Math.min(turn, e * 2.2)); this.turnRate = (this.turnRate || 0) + (rate - (this.turnRate || 0)) * (1 - Math.exp(-dt * 5));
+    const wild = this.mode === "flee", grip = wild ? 8 : 6.5, turn = Math.min(this.v / 6.5, grip / Math.max(1, this.v)); // its turning circle, and how hard loose sand can hold it (running for his life, he lets it slide)
+    const e = wrap(this.want - this.yaw), rate = Math.max(-turn, Math.min(turn, e * (wild ? 3.5 : 2.2))); this.turnRate = (this.turnRate || 0) + (rate - (this.turnRate || 0)) * (1 - Math.exp(-dt * (wild ? 9 : 5)));
     this.yaw += this.turnRate * dt; this.steer = this.v > 0.5 ? Math.atan((this.turnRate * 2.66) / this.v) : this.steer * 0.95;
     this.pos.x += Math.sin(this.yaw) * this.v * dt; this.pos.z += Math.cos(this.yaw) * this.v * dt; this.roll += (this.v / WHEEL) * dt;
     const k = 1 - Math.exp(-dt * 5); this.lean += (this.turnRate * this.v * 0.012 - this.lean) * k; this.dive += (-((this.v - b) / dt) * 0.009 - this.dive) * k;
@@ -166,7 +167,7 @@ export class Thief {
     return m;
   }
   _run(why) {
-    if (this.mode === "flee") return; this.mode = "flee"; this.think = 0; this.t0 = this.t;
+    if (this.mode === "flee") return; this.mode = "flee"; this.think = 0; this.weave.cut(); this.t0 = this.t;
     this.game.sound?.pickupEscape?.(this.pos); if (this.v > 5) this.game.sound?.pickupSkid?.(this.pos);
     if (why) say(this.game, why);
   }
@@ -271,19 +272,25 @@ export class Thief {
       if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לגנוב את התחמושת! הקדימו אותו או ירו בו", 5); }
       if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("הטנדר בורח! התחמושת שלכם");
     }
+    // the driver sees the gun on him: a new course at once
+    if (this.v > 3 && this.nerve.feels(dt, this.game, this.pos, 3)) this.weave.cut();
     if (this.mode === "come") {
       const dx = site.x - this.pos.x, dz = site.z - this.pos.z, l = Math.hypot(dx, dz);
       // pulls up beside the pile, not into it
-      if ((this.think -= dt) <= 0) { this.think = 0.3; const y = Math.atan2(dx, dz), aim = l > 9 ? y + Math.asin(Math.min(0.9, 3.4 / l)) : this.yaw; this.want = l > 30 ? this._steerFor(aim, Math.min(l - 8, 36)) : aim; }
+      if (l > 40 && this.weave.step(dt, { angle: [0.12, 0.62], time: [0.9, 2.8], pace: [0.85, 1.25] })) this.think = 0;
+      if ((this.think -= dt) <= 0) { this.think = 0.3; const y = Math.atan2(dx, dz), aim = l > 9 ? y + Math.asin(Math.min(0.9, 3.4 / l)) : this.yaw; this.want = l > 30 ? this._steerFor(aim + (l > 40 ? this.weave.angle : 0), Math.min(l - 8, 36)) : aim; }
       const ahead = dx * Math.sin(this.yaw) + dz * Math.cos(this.yaw), room = Math.max(0, ahead);
-      this._drive(dt, l < 30 ? Math.min(COME, Math.sqrt(2 * 4 * room) + (room > 0.4 ? 0.4 : 0)) : COME, l < 30 ? 6 : 3);
+      this._drive(dt, l < 30 ? Math.min(COME, Math.sqrt(2 * 4 * room) + (room > 0.4 ? 0.4 : 0)) : l > 40 ? COME * this.weave.pace : COME, l < 30 ? 6 : 3);
       if (this.v < 0.1 && l < 12) { this.mode = "load"; this.left = LOAD_TIME; this.game.sound?.pickupSkid?.(this.pos); }
     } else if (this.mode === "load") {
       this.v = 0; this.dive *= 0.95;
       if (site.landed && (this.left -= dt) <= 0) { const got = this._take(); this._run(got ? "הטנדר גנב את התחמושת! נשאר רק מעט" : null); }
     } else {
-      if ((this.think -= dt) <= 0) { this.think = 0.35; const away = Math.atan2(this.pos.x - tank.x, this.pos.z - tank.z); this.want = this._steerFor(away + Math.sin(this.t * 0.9) * 0.3, 45); }
-      this._drive(dt, FLEE, 5.5); if (d > GONE) { this.remove(); return; }
+      // zigzags while the tank is near; further off, where the dust hides him, he runs straighter
+      const k = Math.max(0.5, Math.min(1, (190 - d) / 90)), brake = Math.random() < 0.3; // now and then he stamps on the brake to turn sharper
+      if (this.weave.step(dt, { angle: [0.35 * k, 0.95 * k], time: brake ? [0.5, 0.9] : [0.6, 1.7], pace: brake ? [1 - 0.42 * k, 1 - 0.25 * k] : [0.92, 1] })) this.think = 0;
+      if ((this.think -= dt) <= 0) { this.think = 0.3; const away = Math.atan2(this.pos.x - tank.x, this.pos.z - tank.z); this.want = this._steerFor(away + this.weave.angle, 45); }
+      this._drive(dt, FLEE * this.weave.pace, this.v > FLEE * this.weave.pace ? 9 : 5.5); if (d > GONE) { this.remove(); return; }
     }
     this._stand(dt); this._dust();
     this.game.sound?.pickupDrive?.(this.pos, this.v, this.mode === "flee");
