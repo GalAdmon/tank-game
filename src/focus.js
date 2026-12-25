@@ -8,6 +8,7 @@
 import { smokeBetween } from "./spider.js";
 
 const MAX = 0.4;               // extra magnification at full strength (1.4x)
+const SLOW = 0.3;              // the aim turns at most 30% slower (Gal 2026-12-25: 70% felt like being pulled to the target)
 const NEAR = 48, FAR = 130;    // m: nothing at all closer than NEAR; any target gets full help from FAR
 const step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const turn = (a) => Math.abs(Math.atan2(Math.sin(a), Math.cos(a)));
@@ -25,18 +26,17 @@ export class Focus {
   }
   get mag() { return 1 + MAX * this.z; }
 
-  // everything worth aiming at right now: { key, d, yaw, elev, wide (half its width, as an angle), k (help), grip }
+  // everything worth aiming at right now: { key, d, yaw, elev, wide (half its width, as an angle), k (help) }
   _gather(pos, y) {
     const G = this.game, out = this.list; out.length = 0;
-    const add = (key, x, ty, z, r, grip) => {
+    const add = (key, x, ty, z, r) => {
       const dx = x - pos.x, dz = z - pos.z, d = Math.hypot(dx, dz), k = need(d, r);
-      if (k > 0.01) out.push({ key, x, y: ty, z, d, k, grip, yaw: Math.atan2(dx, dz), elev: Math.atan2(ty - y, d), wide: Math.atan(r / d) });
+      if (k > 0.01) out.push({ key, x, y: ty, z, d, k, yaw: Math.atan2(dx, dz), elev: Math.atan2(ty - y, d), wide: Math.atan(r / d) });
     };
-    if (G.range && !G.range.gone) for (const t of G.range.watched()) add(t, t.x, t.men ? t.y + 1 : t.c.y, t.z, t.men ? 1.5 : t.R, 0.7);
-    if (G.thief?.alive) add(G.thief, G.thief.pos.x, G.thief.pos.y + 1, G.thief.pos.z, 1.9, 0.4);
-    // living things move: the aim is slowed less, or it would lag behind them
-    const s = G.spider; if (s?.visible && !["dead", "wait"].includes(s.mode)) add(s, s.pos.x, s.root.position.y, s.pos.z, 3.5, 0.4);
-    if (G.brood) for (const b of G.brood.list) if (!["dead", "flat", "on", "dig"].includes(b.mode)) add(b, b.p.x, b.p.y + 0.4, b.p.z, 0.62 * b.size, 0.4);
+    if (G.range && !G.range.gone) for (const t of G.range.watched()) add(t, t.x, t.men ? t.y + 1 : t.c.y, t.z, t.men ? 1.5 : t.R);
+    const s = G.spider; if (s?.visible && !["dead", "wait"].includes(s.mode)) add(s, s.pos.x, s.root.position.y, s.pos.z, 3.5);
+    if (G.brood) for (const b of G.brood.list) if (!["dead", "flat", "on", "dig"].includes(b.mode)) add(b, b.p.x, b.p.y + 0.4, b.p.z, 0.62 * b.size);
+    if (G.thief?.alive) add(G.thief, G.thief.pos.x, G.thief.pos.y + 1, G.thief.pos.z, 1.9);
   }
   // can it be seen from the tank, over the berms and through the smoke? Looked up four times a second
   _seen(o, pos, y) {
@@ -73,10 +73,11 @@ export class Focus {
     this.v = (this.v - w * q) * ex; this.z = Math.max(0, Math.min(1, this.want + (c + q) * ex));
   }
 
-  // how fast the aim follows the hand (1 = as always): finer on a target that is hard to hit
+  // how fast the aim follows the hand (1 = as always): finer on a target that is hard to hit. The zoom's own share
+  // (1 / mag) and the target's are not added up: the stronger one counts, so it never slows by more than SLOW
   steady(yaw) {
     let f = 1 / this.mag;
-    for (const o of this.list) if (o.k) f = Math.min(f, 1 - o.grip * o.k * (1 - step(0.03, 0.1, Math.max(0, turn(o.yaw - yaw) - o.wide))));
+    for (const o of this.list) if (o.k) f = Math.min(f, 1 - SLOW * o.k * (1 - step(0.03, 0.1, Math.max(0, turn(o.yaw - yaw) - o.wide))));
     return f;
   }
 }

@@ -11,8 +11,7 @@ import { SceneLoader, Texture, Mesh, MeshBuilder, VertexData, VertexBuffer, Stan
 import dropUrl from "./assets/supply-drop.glb?inline";
 import lootUrl from "./assets/supply-loot.glb?inline";
 import picUrl from "./assets/supply.webp?inline";
-import { Posed } from "./debris.js";
-import { projectShadow } from "./camp.js";
+import { Posed, Patch } from "./debris.js";
 import { sunDirection } from "./lighting.js";
 import { inCompound, extraHeight } from "./berms.js";
 import { FULL } from "./weapons.js";
@@ -24,6 +23,8 @@ const DROP_EVERY = 3;                                     // later on, every thi
 const FIRST_AT = 95, LATER_AT = 225;                      // m from the tank. Later ones start out hidden by the dust
 const REACH = 12;                                         // m: close enough to load
 const FALL_FROM = 45, FALL_SPEED = 6.5;                    // m, m/s (a real cargo parachute comes down at 7 to 9; a touch slower, to be seen)
+const SHADE_STEP = 6000;                                  // corners of the shadow worked out per frame: all at once is a visible hitch on a phone
+const LAYER = 0.45;                                       // m: height of the layer of shell crates the others stand on
 const LEFT_BEHIND = 230;                                  // m: driven this far from the first drop = not interested
 
 const LOADS = [ // in this order. group: its crates in the pile, btn: the button whose number goes up
@@ -76,7 +77,18 @@ export class Supply {
     s.diffuseColor = s.specularColor = new Color3(0, 0, 0); s.emissiveColor = new Color3(0.2, 0.17, 0.12); s.disableLighting = true; s.alpha = 0.5; s.zOffset = -2; s.backFaceCulling = false;
     s.stencil.enabled = true; s.stencil.func = 517 /* not equal */; s.stencil.funcRef = 2; s.stencil.opStencilDepthPass = 7681 /* replace */; // overlapping parts of a shadow draw once
     this.files = {};
-    this.ready = Promise.all([["drop", dropUrl], ["loot", lootUrl]].map(async ([k, u]) => { this.files[k] = await open(scene, u); })).catch((e) => { console.error("ammunition crates did not load", e); this.failed = true; });
+    this.ready = Promise.all([["drop", dropUrl], ["loot", lootUrl]].map(async ([k, u]) => { this.files[k] = this._build(await open(scene, u)); })).catch((e) => { console.error("ammunition crates did not load", e); this.failed = true; });
+  }
+
+  // Everything heavy is made once, while loading, and only shown, moved and hidden later: making it in the middle of play stutters
+  _build({ data, groups }) {
+    const mesh = new Mesh("supply", this.scene); data.applyToMesh(mesh, true); mesh.material = this.mat; mesh.isPickable = false; mesh.receiveShadows = true;
+    const shade = new Mesh("supplyShadow", this.scene), d = new VertexData(), out = new Float32Array(data.positions.length); d.positions = out; d.indices = data.indices; d.applyToMesh(shade, true);
+    shade.material = this.shadeMat; shade.isPickable = false;
+    this.mat.forceCompilation(mesh); this.shadeMat.forceCompilation(shade);
+    if (!this.canopy) { this.canopy = this._canopy(); this.canopy.setEnabled(false); }
+    mesh.setEnabled(false); shade.setEnabled(false);
+    return { mesh, posed: new Posed(mesh), shade, out, groups };
   }
 
   // practice is over: the first drop, close by and in view
@@ -112,11 +124,11 @@ export class Supply {
     if (!f) { this.queued = [kind, dist]; return; } // still loading
     this.queued = null; this._remove();
     const y = T.heightAt(at.x, at.z), pitch = -Math.atan2(T.heightAt(at.x, at.z + 1) - T.heightAt(at.x, at.z - 1), 2), roll = Math.atan2(T.heightAt(at.x + 1, at.z) - T.heightAt(at.x - 1, at.z), 2);
-    const mesh = new Mesh("supply", this.scene); f.data.applyToMesh(mesh, true); mesh.material = this.mat; mesh.isPickable = false; mesh.receiveShadows = true;
+    const mesh = f.mesh; mesh.setEnabled(true);
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
-    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: new Posed(mesh), groups: f.groups, taken: false, step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
+    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
     s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo"); if (kind === "drop") this.game.markers?.falling?.(s.marker, true);
-    if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this._canopy(); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
+    if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this.canopy; s.canopy.setEnabled(true); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
     else this._land(s);
     s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; for (const f of this.onSent) f(s);
   }
@@ -125,14 +137,19 @@ export class Supply {
   rob(share = 0.15) {
     const s = this.site; if (!s?.landed || s.taken || s.robbed) return false;
     s.robbed = share; if (this.pending) this.wasRobbed = true;
-    const low = s.kind === "drop" ? s.posed.box(s.groups.shells.start, s.groups.shells.count).h.y * 2 : 0;
     for (const g of ["straps", "bombs", "shells"]) this._show(s, g, 0);
-    if (low) for (const g of ["cans", "tubes"]) s.posed.pose(s.groups[g].start, s.groups[g].count, Matrix.Translation(0, -low, 0)); // they stood on the shell crates
     s.posed.commit(); this._shade(s); return true;
   }
 
   // one part of the pile: 1 = as made, 0 = gone, between = squashed flat
-  _show(s, group, k) { const g = s.groups[group]; if (g) s.posed.pose(g.start, g.count, k ? Matrix.Scaling(1, k, 1) : Matrix.Scaling(0, 0, 0)); }
+  _show(s, group, k) {
+    const g = s.groups[group]; if (!g) return;
+    if (!k) s.gone.add(group);
+    s.posed.pose(g.start, g.count, k ? Matrix.Scaling(1, k, 1) : Matrix.Scaling(0, 0, 0));
+    if (s.kind === "drop" && group === "shells" && !k) for (const q of ["bombs", "cans", "tubes"]) { // they stood on the shells: whatever nobody needed comes down a layer
+      const t = s.groups[q]; if (t && !s.gone.has(q)) s.posed.pose(t.start, t.count, Matrix.Translation(0, -LAYER, 0));
+    }
+  }
 
   // the open parachute, only while it is in the air: a gored dome with its lines
   _canopy() {
@@ -157,19 +174,30 @@ export class Supply {
     s.mesh.position.set(s.x + dx, s.y + s.fall, s.z + dz);
     s.canopy.position.set(s.x + dx + sx * 14, s.y + s.fall + 2.35, s.z + dz + sz * 14); s.canopy.rotation.set(sz, 0, -sx);
     if (s.fall > 0) return;
-    s.fall = undefined; s.canopy.dispose(); s.canopy = null; s.settle = 0;
+    s.fall = undefined; s.canopy.setEnabled(false); s.canopy = null; s.settle = 0;
     const p = new Vector3(s.x, s.y, s.z); this.game.weapons?.dustPuff?.(p, 1.2); this.game.sound?.supplyLand?.(p);
     this._show(s, "chute", 5); s.posed.commit(); this._land(s);
   }
   _land(s) { s.landed = true; if (s.marker) this.game.markers?.falling?.(s.marker, false); this._shade(s); }
-  _shade(s) {
-    s.shade?.dispose();
-    s.shade = projectShadow(this.scene, s.mesh, sunDirection(), this.terrain); if (s.shade) s.shade.material = this.shadeMat;
+  // the pile's shadow on the sand, worked out again a slice per frame; until it is ready the one from before stays
+  _shade(s) { s.shadeAt = 0; }
+  _shadeStep(s) {
+    if (s.shadeAt === undefined || !s.landed) return;
+    const m = s.mesh.computeWorldMatrix(true).m, P = s.posed.livePos, o = s.out, sun = this.sun ||= sunDirection(), at = s.patch.at, end = Math.min(P.length, s.shadeAt + SHADE_STEP * 3);
+    for (let i = s.shadeAt; i < end; i += 3) {
+      const a = P[i], b = P[i + 1], c = P[i + 2], x = a * m[0] + b * m[4] + c * m[8] + m[12], y = a * m[1] + b * m[5] + c * m[9] + m[13], z = a * m[2] + b * m[6] + c * m[10] + m[14];
+      const t = Math.max(0, (y - at(x, z)) / -sun.y), u = x + sun.x * t, w = z + sun.z * t;
+      o[i] = u; o[i + 1] = at(u, w) + 0.02; o[i + 2] = w;
+    }
+    s.shadeAt = end; if (end < P.length) return;
+    s.shadeAt = undefined; s.shade.updateVerticesData("position", o); s.shade.refreshBoundingInfo(); s.shade.setEnabled(true);
   }
   _remove() {
     const s = this.site; if (!s) return; this.site = null; this._glow(null);
     if (s.marker) this.game.markers?.remove(s.marker);
-    s.canopy?.dispose(); s.shade?.dispose(); s.mesh.dispose();
+    s.canopy?.setEnabled(false); s.shade.setEnabled(false); s.mesh.setEnabled(false);
+    for (const g of Object.values(s.groups)) s.posed.pose(g.start, g.count, Matrix.IdentityReadOnly); // whole again for the next time
+    s.posed.commit();
   }
 
   // ---- how much there is of each kind, and putting more in ----
@@ -222,7 +250,7 @@ export class Supply {
       if (s.fall !== undefined) this._fall(s, dt);
       else if (s.settle !== undefined && s.settle < 1.4) { s.settle += dt; this._show(s, "chute", Math.max(1, 1 + 4 * (1 - s.settle / 1.4) ** 2)); if (s.settle >= 1.4) { s.posed.commit(); this._shade(s); } }
       if (s.landed && !s.taken) { if (d < REACH + (s.near ? 3 : 0)) { s.near = true; this._load(s, dt); } else if (s.near) { s.near = false; this._glow(null); } }
-      s.posed.commit();
+      s.posed.commit(); this._shadeStep(s);
       if (this.pending && d > LEFT_BEHIND) this._free();
       if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > 420)) this._remove(); // out of sight in the dust
       if (!s.taken) return;

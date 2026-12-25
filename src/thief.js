@@ -40,7 +40,8 @@ export class Thief {
       const m = this.mat = new StandardMaterial("pickup", scene);
       m.diffuseTexture = f.texture; m.specularColor = new Color3(0.16, 0.15, 0.13); m.specularPower = 40; m.backFaceCulling = false; m.twoSidedLighting = true;
       this._build();
-    }).catch((e) => console.error("the pickup did not load", e));
+      return this.game.supply?.ready;
+    }).then(() => { const f = this.game.supply?.files.drop; if (f) this.load = this._load(f); }).catch((e) => console.error("the pickup did not load", e));
   }
   get alive() { return this.mode === "come" || this.mode === "load" || this.mode === "flee"; }
 
@@ -87,7 +88,7 @@ export class Thief {
   remove() {
     this.trail?.stop(); if (this.trail) { this.trail.disposeOnStop = true; this.trail = null; }
     this.smoke?.stop(); this.flames?.stop(); this.smoke = this.flames = null;
-    this.cargo?.dispose(false, false); this.cargo = null; this._show(false); this.next = null; this.mode = "none"; this.game.sound?.pickupDrive?.(null);
+    this.cargo?.setEnabled(false); this.cargo = null; this._show(false); this.next = null; this.mode = "none"; this.game.sound?.pickupDrive?.(null);
   }
 
   // ---------- driving
@@ -150,16 +151,19 @@ export class Thief {
   // ---------- stealing
   _take() {
     const S = this.game.supply; if (S.site !== this.site || !S.rob(LEAVES)) return false;
-    // the crates that left the pile now stand in the back
-    const f = S.files[this.site.kind], src = f.data, pos = [], nor = [], uv = [], idx = [], map = new Map();
-    for (const g of ["shells", "bombs"]) { const r = f.groups[g]; if (r) for (let i = r.start; i < r.start + r.count; i++) { map.set(i, pos.length / 3); pos.push(src.positions[i * 3], src.positions[i * 3 + 1], src.positions[i * 3 + 2]); nor.push(src.normals[i * 3], src.normals[i * 3 + 1], src.normals[i * 3 + 2]); uv.push(src.uvs[i * 2], src.uvs[i * 2 + 1]); } }
-    for (let i = 0; i < src.indices.length; i += 3) if (map.has(src.indices[i])) idx.push(map.get(src.indices[i]), map.get(src.indices[i + 1]), map.get(src.indices[i + 2]));
-    if (!idx.length) return true;
-    const m = this.cargo = new Mesh("stolen", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.indices = idx; d.applyToMesh(m);
-    m.material = S.mat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true;
+    this.cargo = this.load; this.cargo?.setEnabled(true); return true; // the crates that left the pile now stand in the back
+  }
+  // the crates of a pile that it takes, as a load that fits its bed. Made while loading, like everything heavy
+  _load(f) {
+    const pos = [], nor = [], uv = [], idx = [], map = new Map(), P = f.posed.pos, N = f.posed.nor, U = f.mesh.getVerticesData("uv"), I = f.mesh.getIndices();
+    for (const g of ["shells", "bombs"]) { const r = f.groups[g]; if (r) for (let i = r.start; i < r.start + r.count; i++) { map.set(i, pos.length / 3); pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); uv.push(U[i * 2], U[i * 2 + 1]); } }
+    for (let i = 0; i < I.length; i += 3) if (map.has(I[i])) idx.push(map.get(I[i]), map.get(I[i + 1]), map.get(I[i + 2]));
+    if (!idx.length) return null;
+    const m = new Mesh("stolen", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.indices = idx; d.applyToMesh(m);
+    m.material = this.game.supply.mat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false);
     const b = m.getBoundingInfo().boundingBox, c = b.center, h = b.extendSize, turned = h.x > h.z, k = Math.min(0.62 / (turned ? h.z : h.x), 0.72 / (turned ? h.x : h.z), 0.45 / h.y);
     m.fit = Matrix.Translation(-c.x, -c.y + h.y, -c.z).multiply(Matrix.Scaling(k, k, k)).multiply(Matrix.RotationY(turned ? Math.PI / 2 : 0)).multiply(Matrix.Translation(0, 0.8, -1.35));
-    return true;
+    return m;
   }
   _run(why) {
     if (this.mode === "flee") return; this.mode = "flee"; this.think = 0; this.t0 = this.t;
@@ -209,8 +213,8 @@ export class Thief {
   explode(dir) {
     if (!this.alive) return;
     const W = this.game.weapons, p = this.pos.clone(), M = this.M, v = new Vector3(Math.sin(this.yaw) * this.v, 0, Math.cos(this.yaw) * this.v), r = (a) => (Math.random() * 2 - 1) * a;
-    this.mode = "wreck"; this.awake = true; this.t = 0; this.trail.stop(); this.trail.disposeOnStop = true; this.trail = null; this.cargo?.dispose(false, false); this.cargo = null;
-    this.patch = new Patch(this.terrain, p.x, p.z, 45); this.game.sound?.pickupDrive?.(null); this.game.sound?.fuelBlast?.(p);
+    this.mode = "wreck"; this.awake = true; this.t = 0; this.trail.stop(); this.trail.disposeOnStop = true; this.trail = null; this.cargo?.setEnabled(false); this.cargo = null;
+    this.patch = new Patch(this.terrain, p.x, p.z, 16); this.game.sound?.pickupDrive?.(null); this.game.sound?.fuelBlast?.(p);
     W._explode(p.add(new Vector3(0, 0.3, 0)), true, 0.8); W.dustPuff(p, 1.6); W.shaken(p.add(UP), new Vector3(1.4, 0.8, 2.2), dir);
     this.mesh.unfreezeWorldMatrix(); this.mesh.freezeWorldMatrix(Matrix.Identity());
     const free = (c, h, from, up, out) => { // everything goes up and away from the tank under the bed

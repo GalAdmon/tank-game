@@ -1,8 +1,9 @@
 // The vehicles: the ammunition thief's pickup (thief.js) and the old ones on the target range: real models (see credits.js), prepared offline as wrecks: real size, tyres flat,
 // paint faded and rusted through, poodra lying on everything that faces up. The files hold one mesh per part ("body"
-// first, then bonnet, doors, boot, wheels), nose toward +Z, standing on y = 0; here they are set down on the sand and
+// first, then bonnet, doors, boot, wheels; on the APC hatches, ramp, wheels, lengths of track, and an inside), nose toward +Z, standing on y = 0; here they are set down on the sand and
 // joined into one mesh per vehicle, so a vehicle is one draw call and hulk.js can still throw its parts about.
 import { SceneLoader, Texture, Mesh, VertexData, StandardMaterial, Color3, Matrix, Vector3, VertexBuffer } from "@babylonjs/core";
+import { ROOM } from "./breach.js";
 import m113Url from "./assets/wreck-m113.glb?inline";
 import sedanUrl from "./assets/wreck-sedan.glb?inline";
 import unoUrl from "./assets/wreck-uno.glb?inline";
@@ -32,9 +33,10 @@ export async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, 
   return { parts, texture: new Texture(MODELS[name][1], scene, false, false) };
 }
 
-// the parts joined into one mesh, each moved by M first -> { mesh, parts: [{ name, start, count }] }
-export function join(scene, name, list, M) {
-  const v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = [];
+// the parts joined into one mesh, each moved by M first -> { mesh, parts: [{ name, start, count }], room, bodyI }
+// spare: how many free corners to leave right behind the body, for the holes shells will cut (breach.js)
+export function join(scene, name, list, M, spare = 0) {
+  const v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = []; let room = null;
   for (const p of list) {
     const start = pos.length / 3; parts.push({ name: p.name, start, count: p.pos.length / 3 });
     for (let i = 0; i < p.pos.length; i += 3) {
@@ -43,21 +45,26 @@ export function join(scene, name, list, M) {
     }
     for (const q of p.uv) uv.push(q);
     for (const q of p.idx) idx.push(q + start);
+    if (p === list[0] && spare) {
+      const v0 = pos.length / 3; room = { v: v0, vEnd: v0 + spare };
+      for (let i = 0; i < spare; i++) { pos.push(pos[0], pos[1], pos[2]); nor.push(0, 1, 0); uv.push(0, 0); }
+    }
   }
+  if (room) { room.i = room.iStart = idx.length; room.iEnd = idx.length + spare * 3; for (let i = 0; i < spare * 3; i++) idx.push(0); }
   vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx;
   const mesh = new Mesh(name, scene); vd.applyToMesh(mesh, true); mesh.isPickable = false;
-  return { mesh, parts };
+  return { mesh, parts, room, bodyI: list[0].idx.length };
 }
 
 export async function loadVehicles(scene, terrain, spots) {
   const files = {};
   await Promise.all([...new Set(spots.map((s) => s.model))].map(async (n) => { files[n] = await open(scene, n); }));
   return spots.map((s) => {
-    const f = files[s.model], { mesh, parts } = join(scene, "wreck-" + s.model, f.parts, place(terrain, s));
+    const f = files[s.model], { mesh, parts, room, bodyI } = join(scene, "wreck-" + s.model, f.parts, place(terrain, s), s.kind === "armor" ? ROOM : 0);
     const mat = f.mat ||= new StandardMaterial("wreck-" + s.model, scene);
-    mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 0.6; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
+    mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 1.1; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
     mesh.material = mat;
-    return { mesh, parts };
+    return { mesh, parts, room, bodyI };
   });
 }
 
