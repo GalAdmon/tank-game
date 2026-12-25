@@ -56,6 +56,8 @@ import canvasRecUrl from "./assets/canvas-tear.mp3?inline";
 import clangRecUrl from "./assets/pole-clang.mp3?inline";
 import quakeRecUrl from "./assets/sand-quake.mp3?inline";
 import menuRecUrl from "./assets/menu-click.mp3?inline";
+import ammoBoxUrl from "./assets/ammo-box.mp3?inline"; // a full steel ammunition box set down
+import ammoRattleUrl from "./assets/ammo-rattle.mp3?inline"; // rounds rattling in their box
 import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
@@ -293,7 +295,7 @@ export function initSound(game) {
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
-      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"]]) oneShot(url, key);
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -665,6 +667,14 @@ export function initSound(game) {
   let dryNext = 0;
   api.dry = () => { if (!S?.dryRec || ctx.currentTime < dryNext) return; dryNext = ctx.currentTime + 0.2; play(S.dryRec, { dest: S.weapons, gain: 0.3, rate: 0.9, lowpass: 4500 }); }; // trigger pressed, nothing ready to fire
   api.rack = () => { if (S?.rackRec) play(S.rackRec, { gain: 0.3, rate: rnd(0.8, 0.92), lowpass: 2600, pan: rnd(-0.25, 0.25) }); }; // a round carried from the hull into the ready rack
+  // ammunition coming aboard (supply.js): the box lands on the deck and its rounds rattle; heavier kinds sound lower
+  api.supply = (kind = "mg") => {
+    if (!S) return; const t = ctx.currentTime, r = { mg: 1.15, smoke: 1.3, mortar: 0.9, shells: 0.65 }[kind] || 1;
+    if (S.ammoBox) for (const d of kind === "shells" ? [0, 0.75, 1.45] : [0, 0.6]) play(S.ammoBox, { at: t + d, gain: 0.5, rate: r * rnd(0.95, 1.05), lowpass: 5500, pan: rnd(-0.25, 0.25) });
+    if (S.ammoRattle && kind !== "shells") play(S.ammoRattle, { at: t + 0.12, gain: 0.45, rate: r, lowpass: 7000 });
+  };
+  api.supplyOut = () => { if (S?.canvasRec) play(S.canvasRec, { dest: S.weapons, gain: 0.3, rate: 0.6, send: 0.5, lowpass: 1800 }); }; // the parachute opens, high up
+  api.supplyLand = (p) => { hitAt("thumpRec", p, 1.2, { rate: 0.7, lp: 1200 }); hitAt("ammoBox", p, 0.9, { rate: 0.6, after: 0.04, lp: 2500 }); hitAt("sandRec", p, 0.6, { after: 0.1 }); };
   api.rackDone = () => { if (S?.breechRec) play(S.breechRec, { gain: 0.4, rate: 0.8, lowpass: 3500 }); };
   api.mgHot = () => { // the barrel too hot to go on: it ticks and sizzles
     if (!S?.sizzleRec) return; const t = ctx.currentTime;

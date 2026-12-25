@@ -10,17 +10,20 @@ const G = 9.81;
 const CHARGE = 0.32;          // s of wind-up before the shot
 const SHELL_SPEED = 1150;     // m/s (a little slower than a real round, so the tracer can be seen)
 const RELOAD = 4.5;           // s per round
+// A full load: what the tank starts with and what an ammunition drop fills up to (supply.js). Nothing is kept in reserve.
+// Shells and machine gun: Gal 2026-12-25. Mortar and smoke: our suggestion, not settled yet.
+export const FULL = { shells: 10, mg: 200, mortar: 10, smoke: 2 };
 const READY_ROUNDS = 10;      // rounds in the ready magazine
-const TOTAL_ROUNDS = 30;      // fewer than a real load (48), so finding ammo later matters (Gal 2026-12-21)
+const TOTAL_ROUNDS = FULL.shells; // more than READY_ROUNDS = the rest is stowed in the hull and brought up when the magazine is empty
 const MAG_REFILL = 14;        // s to refill the ready magazine from the hull stowage
 const MG_RATE = 11;           // rounds per second
 const MG_HEAT_TIME = 7;       // s of fire until the barrel overheats
 const MG_COOL_TIME = 4;       // s to cool down once overheated
-export const MG_BELT = 200;   // rounds in a belt (Gal 2026-12-25; may change)
+export const MG_BELT = FULL.mg; // rounds in a belt
 export const MG_BELT_SWAP = 6; // s for the crew to feed in a new belt
-const MG_BELTS = Infinity;    // spare belts carried. No limit until Gal decides on a reserve; a number here is all it takes
+const MG_BELTS = 0;           // spare belts carried
 const MG_SPEED = 820;
-const SMOKE_SALVOS = 3;
+const SMOKE_SALVOS = FULL.smoke;
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze that carries the dust
 
 function glowTexture(scene, name, stops) {

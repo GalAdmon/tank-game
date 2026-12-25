@@ -125,7 +125,8 @@ export class Hud {
     // mortar: hidden until it has been unlocked
     const o = this.btn.btnMortar;
     if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
-    fill(o, mortar.reload > 0, 1 - mortar.reload / MORTAR_RELOAD);
+    fill(o, mortar.reload > 0 || !mortar.bombs, mortar.bombs ? 1 - mortar.reload / MORTAR_RELOAD : 0);
+    this._set("no", o.n, "textContent", String(mortar.bombs));
     fill(this.btn.btnSpin, !spin.ready, spin.loading);
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
@@ -139,6 +140,6 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.belt}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.reload > 0 ? "נטענת" : "מוכנה"}` : ""}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${w.ready + w.stowed} · <b>מקלע</b> ${w.belt}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }

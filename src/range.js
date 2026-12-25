@@ -167,6 +167,7 @@ export class FiringRange {
     return STAGES.every((s) => this._down(s)) || STAGES.every((s) => this.fired.has(s.btn)) ? "learned" : null;
   }
   _of(s) { return this._all().filter((t) => (t.kind || t.label) === s.kind); }
+  _out(s) { const G = this.game; return this.fired.has(s.btn) && !(s.btn === "btnFire" ? G.weapons.ready + G.weapons.stowed : s.btn === "btnMg" ? G.weapons.belt : G.mortar.bombs); } // nothing left to fire: on to the next weapon
   _down(s) { return this._of(s).some((t) => t.hit); }
   // which weapons have been fired so far (a mortar bomb counts when it lands, see onBlast: the hit is worth seeing first)
   _watch(w) {
@@ -182,7 +183,7 @@ export class FiringRange {
     if (!this.hulks.length) return;
     this._watch(G.weapons);
     const over = this._over(tank);
-    if (over) { this.end(); if (over === "learned") G.learn?.say("האימון הושלם! המדבר פתוח בפניכם. שימו לב לחול", 6, 4); return; }
+    if (over) { this.end(); return; } // main.js sends an ammunition drop
     const here = this.here ? inside(AREA, tank) : Math.hypot(tank.x - this.centre.x, tank.z - this.centre.z) < 38;
     if (!here) { // not on the ramps yet: say where they are, once
       if (this.here) { this.here = false; this._cue(null); G.markers?.remove(this.marker); this.marker = null; }
@@ -191,7 +192,7 @@ export class FiringRange {
     }
     if (!this.led || !this.been) { this.led = this.been = true; G.rangeReached?.(); }
     // a target brought down with another weapon is fine, but its own weapon still gets its turn
-    const st = STAGES.find((s) => !this._down(s) || !this.fired.has(s.btn)) || STAGES[STAGES.length - 1];
+    const st = STAGES.find((s) => !this._out(s) && (!this._down(s) || !this.fired.has(s.btn))) || STAGES[STAGES.length - 1];
     if (this.stage && this.stage !== st && this.pause === undefined) { // this weapon is done: a moment to enjoy it, with nothing marked
       this.pause = PRAISE; this._cue(null); G.markers?.remove(this.marker); this.marker = null; this.sayT = 0;
       G.learn?.say("פגיעה! ועכשיו הנשק הבא", PRAISE, 2);
@@ -207,8 +208,6 @@ export class FiringRange {
     }
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(this._line(st), 6, 2);
     if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
-    // the crew never runs dry in the middle of practice: the range hands out shells
-    const w = G.weapons; if (w && w.ready + w.stowed < 2) w.stowed += 10, w.refill ||= w.ready ? 0 : 4;
   }
   // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
   watched() { return this._all().filter((t) => !t.hit || t === this.next || this.t - (t.hitT ??= this.t) < 3.2); }
