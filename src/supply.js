@@ -24,6 +24,7 @@ const DROP_EVERY = 3;                                     // later on, every thi
 const FIRST_AT = 95, LATER_AT = 225;                      // m from the tank. Later ones start out hidden by the dust
 const REACH = 12;                                         // m: close enough to load
 const FALL_FROM = 45, FALL_SPEED = 6.5;                    // m, m/s (a real cargo parachute comes down at 7 to 9; a touch slower, to be seen)
+const LAYER = 0.45;                                       // m: height of the layer of shell crates the others stand on
 const LEFT_BEHIND = 230;                                  // m: driven this far from the first drop = not interested
 
 const LOADS = [ // in this order. group: its crates in the pile, btn: the button whose number goes up
@@ -114,7 +115,7 @@ export class Supply {
     const y = T.heightAt(at.x, at.z), pitch = -Math.atan2(T.heightAt(at.x, at.z + 1) - T.heightAt(at.x, at.z - 1), 2), roll = Math.atan2(T.heightAt(at.x + 1, at.z) - T.heightAt(at.x - 1, at.z), 2);
     const mesh = new Mesh("supply", this.scene); f.data.applyToMesh(mesh, true); mesh.material = this.mat; mesh.isPickable = false; mesh.receiveShadows = true;
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
-    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: new Posed(mesh), groups: f.groups, taken: false, step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
+    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: new Posed(mesh), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
     s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo"); if (kind === "drop") this.game.markers?.falling?.(s.marker, true);
     if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this._canopy(); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
     else this._land(s);
@@ -130,7 +131,14 @@ export class Supply {
   }
 
   // one part of the pile: 1 = as made, 0 = gone, between = squashed flat
-  _show(s, group, k) { const g = s.groups[group]; if (g) s.posed.pose(g.start, g.count, k ? Matrix.Scaling(1, k, 1) : Matrix.Scaling(0, 0, 0)); }
+  _show(s, group, k) {
+    const g = s.groups[group]; if (!g) return;
+    if (!k) s.gone.add(group);
+    s.posed.pose(g.start, g.count, k ? Matrix.Scaling(1, k, 1) : Matrix.Scaling(0, 0, 0));
+    if (s.kind === "drop" && group === "shells" && !k) for (const q of ["bombs", "cans", "tubes"]) { // they stood on the shells: whatever nobody needed comes down a layer
+      const t = s.groups[q]; if (t && !s.gone.has(q)) s.posed.pose(t.start, t.count, Matrix.Translation(0, -LAYER, 0));
+    }
+  }
 
   // the open parachute, only while it is in the air: a gored dome with its lines
   _canopy() {
