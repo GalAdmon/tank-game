@@ -89,7 +89,7 @@ function fadeFarClouds(cam) {
     const e = ps.emitter;
     if (!e || e.x === undefined) continue;
     const d = Math.max(0, Vector3.Distance(cam, e.position ?? e) - 40);
-    const f = Math.exp(-Math.pow(d * 0.0065, 2));
+    const f = Math.exp(-Math.pow((d * 0.0065) / (ps._reach || 1), 2)); // _reach: how much further than usual it can be seen
     ps._fade = f * f;
   }
 }
