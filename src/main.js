@@ -30,6 +30,7 @@ import { Spin } from "./spin.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
 import { Supply } from "./supply.js";
+import { Thief } from "./thief.js";
 import { Halo } from "./halo.js";
 
 const canvas = document.getElementById("game");
@@ -316,6 +317,8 @@ const objectiveA = { x: (RAMPS[0].x + RAMPS[3].x) / 2, z: RAMPS[0].z + 8 };
 function unlockMortar() { if (!mortar.unlocked) { mortar.unlocked = true; if (range.done || range.gone) learn.on("mortar"); } } // on the range the mortar has its own line, when its turn comes
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
+const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races the player to it
+supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
 G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
 G.rangeReached = () => { markers.remove(rangeMark); rangeMark = null; }; // been there: it never calls the player back (Gal 2026-12-25)
 G.rangeDone = () => { G.rangeReached(); unlockMortar(); if (!drilled) supply.first(); };
@@ -374,7 +377,7 @@ scene.onBeforeRenderObservable.add(() => {
     const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
-    { const lose = camp.bump(state) + range.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
+    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
     const solid = () => camp.blocks(state) || supply.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
@@ -486,7 +489,7 @@ scene.onBeforeRenderObservable.add(() => {
   if (!mortar.unlocked && (G.unlockAll || learn.has("mortar") || brood?.waves || (!range.done && range.mortarTurn))) unlockMortar();
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
-  supply.update(dt, state.pos);
+  supply.update(dt, state.pos); thief.update(dt, state.pos);
   markers.update(state.pos);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   const toScreen = (p) => {
@@ -537,7 +540,7 @@ weapons.targets.push(brood);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
-  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range"; supply.clear(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = true; mortar.unlocked = true; drilled = kind !== "range"; supply.clear(); thief.remove(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
@@ -552,6 +555,7 @@ G.practice = (kind) => {
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand
   if (kind === "brood") brood.wait = 1.5;
+  if (kind === "thief") { thief.without = 9; supply._send("drop", 110); learn.say("תחמושת מוצנחת בדרך. סעו לסימון", 5, 2); }
 };
 initSound(window.__game);
 initRadio(window.__game);

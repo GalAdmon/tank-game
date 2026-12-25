@@ -1,4 +1,4 @@
-// The old vehicles on the target range: real models (see credits.js), prepared offline as wrecks: real size, tyres flat,
+// The vehicles: the ammunition thief's pickup (thief.js) and the old ones on the target range: real models (see credits.js), prepared offline as wrecks: real size, tyres flat,
 // paint faded and rusted through, poodra lying on everything that faces up. The files hold one mesh per part ("body"
 // first, then bonnet, doors, boot, wheels), nose toward +Z, standing on y = 0; here they are set down on the sand and
 // joined into one mesh per vehicle, so a vehicle is one draw call and hulk.js can still throw its parts about.
@@ -9,10 +9,12 @@ import unoUrl from "./assets/wreck-uno.glb?inline";
 import m113Pic from "./assets/wreck-m113.webp?inline";
 import sedanPic from "./assets/wreck-sedan.webp?inline";
 import unoPic from "./assets/wreck-uno.webp?inline";
+import pickupUrl from "./assets/pickup.glb?inline";
+import pickupPic from "./assets/pickup.webp?inline";
 
-const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic] };
+const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic] };
 
-async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
+export async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
   const res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + MODELS[name][0].split(",")[1], scene, null, ".glb");
   const parts = [], v = new Vector3();
   for (const m of res.meshes) {
@@ -30,22 +32,28 @@ async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
   return { parts, texture: new Texture(MODELS[name][1], scene, false, false) };
 }
 
+// the parts joined into one mesh, each moved by M first -> { mesh, parts: [{ name, start, count }] }
+export function join(scene, name, list, M) {
+  const v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = [];
+  for (const p of list) {
+    const start = pos.length / 3; parts.push({ name: p.name, start, count: p.pos.length / 3 });
+    for (let i = 0; i < p.pos.length; i += 3) {
+      Vector3.TransformCoordinatesFromFloatsToRef(p.pos[i], p.pos[i + 1], p.pos[i + 2], M, v); pos.push(v.x, v.y, v.z);
+      Vector3.TransformNormalFromFloatsToRef(p.nor[i], p.nor[i + 1], p.nor[i + 2], M, v); nor.push(v.x, v.y, v.z);
+    }
+    for (const q of p.uv) uv.push(q);
+    for (const q of p.idx) idx.push(q + start);
+  }
+  vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx;
+  const mesh = new Mesh(name, scene); vd.applyToMesh(mesh, true); mesh.isPickable = false;
+  return { mesh, parts };
+}
+
 export async function loadVehicles(scene, terrain, spots) {
   const files = {};
   await Promise.all([...new Set(spots.map((s) => s.model))].map(async (n) => { files[n] = await open(scene, n); }));
   return spots.map((s) => {
-    const f = files[s.model], M = place(terrain, s), v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = [];
-    for (const p of f.parts) {
-      const start = pos.length / 3; parts.push({ name: p.name, start, count: p.pos.length / 3 });
-      for (let i = 0; i < p.pos.length; i += 3) {
-        Vector3.TransformCoordinatesFromFloatsToRef(p.pos[i], p.pos[i + 1], p.pos[i + 2], M, v); pos.push(v.x, v.y, v.z);
-        Vector3.TransformNormalFromFloatsToRef(p.nor[i], p.nor[i + 1], p.nor[i + 2], M, v); nor.push(v.x, v.y, v.z);
-      }
-      for (const q of p.uv) uv.push(q);
-      for (const q of p.idx) idx.push(q + start);
-    }
-    vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx;
-    const mesh = new Mesh("wreck-" + s.model, scene); vd.applyToMesh(mesh, true); mesh.isPickable = false;
+    const f = files[s.model], { mesh, parts } = join(scene, "wreck-" + s.model, f.parts, place(terrain, s));
     const mat = f.mat ||= new StandardMaterial("wreck-" + s.model, scene);
     mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 0.6; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
     mesh.material = mat;
@@ -54,7 +62,7 @@ export async function loadVehicles(scene, terrain, spots) {
 }
 
 // standing on the sand and leaning with it
-function place(terrain, s) {
+export function place(terrain, s) {
   const c = Math.cos(s.yaw), n = Math.sin(s.yaw), h = (l, w) => terrain.heightAt(s.x + n * l + c * w, s.z + c * l - n * w), a = 1.7, b = 0.9;
   const pitch = -Math.atan2((h(a, 0) - h(-a, 0)) / 2, a), roll = Math.atan2((h(0, b) - h(0, -b)) / 2, b);
   return Matrix.RotationYawPitchRoll(s.yaw, pitch, roll + (s.lean || 0)).multiply(Matrix.Translation(s.x, h(0, 0) - (s.sink || 0.03), s.z));

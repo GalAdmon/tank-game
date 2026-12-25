@@ -33,6 +33,7 @@ export class Focus {
       if (k > 0.01) out.push({ key, x, y: ty, z, d, k, grip, yaw: Math.atan2(dx, dz), elev: Math.atan2(ty - y, d), wide: Math.atan(r / d) });
     };
     if (G.range && !G.range.gone) for (const t of G.range.watched()) add(t, t.x, t.men ? t.y + 1 : t.c.y, t.z, t.men ? 1.5 : t.R, 0.7);
+    if (G.thief?.alive) add(G.thief, G.thief.pos.x, G.thief.pos.y + 1, G.thief.pos.z, 1.9, 0.4);
     // living things move: the aim is slowed less, or it would lag behind them
     const s = G.spider; if (s?.visible && !["dead", "wait"].includes(s.mode)) add(s, s.pos.x, s.root.position.y, s.pos.z, 3.5, 0.4);
     if (G.brood) for (const b of G.brood.list) if (!["dead", "flat", "on", "dig"].includes(b.mode)) add(b, b.p.x, b.p.y + 0.4, b.p.z, 0.62 * b.size, 0.4);

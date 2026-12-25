@@ -85,6 +85,11 @@ export const SOUNDS = [
     { id: "gnaw", name: "כרסום", what: "עכבישון על הטנק נוגס בפלדה", play: (s) => s.gnaw() },
     { id: "broodDie", name: "מות עכבישון", what: "נורה או נדרס", play: (s, at) => s.broodDie(at) },
   ] },
+  { group: "הטנדר שגונב תחמושת", list: [
+    { id: "pickupEscape", name: "טנדר בורח", what: "כשהוא נבהל או אחרי שגנב. המנוע והנסיעה נשמעים רק במשחק", fresh: true, play: (s, at) => s.pickupEscape(at) },
+    { id: "pickupSkid", name: "החלקה על חצץ", what: "כשהוא עוצר ליד התחמושת או מזנק", fresh: true, play: (s, at) => s.pickupSkid(at) },
+    { id: "fuelBlast", name: "פיצוץ דלק", what: "הטנדר מתפוצץ", fresh: true, play: (s, at) => s.fuelBlast(at) },
+  ] },
   { group: "דברים שנשברים", list: [
     { id: "woodSnap", name: "עץ נשבר", what: "עמוד עץ או דגל מטווח נדרס", fresh: true, play: (s, at) => s.woodSnap(at) },
     { id: "poleClang", name: "עמוד פלדה נופל", what: "תורן הדגל ליד השער נשבר", fresh: true, play: (s, at) => s.poleClang(at) },
@@ -100,7 +105,7 @@ export const SOUNDS = [
 ];
 
 // methods of game.sound that are not sounds
-const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "engineStart"]);
+const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "engineStart", "pickupDrive"]);
 
 // the list, plus whatever the game can play that nobody has described yet
 export function allSounds(sound) {
