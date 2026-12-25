@@ -20,7 +20,7 @@ const SCARE = 42;                        // m: the tank this close and it runs
 const NERVE = 3, BLOWS = 22;             // machine-gun hits until it runs, and until it blows up
 const NEAR_MISS = 15, DIRECT = 4;        // m from a burst: frightened, and destroyed
 const GONE = 270;                        // m: lost in the dust
-const AXLE = [1.534, -1.13], TRACK = 0.764, WHEEL = 0.339; // where the wheels are, and how big
+const AXLE = [1.534, -1.13], TRACK = 0.642, WHEEL = 0.339; // where the wheels are, and how big
 
 const TAU = Math.PI * 2, UP = new Vector3(0, 1, 0);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -212,7 +212,7 @@ export class Thief {
     };
     for (const b of this.bits) b.chunk = b.name === "body" ? free(b.box.c, b.box.h, M, 5.2, 0) : free(b.box.c, b.box.h, M, 8 + Math.random() * 8, 4 + Math.random() * 6);
     const body = this.bits[0].chunk; body.w.set(r(1.6), r(1), (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random())); body.bounce = 0.12;
-    this.rolls.forEach((w, i) => { const from = Matrix.FromArray(this.wheelBuf, i * 16); w.chunk = free(Vector3.Zero(), new Vector3(0.187, WHEEL * 0.8, WHEEL * 0.8), from, 6 + Math.random() * 9, 6 + Math.random() * 7); });
+    this.rolls.forEach((w, i) => { const from = Matrix.FromArray(this.wheelBuf, i * 16); w.chunk = free(Vector3.Zero(), new Vector3(0.3, WHEEL * 0.8, WHEEL * 0.8), from, 6 + Math.random() * 9, 6 + Math.random() * 7); });
     this.mat.diffuseColor = new Color3(0.36, 0.32, 0.28); this.mat.emissiveColor = new Color3(0.075, 0.066, 0.056); // scorched
     this._fireball(p, v); this._burn();
     say(this.game, this.site.robbed ? "פגיעה! התחמושת שגנב התפוצצה איתו" : "פגיעה! התחמושת שלכם");
