@@ -610,6 +610,24 @@ export class Weapons {
     ps.manualEmitCount = Math.round(46 * Q.particles); ps.disposeOnStop = true; ps.targetStopDuration = 0.3; ps.start();
   }
 
+  // a shell went into a closed hull: years of dust blown out of the roof (high enough to see from the firing ramps) and
+  // back out of the hole, then a
+  // column that keeps rising until the smoke of the player's own gun has cleared: that is when they look for the hit
+  blownOpen(roof, hole, n) {
+    const go = (at, a, b, count, size, life, stop, rate) => {
+      const ps = smokePS("blownOpen", count + 40, this.scene); ps.emitter = at.clone(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5);
+      ps.direction1 = a; ps.direction2 = b; ps.minEmitPower = 0.4; ps.maxEmitPower = 1.1;
+      ps.addColorGradient(0, new Color4(0.76, 0.67, 0.53, 0.9)); ps.addColorGradient(0.35, new Color4(0.9, 0.81, 0.67, 0.65)); ps.addColorGradient(1, new Color4(1.16, 1.1, 0.98, 0));
+      ps.addSizeGradient(0, size * 0.25); ps.addSizeGradient(1, size); ps.minLifeTime = life * 0.5; ps.maxLifeTime = life; ps.addDragGradient(0, 0.15); ps.addDragGradient(1, 0.95);
+      ps.gravity = new Vector3(WIND.x, -0.3, WIND.z); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.disposeOnStop = true; ps.targetStopDuration = stop;
+      if (rate) ps.emitRate = rate * Q.particles; else ps.manualEmitCount = Math.round(count * Q.particles);
+      ps.start();
+    };
+    go(roof, new Vector3(-2.5, 9, -2.5), new Vector3(2.5, 18, 2.5), 75, 6.5, 4, 0.4);
+    go(hole, n.scale(3).add(new Vector3(-1.5, -0.5, -1.5)), n.scale(10).add(new Vector3(1.5, 2.5, 1.5)), 30, 2.6, 2, 0.3);
+    go(roof, new Vector3(-0.5, 2.5, -0.5), new Vector3(0.5, 5, 0.5), 60, 4.5, 4, 14, 11);
+  }
+
   // something the size of a house breaks out of the ground: a wide curtain of powder and grains thrown up, and a hollow left
   // (k < 1: a mortar bomb inside a dug position: narrower, but as high)
   sandHeave(p, k = 1) {

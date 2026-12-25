@@ -57,7 +57,7 @@ export class FiringRange {
     this._holes(scene);
     this.ready = loadVehicles(scene, terrain, SPOTS).then((list) => {
       if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
-      this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i]); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
+      this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i], v); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
     }).catch((e) => { console.error("range vehicles did not load", e); });
   }
 
@@ -91,7 +91,7 @@ export class FiringRange {
       const t = new DynamicTexture(name, { width: W, height: H }, scene, true), c = t.getContext(); c.clearRect(0, 0, W, H);
       const blob = (r0, col, jag, sy = 1) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, q = r0 * (1 + jag * Math.sin(i * 2.4) * Math.cos(i * 5.1)); c.lineTo(W / 2 + Math.cos(a) * q, H / 2 + Math.sin(a) * q * sy); } c.fill(); };
       draw(blob, c); t.update(); t.hasAlpha = true;
-      const m = new StandardMaterial(name, scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.transparencyMode = 1; m.alphaCutOff = 0.4; m.specularColor = new Color3(0.15, 0.15, 0.15); m.backFaceCulling = false; m.twoSidedLighting = true; m.zOffset = -2; m.emissiveColor = new Color3(0.2, 0.19, 0.17);
+      const m = new StandardMaterial(name, scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.transparencyMode = 1; m.alphaCutOff = 0.4; m.specularColor = new Color3(0.15, 0.15, 0.15); m.backFaceCulling = false; m.twoSidedLighting = true; m.zOffset = -0.4; m.emissiveColor = new Color3(0.2, 0.19, 0.17);
       const mesh = MeshBuilder.CreatePlane(name, { size: 1 }, scene); mesh.material = m; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true;
       const buf = new Float32Array(16 * 160); mesh.thinInstanceSetBuffer("matrix", buf, 16, false); mesh.thinInstanceCount = 0; mesh.setEnabled(false); this.parts.push(mesh);
       return { mesh, buf, n: 0 };

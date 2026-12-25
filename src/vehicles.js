@@ -1,8 +1,9 @@
 // The old vehicles on the target range: real models (see credits.js), prepared offline as wrecks: real size, tyres flat,
 // paint faded and rusted through, poodra lying on everything that faces up. The files hold one mesh per part ("body"
-// first, then bonnet, doors, boot, wheels), nose toward +Z, standing on y = 0; here they are set down on the sand and
+// first, then bonnet, doors, boot, wheels; on the APC hatches, ramp, wheels, lengths of track, and an inside), nose toward +Z, standing on y = 0; here they are set down on the sand and
 // joined into one mesh per vehicle, so a vehicle is one draw call and hulk.js can still throw its parts about.
 import { SceneLoader, Texture, Mesh, VertexData, StandardMaterial, Color3, Matrix, Vector3, VertexBuffer } from "@babylonjs/core";
+import { ROOM } from "./breach.js";
 import m113Url from "./assets/wreck-m113.glb?inline";
 import sedanUrl from "./assets/wreck-sedan.glb?inline";
 import unoUrl from "./assets/wreck-uno.glb?inline";
@@ -34,7 +35,7 @@ export async function loadVehicles(scene, terrain, spots) {
   const files = {};
   await Promise.all([...new Set(spots.map((s) => s.model))].map(async (n) => { files[n] = await open(scene, n); }));
   return spots.map((s) => {
-    const f = files[s.model], M = place(terrain, s), v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = [];
+    const f = files[s.model], M = place(terrain, s), v = new Vector3(), vd = new VertexData(), pos = [], nor = [], uv = [], idx = [], parts = []; let room = null;
     for (const p of f.parts) {
       const start = pos.length / 3; parts.push({ name: p.name, start, count: p.pos.length / 3 });
       for (let i = 0; i < p.pos.length; i += 3) {
@@ -43,13 +44,19 @@ export async function loadVehicles(scene, terrain, spots) {
       }
       for (const q of p.uv) uv.push(q);
       for (const q of p.idx) idx.push(q + start);
+      if (p === f.parts[0] && s.kind === "armor") { // free corners right behind the body, for the holes shells will cut (breach.js)
+        const v0 = pos.length / 3; room = { v: v0, vEnd: v0 + ROOM };
+        for (let i = 0; i < ROOM; i++) { pos.push(pos[0], pos[1], pos[2]); nor.push(0, 1, 0); uv.push(0, 0); }
+      }
     }
+    const bodyI = f.parts[0].idx.length;
+    if (room) { room.i = room.iStart = idx.length; room.iEnd = idx.length + ROOM * 3; for (let i = 0; i < ROOM * 3; i++) idx.push(0); }
     vd.positions = pos; vd.normals = nor; vd.uvs = uv; vd.indices = idx;
     const mesh = new Mesh("wreck-" + s.model, scene); vd.applyToMesh(mesh, true); mesh.isPickable = false;
     const mat = f.mat ||= new StandardMaterial("wreck-" + s.model, scene);
-    mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 0.6; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
+    mat.diffuseTexture = f.texture; const e = s.kind === "soft" ? 1 : 1.1; mat.emissiveColor = new Color3(0.2 * e, 0.185 * e, 0.155 * e); mat.specularColor = new Color3(0.09, 0.085, 0.075); mat.specularPower = 22; mat.backFaceCulling = false; mat.twoSidedLighting = true;
     mesh.material = mat;
-    return { mesh, parts };
+    return { mesh, parts, room, bodyI };
   });
 }
 
