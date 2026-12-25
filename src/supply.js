@@ -125,7 +125,9 @@ export class Supply {
   rob(share = 0.15) {
     const s = this.site; if (!s?.landed || s.taken || s.robbed) return false;
     s.robbed = share; if (this.pending) this.wasRobbed = true;
+    const low = s.kind === "drop" ? s.posed.box(s.groups.shells.start, s.groups.shells.count).h.y * 2 : 0;
     for (const g of ["straps", "bombs", "shells"]) this._show(s, g, 0);
+    if (low) for (const g of ["cans", "tubes"]) s.posed.pose(s.groups[g].start, s.groups[g].count, Matrix.Translation(0, -low, 0)); // they stood on the shell crates
     s.posed.commit(); this._shade(s); return true;
   }
 

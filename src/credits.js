@@ -296,7 +296,7 @@ export const CREDITS = [
     source: "https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks",
     license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     why: "CC0 doesn't require credit, but we give it anyway (good practice).",
-    changes: "Made smaller and converted to WebP.",
+    changes: "Made smaller, rows reordered, converted to WebP.",
   },
   {
     what: "Pickup sounds: engine, dirt road, getaway, skid, fuel explosion",

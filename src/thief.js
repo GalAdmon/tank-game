@@ -109,7 +109,7 @@ export class Thief {
     const p = this.pos, bump = this.v * 0.0011, t = this.t; // light springs on ripples
     const G = place(this.terrain, { x: p.x, z: p.z, yaw: this.yaw, sink: 0.05 });
     this.M = Matrix.RotationYawPitchRoll(0, this.dive + Math.sin(t * 11.3) * bump, this.lean + Math.sin(t * 8.1 + 1) * bump).multiply(Matrix.Translation(0, Math.sin(t * 13.7) * bump * 1.3, 0)).multiply(G);
-    p.y = this.terrain.heightAt(p.x, p.z); this.M.invertToRef(this.inv); this.mesh.freezeWorldMatrix(this.M);
+    p.y = this.terrain.heightAt(p.x, p.z); this.M.invertToRef(this.inv); this.mesh.freezeWorldMatrix(this.M.clone()); // a copy: the mesh writes into the one it is given
     this.rolls.forEach((w, i) => Matrix.RotationY(w.side < 0 ? Math.PI : 0).multiply(Matrix.RotationX(this.roll)).multiply(Matrix.RotationY(w.front ? this.steer : 0)).multiply(Matrix.Translation(w.side * TRACK, WHEEL, w.z)).multiply(G).copyToArray(this.wheelBuf, i * 16));
     this.wheels.thinInstanceBufferUpdated("matrix");
     const h = (dx, dz) => this.terrain.heightAt(p.x + dx, p.z + dz);
@@ -218,6 +218,7 @@ export class Thief {
     say(this.game, this.site.robbed ? "פגיעה! התחמושת שגנב התפוצצה איתו" : "פגיעה! התחמושת שלכם");
   }
   // Unity Labs' pictures of a fuel explosion (CC0), each played once from flash to black smoke
+  // (the rows of the file are in reverse order: the engine reads them from the bottom up)
   _fireball(p, v) {
     const ps = new ParticleSystem("fuelBall", 8, this.scene, null, true); ps.particleTexture = this.fire; keepTexture(ps);
     ps.spriteCellWidth = ps.spriteCellHeight = 256; ps.startSpriteCellID = 0; ps.endSpriteCellID = 24; ps.spriteCellLoop = false; ps.spriteCellChangeSpeed = 1;
