@@ -1,0 +1,249 @@
+// Anti-tank teams (Gal 2026-12-26): militia soldiers, one or two of them with an RPG, instead of the giant spider's spit.
+// They give the player something to use the Trophy ("Meil Ruach") on.
+//
+// How a team fights: it comes running out of the haze to a group of low sand heaps (mounds.js) and spreads out, one man
+// behind each. The man with the launcher stands up, aims for a few seconds (that is the alarm with the Trophy button),
+// fires, drops back behind the sand to reload and often changes place. The riflemen pop up for short bursts. Their bullets
+// do nothing to a tank, but they give the team away.
+//
+// The real thing: an RPG-7 grenade leaves the tube on a small charge at about 115 m/s, a rocket motor lights some 10 m on,
+// and the blue-grey smoke and the dust kicked up behind the man show at once where he is. Ours is a little slower, so there
+// is time to see it come.
+import { Vector3, Color3, Color4, Matrix, Quaternion, Mesh, MeshBuilder, StandardMaterial, ParticleSystem, VertexBuffer } from "@babylonjs/core";
+import { groupsNear } from "./mounds.js";
+import { inCompound } from "./berms.js";
+import { smokeBetween } from "./spider.js";
+import { smokePS } from "./weapons.js";
+import { PACE, RPG_LOOKS, RIFLE_LOOKS } from "./soldiers.js";
+import { Q } from "./quality.js";
+
+// ---- numbers to play with ----
+const NEAR = 38, FAR = 98;           // m: how far from the tank they choose their heaps
+const COME = 42;                     // m beyond the heaps: where they come from
+const RUN = 5.4;                     // m/s, running for cover
+const ROCKET = 80;                   // m/s
+const AIM = [3.2, 2.1];              // s of aiming before a shot: until the player has used the Trophy once, and after
+const LOAD = [6, 9];                 // s behind cover between two rockets
+const REACH = 125;                   // m: further than this nobody shoots
+const LOST = 155;                    // m: the tank has left them behind
+export const SLOW = 7;               // s the turret turns slowly after a hit
+const TEAMS = [[1, 2], [1, 2], [2, 2], [2, 3]]; // [launchers, rifles] in the first team, the second, and so on
+
+const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const deal = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+
+export class Squad {
+  constructor(scene, terrain, weapons, game) {
+    Object.assign(this, { scene, terrain, weapons, game });
+    this.men = []; this.rockets = []; this.slow = 0; this.count = 0; this.due = false; this.wait = 0; this.tried = 0; this.drill = false; this.on = false;
+    this._build();
+  }
+  // the next giant spider waits while a team is fighting, or about to come
+  get busy() { return this.on || (this.due && this.tried < 20); }
+  get gunner() { return this.men.find((m) => m.u.rpg && !m.u.down) || null; }
+  clear() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.rockets.length = 0; this.on = this.due = this.drill = false; this.slow = 0; this._point(false); }
+  // a giant spider has died: once its young are dealt with, a team comes
+  next() { if (!this.on) { this.due = true; this.wait = 6; this.tried = 0; } }
+
+  // ---------- arriving
+  _start() {
+    const st = this.game.state, S = this.game.soldiers; if (!S.lods) return false;
+    const dir = st.heading + (st.speed < -1 ? Math.PI : 0);
+    const place = groupsNear(st.pos.x, st.pos.z, FAR).map((g) => {
+      const dx = g.x - st.pos.x, dz = g.z - st.pos.z, d = Math.hypot(dx, dz), off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
+      return { g, d, cost: off * 40 + Math.abs(d - 54) }; // ahead of the tank if possible, at a good shooting distance
+    }).filter((o) => o.d > NEAR && !inCompound(o.g.x, o.g.z, 30)).sort((a, b) => a.cost - b.cost)[0];
+    if (!place) return false;
+    for (const m of this.men) S.remove(m.u); this.men.length = 0;
+    const { g, d } = place, ux = (g.x - st.pos.x) / d, uz = (g.z - st.pos.z) / d, [rpg, rifles] = TEAMS[Math.min(this.count, TEAMS.length - 1)];
+    const looks = [...deal(RPG_LOOKS).slice(0, rpg), ...deal(RIFLE_LOOKS).slice(0, rifles)], heaps = deal([0, 1, 2, 3]);
+    looks.forEach((look, i) => {
+      const side = (i - (looks.length - 1) / 2) * 6 + rnd(-1.5, 1.5), back = COME + rnd(-6, 6);
+      const u = S.add(g.x + ux * back - uz * side, g.z + uz * back + ux * side, Math.atan2(-ux, -uz), "run", { look, rpg: i < rpg }); if (!u) return;
+      this.men.push({ u, g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "go", t: 0, left: 0, first: true });
+    });
+    this.on = true; this.due = false; this.left = 0; this.count++;
+    this.game.learn?.on("squad"); this._point(this.count === 1 || this.drill);
+    return true;
+  }
+  _point(on) { // the green arrow shows the first launcher there is
+    if (on === !!this.pointing) return; this.pointing = on;
+    const at = new Vector3(); this.game.pointer?.aim(on ? () => { const u = this.gunner?.u; if (u) at.set(u.x, u.y + 2.1, u.z); return at; } : null);
+  }
+
+  // behind his heap, seen from the tank
+  _spot(m) {
+    const h = m.g.list[m.heap], st = this.game.state, dx = h.x - st.pos.x, dz = h.z - st.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    const a = (ux * h.c + uz * h.s) / h.a, b = (uz * h.c - ux * h.s) / h.b, r = 0.86 / Math.hypot(a, b); // to just inside its far foot
+    return { x: h.x + ux * r - uz * m.aside, z: h.z + uz * r + ux * m.aside };
+  }
+  _go(m, mode, left = 0) { m.mode = mode; m.t = 0; m.left = left; }
+  _clip(m, want) { // on the way up, on the way down or flinching: let him finish
+    const u = m.u; if (u.clip === want || (["rise", "duck", "hit"].includes(u.clip) && u.then)) return;
+    this.game.soldiers.play(u, want);
+  }
+
+  // ---------- one man
+  _man(m, dt, st, safe) {
+    const u = m.u, S = this.game.soldiers; m.t += dt; m.left -= dt;
+    const dx = st.pos.x - u.x, dz = st.pos.z - u.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
+    const turn = (to, rate) => { const e = wrap(to - u.yaw); u.yaw += Math.sign(e) * Math.min(Math.abs(e), rate * dt); };
+    const run = (to) => { turn(to, 5); u.rush = RUN / (PACE.run * u.speed * u.tall); u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; this._clip(m, "run"); };
+    if (m.mode !== "go" && m.mode !== "flee") u.rush = 1;
+    if (dist < 22 && m.mode !== "flee") { if (m.mode === "aim") this.game.trophy.unlock(m); this._go(m, "flee"); }
+    switch (m.mode) {
+      case "go": {
+        const s = this._spot(m), ex = s.x - u.x, ez = s.z - u.z, d = Math.hypot(ex, ez);
+        if (d < 0.35 || (d < 0.9 && m.near !== undefined && d > m.near)) { m.near = undefined; S.play(u, "duck", "crouch"); this._go(m, "cover", m.first ? rnd(1.5, 2.5) : u.rpg ? rnd(2.5, 5) : rnd(1, 4)); m.first = false; if (u.rpg && !u.loaded) m.left = Math.max(m.left, 4); break; }
+        m.near = d; run(Math.atan2(ex, ez)); break;
+      }
+      case "cover": {
+        turn(face, 3); this._clip(m, "crouch");
+        if (u.rpg && !u.loaded && m.t > 3.5) { u.loaded = true; }
+        const s = this._spot(m); if (Math.hypot(s.x - u.x, s.z - u.z) > 2.2) { this._go(m, "go"); break; } // the tank has come round: so does he
+        if (m.left > 0 || safe || dist > REACH || smokeBetween(this.weapons, u, st.pos)) break;
+        if (u.rpg && (!u.loaded || this.game.trophy.lock)) break; // one launcher at a time
+        S.play(u, "rise", "aim"); this._go(m, "aim");
+        if (u.rpg) { m.left = AIM[this.game.learn?.has("trophy") ? 1 : 0]; this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); this.game.learn?.on("rpg"); } else { m.left = rnd(0.7, 1.6); m.bursts = 1 + (Math.random() * 3 | 0); }
+        break;
+      }
+      case "aim": {
+        turn(face, 2.5);
+        if (u.clip === "hit" || safe || smokeBetween(this.weapons, u, st.pos)) { this.game.trophy.unlock(m); this._down(m, rnd(2, 4)); break; } // shaken by something landing close, or he cannot see the tank
+        this._clip(m, "aim");
+        if (m.left > 0) break;
+        S.play(u, "shoot"); this._go(m, "shoot", u.rpg ? 0.65 : 0.72); m.shots = 0; if (u.rpg) this._launch(m, st);
+        break;
+      }
+      case "shoot":
+        if (!u.rpg) { while (m.shots < 3 && m.t > 0.034 + m.shots * 0.1) { m.shots++; this._bullet(u, st); } }
+        if (m.left > 0) break;
+        if (!u.rpg && --m.bursts > 0) { S.play(u, "aim"); this._go(m, "aim", rnd(0.3, 0.9)); break; }
+        this._down(m, u.rpg ? rnd(...LOAD) : rnd(3, 7)); if (Math.random() < (u.rpg ? 0.6 : 0.3)) m.move = true;
+        break;
+      case "flee": // the tank is on top of him: away, and back behind a heap once there is room
+        run(face + Math.PI + 0.35 * Math.sin(m.t * 1.7)); if (dist > 48 && !this.gone) { this._go(m, "go"); }
+        break;
+    }
+    if (m.mode === "cover" && m.move && m.t > 0.8) { // to another heap, if there is a free one
+      m.move = false; const free = [0, 1, 2, 3].filter((i) => !this.men.some((o) => !o.u.down && o.heap === i)); if (free.length) { m.heap = free[Math.random() * free.length | 0]; m.aside = 0; this._go(m, "go"); }
+    }
+  }
+  _down(m, left) { this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover", left); }
+
+  _bullet(u, st) {
+    const s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, at = new Vector3(u.x + s * 0.85 - c * 0.12, u.y + 1.45 * k, u.z + c * 0.85 + s * 0.12);
+    this.weapons._pooledFlash(at, 0.7, 0.05, 4); this.game.sound?.rifle?.(at);
+    if (Math.random() < 0.35) { // rings off the armour
+      const h = st.heading, a = rnd(-2.5, 2.5), side = -Math.sign(wrap(Math.atan2(u.x - st.pos.x, u.z - st.pos.z) - h)) || 1, p = new Vector3(st.pos.x + Math.sin(h) * a - Math.cos(h) * 1.8 * side, st.y + rnd(1, 2), st.pos.z + Math.cos(h) * a + Math.sin(h) * 1.8 * side);
+      this.weapons.sparks(p, new Vector3(-s, 0.4, -c), 0.12); this.game.sound?.plink?.(p);
+    }
+  }
+
+  // ---------- the rocket
+  _launch(m, st) {
+    const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, from = new Vector3(u.x + s * 0.8, u.y + 1.55 * k, u.z + c * 0.8);
+    const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = 0.6 * T * st.speed; // he aims a little ahead, not enough for a fast tank
+    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-0.8, 0.8), st.y + rnd(1.3, 2), st.pos.z + Math.cos(st.heading) * lead + rnd(-0.8, 0.8));
+    const dir = to.subtract(from).normalize();
+    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false;
+    this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
+    // the backblast: a grey-blue jet out of the rear of the tube, and the sand it lifts behind him
+    const puff = (name, at, n, d1, d2, s0, s1, life, c0) => {
+      const p = smokePS(name, n, this.scene); p.emitter = at; p.minEmitBox = new Vector3(-0.2, -0.1, -0.2); p.maxEmitBox = new Vector3(0.2, 0.2, 0.2); p.direction1 = d1; p.direction2 = d2; p.minEmitPower = 0.5; p.maxEmitPower = 1;
+      p.addColorGradient(0, c0); p.addColorGradient(1, new Color4(1.05, 1, 0.92, 0)); p.addSizeGradient(0, s0); p.addSizeGradient(1, s1); p.minLifeTime = life * 0.5; p.maxLifeTime = life; p.addDragGradient(0, 0.5); p.addDragGradient(1, 0.96);
+      p.gravity = new Vector3(0.7, 0.15, 0.3); p.manualEmitCount = Math.round(n * Math.max(0.5, Q.particles)); p.targetStopDuration = 0.1; p.disposeOnStop = true; p.blendMode = ParticleSystem.BLENDMODE_STANDARD; p.start();
+    };
+    const b = dir.scale(-1), r = (a, w) => new Vector3(b.x * a - w, -0.6, b.z * a - w), q = (a, w) => new Vector3(b.x * a + w, 1.6, b.z * a + w);
+    puff("rpgJet", from.add(b.scale(1.7)), 22, r(9, 1.2), q(20, 1.2), 0.8, 5, 3.6, new Color4(1.36, 1.36, 1.38, 0.8));
+    puff("rpgDust", new Vector3(u.x - s * 2.6, u.y + 0.2, u.z - c * 2.6), 26, r(4, 4), q(10, 4), 1.2, 7, 5, new Color4(1.38, 1.27, 1.06, 0.75));
+  }
+  remove(r) { const i = this.rockets.indexOf(r); if (i >= 0) this.rockets.splice(i, 1); }
+  _inTank(p, st) {
+    const c = Math.cos(st.heading), s = Math.sin(st.heading), dx = p.x - st.pos.x, dz = p.z - st.pos.z;
+    return Math.abs(dx * c - dz * s) < 1.95 && Math.abs(dx * s + dz * c) < 4.1 && p.y < st.y + 2.7 && p.y > st.y - 0.5;
+  }
+  _fly(dt, st, rock, view) {
+    for (const r of this.rockets.slice()) {
+      r.t += dt; r.spin += dt * 9; r.last.copyFrom(r.p);
+      for (let i = 0, n = Math.max(1, Math.ceil(dt * ROCKET / 0.8)); i < n; i++) { // short steps, so it can't pass through the tank between two frames
+        r.p.addInPlaceFromFloats(r.v.x * dt / n, r.v.y * dt / n, r.v.z * dt / n);
+        if (this._inTank(r.p, st)) { this.remove(r); this._struck(r, st, rock, view); break; }
+        if (r.t > 0.12 && r.p.y <= this.terrain.heightAt(r.p.x, r.p.z)) { this.remove(r); this.weapons._explode(r.p, true, 0.35); break; }
+      }
+      if (r.t > 4.5) { this.remove(r); this.weapons._pooledFlash(r.p, 3, 0.12, 12); } // the real one blows itself up too
+      this._smoke(r);
+    }
+  }
+  _smoke(r) { // the trail: one cloud of puffs for all rockets, laid along the stretch flown in this frame
+    if (r.t < 0.09) return; const ps = this.trail, a = r.last, b = r.p.clone();
+    ps.emitter = b; // (only so it is not thinned out as if it were far away)
+    ps.startPositionFunction = (wm, pos) => { const k = Math.random(); pos.set(a.x + (b.x - a.x) * k + rnd(-0.1, 0.1), a.y + (b.y - a.y) * k + rnd(-0.1, 0.1), a.z + (b.z - a.z) * k + rnd(-0.1, 0.1)); };
+    ps.manualEmitCount = Math.max(1, Math.round(Vector3.Distance(a, b) * 1.7 * Math.max(0.6, Q.particles)));
+  }
+  // a hollow charge on thick armour: a hard bang, a jolt, and the turret works slowly for a while. The tank fights on
+  _struck(r, st, rock, view) {
+    const W = this.weapons, p = r.p, back = r.v.scale(-1 / ROCKET);
+    W._pooledFlash(p, 5.5, 0.16, 24); W.sparks(p, back, 1); W.dustPuff(new Vector3(st.pos.x, st.y + 0.8, st.pos.z), 1.1);
+    const s = smokePS("rpgBurst", 34, this.scene); s.emitter = p.clone(); s.minEmitBox = new Vector3(-0.3, -0.2, -0.3); s.maxEmitBox = new Vector3(0.3, 0.4, 0.3);
+    s.direction1 = back.scale(3).add(new Vector3(-3, 0.5, -3)); s.direction2 = back.scale(9).add(new Vector3(3, 5, 3)); s.minEmitPower = 0.5; s.maxEmitPower = 1;
+    s.addColorGradient(0, new Color4(0.3, 0.27, 0.24, 0.9)); s.addColorGradient(0.4, new Color4(0.5, 0.46, 0.4, 0.55)); s.addColorGradient(1, new Color4(0.9, 0.85, 0.75, 0)); s.addSizeGradient(0, 0.9); s.addSizeGradient(1, 4.6);
+    s.minLifeTime = 1.2; s.maxLifeTime = 3; s.addDragGradient(0, 0.5); s.addDragGradient(1, 0.95); s.gravity = new Vector3(0.8, 0.9, 0.3); s.manualEmitCount = Math.round(34 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
+    st.speed *= 0.45; const twist = rnd(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1); st.heading += twist; view.yaw += twist; rock.v += rnd(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1);
+    W.shake = Math.max(W.shake, 0.8); this.slow = SLOW;
+    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.learn?.on("rpgHit");
+  }
+
+  // ---------- every frame
+  update(dt, st, rock, view) {
+    if (document.body.classList.contains("lobby")) { if (this.on || this.rockets.length) this.clear(); return; }
+    this.slow = Math.max(0, this.slow - dt);
+    const safe = inCompound(st.pos.x, st.pos.z), G = this.game;
+    if (this.due && !this.on && !safe && G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length && !G.supply?.pending) {
+      if ((this.wait -= dt) <= 0 && !this._start()) { this.wait = 1; this.tried++; } // no heaps near here: look again as the tank drives on
+    }
+    if (this.men.length) {
+      let near = Infinity; const up = this.men.filter((m) => !m.u.down);
+      for (const m of this.men) if (m.u.down && !m.fell) { m.fell = true; G.trophy.unlock(m); }
+      for (const m of up) { this._man(m, dt, st, safe); near = Math.min(near, Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z)); }
+      const armed = !!this.gunner; if (this.on && !armed) { // without a launcher they have nothing against a tank: the rest run for it
+        this._point(false); this.on = false; if (this.drill) this.next(); else G.spider.wait = Math.max(G.spider.wait, 12);
+        this.gone = true; for (const m of up) if (m.mode !== "flee") this._go(m, "flee");
+      }
+      if (this.on) this.gone = false;
+      if (this.on && near > LOST) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else
+      else for (const m of this.men.slice()) if (!this.on && Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z) > 140) { G.soldiers.remove(m.u); this.men.splice(this.men.indexOf(m), 1); }
+    }
+    this._fly(dt, st, rock, view);
+    this._draw();
+  }
+  _away() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.on = false; this._point(false); }
+
+  _draw() {
+    const list = this._list || (this._list = []); list.length = 0;
+    for (const r of this.rockets) {
+      Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, this._d.copyFrom(r.v).scaleInPlace(1 / ROCKET), this._q);
+      const k = 1 + Math.min(1, r.t * 2) * 0.7; // drawn a little larger as it nears, or it would be a dot on a phone
+      Matrix.ComposeToRef(this._s.set(k, k, k), this._q, r.p, this._m); list.push(...this._m.m);
+    }
+    this.mesh.setEnabled(list.length > 0); this.weapons._fill(this.mesh, "_rocketArr", list);
+  }
+  _build() {
+    const s = this.scene, part = (o, y, col) => { // along +Y, nose up
+      const m = MeshBuilder.CreateCylinder("r", { tessellation: 8, ...o }, s); m.position.y = y; m.bakeCurrentTransformIntoVertices();
+      const n = m.getTotalVertices(), c = new Float32Array(n * 4); for (let i = 0; i < n; i++) c.set([...col, 1], i * 4); m.setVerticesData(VertexBuffer.ColorKind, c); return m;
+    };
+    const ochre = [0.46, 0.41, 0.2], dark = [0.2, 0.2, 0.19], fire = [1, 0.86, 0.55];
+    const m = this.mesh = Mesh.MergeMeshes([
+      part({ height: 0.3, diameterTop: 0.02, diameterBottom: 0.1 }, 0.4, ochre), part({ height: 0.16, diameterTop: 0.1, diameterBottom: 0.05 }, 0.17, ochre), part({ height: 0.5, diameter: 0.045 }, -0.15, dark),
+      part({ height: 0.01, diameterTop: 0.2, diameterBottom: 0.2, tessellation: 4 }, -0.36, dark), part({ height: 0.01, diameterTop: 0.62, diameterBottom: 0.62, tessellation: 14 }, -0.42, fire), part({ height: 0.8, diameterTop: 0.34, diameterBottom: 0.01 }, -0.82, fire),
+    ], true); m.name = "rocket";
+    const mat = m.material = new StandardMaterial("rocket", s); mat.disableLighting = true; mat.emissiveColor = Color3.White(); mat.specularColor = Color3.Black(); mat.backFaceCulling = false;
+    m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.thinInstanceSetBuffer("matrix", new Float32Array(16 * 64), 16, false); m.thinInstanceCount = 0; m.setEnabled(false);
+    this._m = new Matrix(); this._q = new Quaternion(); this._s = new Vector3(); this._d = new Vector3();
+    const ps = this.trail = smokePS("rpgTrail", 360, s); ps.emitter = Vector3.Zero(); ps.direction1 = new Vector3(-0.5, -0.2, -0.5); ps.direction2 = new Vector3(0.5, 0.5, 0.5); ps.minEmitPower = 0.3; ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(1.4, 1.38, 1.34, 0.85)); ps.addColorGradient(1, new Color4(1.02, 1, 0.95, 0)); ps.addSizeGradient(0, 0.6); ps.addSizeGradient(0.3, 1.3); ps.addSizeGradient(1, 2.6);
+    ps.minLifeTime = 1.1; ps.maxLifeTime = 2.6; ps.gravity = new Vector3(0.6, 0.1, 0.25); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = 0; ps.manualEmitCount = 0; ps.start();
+  }
+}

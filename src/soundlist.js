@@ -70,11 +70,9 @@ export const SOUNDS = [
   { group: "עכביש ענק", list: [
     { id: "heave", name: "רעידת אדמה", what: "עכביש או עכבישונים בוקעים מהחול", fresh: true, play: (s, at) => s.heave(at, 1) },
     { id: "spider:step", name: "צעדי עכביש", what: "הרגליים שלו בחול כשהוא קרוב", play: (s, at) => s.spider("step", at, 1), times: 4, every: 0.32 },
-    { id: "spider:hiss", name: "לחישה", what: "העכביש עוצר לרגע או מתכונן לירוק", play: (s, at) => s.spider("hiss", at, 1) },
+    { id: "spider:hiss", name: "לחישה", what: "העכביש עוצר לרגע ומגשש", play: (s, at) => s.spider("hiss", at, 1) },
     { id: "spider:attack", name: "התקפה", what: "העכביש מזדקף ומסתער", play: (s, at) => s.spider("attack", at) },
     { id: "spider:bite", name: "נשיכה", what: "הלסתות פוגעות בטנק", play: (s, at) => s.spider("bite", at) },
-    { id: "spit", name: "יריקה", what: "העכביש יורק על הטנק מרחוק", play: (s, at) => s.spit(at) },
-    { id: "splat", name: "רוק פוגע", what: "הרוק הדביק נמרח על הטנק או על החול", play: (s, at) => s.splat(at, 1) },
     { id: "spider:tick", name: "כדור בעכביש", what: "כדור מקלע פוגע בו", play: (s, at) => s.spider("tick", at), times: 4, every: 0.15 },
     { id: "spider:hurt", name: "העכביש נפצע", what: "פגז פוגע בו", play: (s, at) => s.spider("hurt", at) },
     { id: "spider:die", name: "מות העכביש", what: "העכביש קורס", play: (s, at) => s.spider("die", at) },
@@ -82,8 +80,15 @@ export const SOUNDS = [
   { group: "עכבישונים", list: [
     { id: "broodCry", name: "צווחת עכבישון", what: "כשהם יוצאים מהחול ותוקפים", play: (s, at) => s.broodCry(at, 1) },
     { id: "patter", name: "ריצת עכבישונים", what: "הרבה רגליים קטנות בחול", play: (s, at) => s.patter(at), times: 8, every: 0.2 },
+    { id: "splat", name: "עכבישון נמעך", what: "נורה או נדרס, הצליל הרטוב בלבד", play: (s, at) => s.splat(at, 1) },
     { id: "gnaw", name: "כרסום", what: "עכבישון על הטנק נוגס בפלדה", play: (s) => s.gnaw() },
     { id: "broodDie", name: "מות עכבישון", what: "נורה או נדרס", play: (s, at) => s.broodDie(at) },
+  ] },
+  { group: "חוליות RPG", list: [
+    { id: "rpg", name: "ירי RPG", what: "חייל יורה רקטה על הטנק", fresh: true, play: (s, at) => s.rpg(at) },
+    { id: "rpgHit", name: "RPG פוגע בטנק", what: "הרקטה מתפוצצת על השריון", fresh: true, play: (s, at) => s.rpgHit(at) },
+    { id: "rifle", name: "ירי רובה", what: "צרור קצר של חייל", fresh: true, play: (s, at) => s.rifle(at), times: 3, every: 0.1 },
+    { id: "plink", name: "כדור רובה בשריון", what: "ניתז מהטנק, לא מזיק", fresh: true, play: (s, at) => s.plink(at) },
   ] },
   { group: "הטנדר שגונב תחמושת", list: [
     { id: "pickupEscape", name: "טנדר בורח", what: "כשהוא נבהל או אחרי שגנב. המנוע והנסיעה נשמעים רק במשחק", fresh: true, play: (s, at) => s.pickupEscape(at) },

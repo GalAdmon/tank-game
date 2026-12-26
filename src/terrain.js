@@ -2,6 +2,7 @@
 // Heights come from a fixed noise function of world position, so the ground is always the same
 // at the same place, and the tank can ask for the exact height anywhere (heightAt).
 import { extraHeight } from "./berms.js";
+import { moundHeight, moundShade } from "./mounds.js";
 import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "@babylonjs/core";
 
 const CELL = 2;          // metres between grid points
@@ -23,9 +24,9 @@ function vnoise(x, z, seed = 0) {
   return (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz) * 2 - 1;
 }
 
-// The shape of the land: wide, soft swells and small ripples, no dunes.
+// The shape of the land: wide, soft swells and small ripples, no dunes; here and there a few low heaps (mounds.js).
 export function rawHeight(x, z) {
-  return 1.4 * vnoise(x / 80, z / 80, 1) + 0.5 * vnoise(x / 26, z / 26, 2) + 0.12 * vnoise(x / 7, z / 7, 3);
+  return 1.4 * vnoise(x / 80, z / 80, 1) + 0.5 * vnoise(x / 26, z / 26, 2) + 0.12 * vnoise(x / 7, z / 7, 3) + moundHeight(x, z);
 }
 
 // ---------- "poodra": fine powder sand (tileable textures) ----------
@@ -241,7 +242,7 @@ export class Terrain {
         const inv = 1 / Math.hypot(dx, 1, dz);
         N[v * 3] = -dx * inv; N[v * 3 + 1] = inv; N[v * 3 + 2] = -dz * inv;
         U[v * 2] = x / 7; U[v * 2 + 1] = z / 7;
-        const tone = T[k] + 0.012 * y; // hollows a touch darker
+        const tone = (T[k] + 0.012 * y) * moundShade(x, z, N[v * 3], inv, N[v * 3 + 2]); // hollows a touch darker
         C[v * 4] = tone; C[v * 4 + 1] = tone * 0.995; C[v * 4 + 2] = tone * 0.985; C[v * 4 + 3] = 1;
       }
     }

@@ -1,9 +1,11 @@
 # How the militia soldier was made
 
-Everything is built by scripts, offline; the game only ships `src/assets/soldier.glb` (three levels of detail, one skeleton, seven movements) and `soldier.webp`.
+Everything is built by scripts, offline; the game only ships `src/assets/soldier.glb` (three levels of detail, one skeleton, fifteen movements) and `soldier.webp`.
 
-- `parts.py`, `gear.py`: every component as its own mesh (Uniform, Body, Head, FaceCovering, Headband, TacticalVest, Belt, Gloves, KneePads, Boots, Weapon, WeaponSling). To make another kind of enemy, change or swap a part here.
+- `parts.py`, `gear.py`: every component as its own mesh (Uniform, Body, Head, FaceCovering, Headband, TacticalVest, Belt, Gloves, KneePads, Boots, Weapon, WeaponSling, Keffiyeh in three versions, Helmet, JacketHem, Launcher, Rocket, RocketPack). To make another kind of enemy, change or swap a part here.
 - `assemble.py`: lightens the meshes, lays out one 1024 picture and bakes the colours. **Colours and dust are the `COL` and `DUST` tables.**
+- **Ten looks from one mesh:** the file holds every piece. `KIND` in `rig.py` numbers the pieces, and `LOOKS` in `src/soldiers.js` says which of them each man wears and in what colour. Optional pieces are baked one by one, so none leaves a shadow on the clothes under it.
+- `sheet.py`: pictures of any movement and look, for checking.
 - `anim.py`: movements. Legs and body from the animation library; the arms are solved so both hands stay on the rifle.
 - `rig.py`: skeleton, levels of detail, export. `pack.mjs`: makes the file small. `build.sh` runs it all.
 

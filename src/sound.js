@@ -62,6 +62,8 @@ import ammoRattleUrl from "./assets/ammo-rattle.mp3?inline"; // rounds rattling 
 // The ammunition thief's pickup (25.12): Freesound recordings, all CC0, trimmed. The first two are a real Hilux
 import pickupEngineUrl from "./assets/pickup-engine.mp3?inline";
 import pickupRoadUrl from "./assets/pickup-road.mp3?inline";
+import rpgShotUrl from "./assets/rpg-shot.mp3?inline"; // a real RPG launcher
+import rpgRushUrl from "./assets/rpg-rush.mp3?inline"; // the rocket motor
 import pickupEscapeUrl from "./assets/pickup-escape.mp3?inline"; // flooring it
 import pickupSkidUrl from "./assets/pickup-skid.mp3?inline";
 import fuelBlastUrl from "./assets/fuel-blast.mp3?inline"; // the fuel going up
@@ -341,7 +343,7 @@ export function initSound(game) {
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
-      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"]]) oneShot(url, key);
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -647,6 +649,11 @@ export function initSound(game) {
   };
   api.pickupEscape = (p) => hitAt("pickupEscape", p, 0.8, { send: 0.1 });
   api.pickupSkid = (p) => hitAt("pickupSkid", p, 0.6, { send: 0.1 });
+  api.rpg = (p) => { hitAt("rpgShot", p, 1.3, { send: 0.5 }, 70); hitAt("rpgRush", p, 0.7, { after: 0.08, send: 0.2 }, 70); };
+  api.rpgHit = (p) => { hitAt("pierceRec", p, 1.4, { rate: 0.75, send: 0.4 }); hitAt("boomRec", p, 1, { rate: 1.05, send: 0.5 }); hitAt("ringRec", p, 0.5, { rate: 0.6, after: 0.03, send: 0.5 }); jolt += 3; };
+  api.rifle = (p) => hitAt("mgRec", p, 0.55, { rate: 1.45, send: 0.35 });
+  let plinkNext = 0;
+  api.plink = (p) => { if (!S || ctx.currentTime < plinkNext) return; plinkNext = ctx.currentTime + 0.09; hitAt(Math.random() < 0.5 ? "ricNearRec" : "ringRec", p, 0.35, { rate: rnd(1.3, 1.8), send: 0.15 }); };
   api.fuelBlast = (p) => hitAt("fuelBlast", p, 1.3, { send: 0.6 }, 70);
   let cardNext = 0;
   api.cardboard = (p, v = 1) => { if (!S || ctx.currentTime < cardNext) return; cardNext = ctx.currentTime + 0.05; hitAt("cardHitRec", p, 0.7 * v, { rate: 0.8, lp: 3500 }); if (v > 0.8) hitAt("cardTearRec", p, 0.6, { after: 0.04, rate: 0.8 }); };
@@ -709,7 +716,6 @@ export function initSound(game) {
     jolt += 2 * v;
   };
   api.locked = () => { if (S?.lockRec) for (const d of [0, 0.42]) play(S.lockRec, { at: ctx.currentTime + d, dest: S.weapons, gain: 0.5, lowpass: 2600 }); };
-  api.spit = (p) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.7 * f.k, rate: 0.55, lowpass: f.lp }); if (S.spiderRec) play(S.spiderRec, { at: f.at, dest: S.weapons, gain: 0.3 * f.k, rate: 1.5, lowpass: f.lp }).stop(f.at + 0.45); };
   api.splat = (p, v = 1) => { if (!S) return; const f = far(p); play(wet(), { at: f.at, dest: S.weapons, gain: 0.6 * v * f.k, rate: rnd(0.75, 1.1), lowpass: f.lp }); };
   let cryNext = 0;
   api.broodCry = (p, v = 1) => { // the giant's own voice, pitched up for the small ones; never a chorus

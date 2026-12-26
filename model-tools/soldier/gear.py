@@ -129,14 +129,14 @@ for t in np.linspace(0,1,6):
     x=.10-.23*t;y=1.47-.36*t;r=max(filter(None,[cast([z],np.array([x,y,0.]),np.array([0,0,-1.])) for z in(torsoT,backT)]),default=.12);pts.append(np.array([x,y,-max(r,.205 if .1<t<.8 else 0)-.012]))
 P=[];g=(pts[-1]-pts[0])/np.linalg.norm(pts[-1]-pts[0]);X=np.cross(g,[0,0,1]);
 for p in pts:P+= [p+X*.022,p-X*.022]
-P=np.array(P);F=flip(P,[[2*i,2*i+1,2*i+3,2*i+2] for i in range(5)],mid);P,F,_=thick(P,F,None,.012);add('WeaponSling',P,F,'web',near(P,tor))
+P=np.array(P);F=flip(P,[[2*i,2*i+1,2*i+3,2*i+2] for i in range(5)],mid);P,F,_=thick(P,F,None,.012);add('VestStrap',P,F,'web',near(P,tor))
 # ---- belt and its pouches
 hip=['pelvis','spine_01'];P,F,uv,n=wrap([((0,y,-.005),0,o) for y,o in((1.0,.002),(1.003,.014),(1.043,.014),(1.046,.002))],0,2*np.pi,20,[torsoT],3);add('Belt',P,flip(P,F,np.array([0,1.02,0])),'web',near(P,hip))
 beltT=bvh(P,F)
 for a,w,h,d in((1.35,.09,.12,.05),(-1.35,.085,.12,.05),(-2.35,.12,.13,.06),(2.5,.085,.10,.045)): pouch([beltT],a,.985 if h>.11 else 1.0,w,h,d,part='Belt',rig=['pelvis'])
 # ---- cargo pockets, knee pads, boots
 for s,o in(('l',1),('r',-1)):
-    t,k=J['thigh_'+s];a=J['calf_'+s][1];c=t+(k-t)*.52;pouch([leg[s]],o*1.45,c[1],.105,.16,.030,mat='cloth2',part='Uniform',c=c,rig=['thigh_'+s],flap=False,sink=.026)
+    t,k=J['thigh_'+s];a=J['calf_'+s][1];c=t+(k-t)*.52;pouch([leg[s]],o*1.45,c[1],.105,.16,.030,mat='cloth2',part='CargoPockets',c=c,rig=['thigh_'+s],flap=False,sink=.026)
     rows=[]; ks=[(.092,-.004),(.085,.014),(.045,.024),(0,.030),(-.045,.024),(-.082,.013),(-.09,-.004)]
     for dy,off in ks:
         y=k[1]+dy; c=(t+(k-t)*((t[1]-y)/(t[1]-k[1])) if dy>0 else k+(a-k)*((k[1]-y)/(k[1]-a[1])));rows.append((c,0,(lambda a_,off=off:off*np.clip(1.25-abs(a_)/1.25,.12,1))))
@@ -150,6 +150,30 @@ for s,o in(('l',1),('r',-1)):
 P=BP.copy(); keep=C(BP,shoe['F'])[:,1]<.125; low=P[:,1]<.03; mx=np.where(P[:,0]>0,1,-1); cx=J['foot_l'][0][0]
 P[:,0]+= (P[:,0]-mx*cx)*np.where(low,.24,.18); P[low,2]+=np.where(P[low,2]>.1,.006,-.004)
 q=sub(P,BW,shoe['F'],shoe['FU'],shoe['UV'],keep);add('Boots',q[0],q[1],'boot',q[2],q[3])
+# ---- the other looks on Gal's second sheet: chequered scarf (round the face, or the whole head), old steel helmet, open jacket hem
+def scarf(face,head,mat): # both pieces a size bigger than the mask and hood they cover
+    fo=lambda b,k:(lambda a:b+.008*np.sin(a*3+k*2.1)+.005*np.cos(a*5+k))
+    if face:
+        P,F,uv,n=wrap([((0,ey-.018,.05),.012,.004),((0,ey-.020,.05),.012,.017),((0,ey-.06,.05),0,.020),((0,ey-.10,.045),0,.022),((0,ey-.13,.04),0,.026)],0,2*np.pi,20,[headT],3)
+        # thick rolls round the neck, then a cloth that hangs to a point on the chest
+        P2,F2,_,_=wrap([((0,1.555,.035),0,fo(.040,0)),((0,1.525,.03),0,fo(.062,1)),((0,1.495,.025),-.02,fo(.056,2)),((0,1.475,.02),-.03,fo(.072,3))],0,2*np.pi,20,[headT],3,maxr=.10)
+        P=np.r_[P,P2];m=len(P)//20;F=[[i*20+j,i*20+(j+1)%20,(i+1)*20+(j+1)%20,(i+1)*20+j] for i in range(m-1) for j in range(20)];W=near(P,['head','neck_01','spine_03']);W[:80]=0;W[:80,KEEP.index('head')]=1
+        add(face,P,flip(P,F,np.array([0,1.6,.04])),mat,W)
+        Q=[]
+        for y,w in((1.50,.115),(1.44,.125),(1.38,.085),(1.32,.040),(1.285,.006)):
+            for x in np.linspace(-1,1,5):
+                r=max(filter(None,[cast([t],np.array([x*w,y,0.]),np.array([0,0,1.])) for t in(torsoT,frontT)]),default=.12);Q.append([x*w,y+.012*abs(x),r+.022+.010*np.cos(x*5)])
+        Q=np.array(Q);F=flip(Q,[[i*5+j,i*5+j+1,(i+1)*5+j+1,(i+1)*5+j] for i in range(4) for j in range(4)],mid);Q,F,_=thick(Q,F,None,.02);add(face,Q,F,mat,near(Q,['spine_03']))
+    if head:
+        P,F,uv,n=wrap([((0,ey+y,.05),0,d) for y,d in((.012,.006),(.014,.020),(.035,.024),(.06,.021),(.085,.018),(.105,.012))],0,2*np.pi,18,[headT],2);P=np.r_[P,[[0,top+.022,.045]]];m=len(P)-1;F=F+[[m-n+j,m-n+(j+1)%n,m] for j in range(n)];add(head,P,flip(P,F,np.array([0,ey+.03,.05])),mat,near(P,hd))
+        P,F,uv,n=wrap([((0,y,.045),0,o) for y,o in((ey+.03,.022),(ey-.05,.026),(ey-.11,.045),(ey-.17,.055),(ey-.20,.05))],1.0,2*np.pi-1.0,12,[headT],2,closed=False,maxr=.10);F=flip(P,F,np.array([0,1.6,.05]));P,F,_=thick(P,F,None,.014);W=near(P,['head','neck_01','spine_03']);add(head,P,F,mat,W)
+scarf('Keffiyeh','KeffiyehHead','kef');scarf('KeffiyehRed','KeffiyehRed','kefred')
+P=[];n=18
+for y,rx,rz in((-.006,.134,.158),(.004,.138,.162),(.018,.124,.146),(.05,.119,.139),(.085,.104,.121),(.112,.075,.088),(.126,.035,.042)): # brim, bowl
+    for j in range(n):a=j/n*2*np.pi;P.append([rx*np.sin(a),ey+.036+y+.010*np.cos(a),.045+rz*np.cos(a)])
+P+=[[0,ey+.166,.045]];m=len(P)-1;F=[[i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j] for i in range(6) for j in range(n)]+[[m-n+j,m-n+(j+1)%n,m] for j in range(n)]
+P=np.array(P);add('Helmet',P,flip(P,F,np.array([0,ey+.03,.045])),'helmet',near(P,hd))
+P,F,uv,n=wrap([((0,1.10,-.005),0,.006),((0,1.05,-.005),0,.018),((0,.97,-.005),0,.024),((0,.885,-.005),0,lambda a:.036+.006*np.sin(4*a))],0,2*np.pi,20,[torsoT],2);F=flip(P,F,np.array([0,1.,0]));P,F,_=thick(P,F,None,.02);add('JacketHem',P,F,'cloth2',near(P,['spine_01','pelvis']))
 # ---- the rifle: M4/M16 shape. Its own axes: z to the muzzle, y up, origin in the right hand
 RP=[]
 X,Y,Z=np.eye(3)
@@ -185,5 +209,25 @@ pts=[(.0,.02,.385),(-.012,-.07,.34),(-.016,-.16,.24),(-.016,-.205,.10),(-.014,-.
 P=[]
 for i,p in enumerate(np.array(pts)):P+=[p+[.017,0,0],p-[.017,0,0]]
 P=np.array(P);F=[[2*i,2*i+1,2*i+3,2*i+2] for i in range(len(pts)-1)];n=len(P);P2=np.r_[P,P];F=F+[[a+n for a in f[::-1]] for f in F];add('WeaponSling',P2,F,'web',np.zeros((len(P2),len(KEEP))),tag='gun')
+# ---- the anti-tank man's launcher: RPG-7 shape, a little stout so it reads from afar. Same axes, origin in the right hand
+def group(name,tag,mats=None):
+    for P,F,m in RP:add(name,P,F,m,np.zeros((len(P),len(KEEP))),tag=tag)
+RP=[]
+cyl((0,.07,-.55),(0,.07,.22),.026,10)                  # tube
+cyl((0,.07,-.43),(0,.07,-.08),.039,10,'wood')          # wooden heat guard, where it lies on the shoulder
+cyl((0,.07,-.55),(0,.07,-.63),.026,10,'gun',.052); cyl((0,.07,-.63),(0,.07,-.74),.052,10,'gun',.046) # flared back end
+cyl((0,.07,.165),(0,.07,.22),.034,10)
+for z in(0,-.15):slab([(z-.02,.05),(z+.016,.05),(z-.006,-.055),(z-.042,-.05)],.028)
+rb((.045,.115,.0),.034,.05,.12)                        # the sight
+group('Launcher','tube')
+def warhead(z,ax=lambda p:p): # the grenade: stem, swelling body, pointed nose
+    for a,b,r,q in((0,.12,.021,.024),(.12,.23,.026,.056),(.23,.27,.056,.056),(.27,.42,.056,.022),(.42,.47,.014,.010)):cyl(ax((0,.07,z+a)),ax((0,.07,z+b)),r,10,'shell' if a<.42 else 'gun',q)
+RP=[];warhead(.22);group('Rocket','shell')
+# spare grenades in a bag on his back, noses up over the shoulders
+RP=[]
+P,F=box(np.array([0,1.27,-.215]),np.array([-1.,0,0]),np.array([0,1.,0]),np.array([0,0,-1.]),.27,.36,.13,.25);RP.append((P,flip(P,F,np.array([0,1.27,-.215])),'bag'))
+Q=np.array([[-.13,1.10,-.216],[.13,1.10,-.216],[.13,1.44,-.216],[-.13,1.44,-.216]]);RP.append((Q,[[0,1,2,3]],'bag'))
+for x,h in((.075,1.36),(-.07,1.40)):warhead(0,lambda p,x=x,h=h:np.array([x*(1+.5*p[2]),h+p[2],-.265]))
+group('RocketPack','pack')
 if __name__=='__main__':
     for k,v in PARTS.items():print(k,sum(len(f)-2 for p in v for f in p['F']))

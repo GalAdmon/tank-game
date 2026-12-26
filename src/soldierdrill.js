@@ -1,6 +1,6 @@
 // Practice > soldiers: a place to look at the soldiers from the tank, before it is decided how they fight. They stand, take
 // aim, walk and run at different distances. They do not shoot at the tank; whoever is hit or run over falls.
-import { PACE } from "./soldiers.js";
+import { PACE, RPG_LOOKS } from "./soldiers.js";
 
 // to the right of straight ahead (m), how far (m), which way he faces from the tank's point of view (0 = towards it), movement
 const MEN = [
@@ -14,8 +14,9 @@ export class SoldierDrill {
   constructor(soldiers) { this.s = soldiers; this.movers = []; }
   start(pos, yaw) {
     this.stop(); const s = Math.sin(yaw), c = Math.cos(yaw);
-    for (const [r, d, turn, clip] of MEN) {
-      const u = this.s.add(pos.x + s * d + c * r, pos.z + c * d - s * r, yaw + Math.PI + turn, clip);
+    for (const [i, [r, d, turn, clip]] of MEN.entries()) { // every look on the sheet, in order
+      const look = i % 10;
+      const u = this.s.add(pos.x + s * d + c * r, pos.z + c * d - s * r, yaw + Math.PI + turn, clip, { look, rpg: RPG_LOOKS.includes(look) });
       if (u && PACE[clip]) this.movers.push({ u, clip, gone: 0, want: u.yaw });
     }
   }

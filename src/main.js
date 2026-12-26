@@ -22,7 +22,8 @@ import { setupLobby } from "./lobby.js";
 import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 import { cutLaunchers, Trophy } from "./trophy.js";
-import { Spit } from "./spit.js";
+import { Squad } from "./squad.js";
+import { Bushes } from "./mounds.js";
 import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
@@ -304,6 +305,7 @@ const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
 const spill = new PowderSpill(scene, tank);
 const driveMarks = new DriveMarks(scene, terrain); // green chevrons ahead of the tracks
+const bushes = new Bushes(scene, terrain); // on the low sand heaps, see mounds.js
 const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
 const wispCentre = new Vector3(0, 0, 0);
 windWisps(scene, wispCentre);
@@ -325,11 +327,9 @@ weapons.targets.push(spider);
 const G = window.__game;
 const halo = (G.halo = new Halo(scene, tank, camera));
 const learn = (G.learn = new Learn(G));
-const spit = (G.spit = new Spit(scene, terrain, tank, weapons, G));     // what the giant spider throws
-const trophy = (G.trophy = new Trophy(scene, launchers, weapons, G));   // shoots it down by itself
+const trophy = (G.trophy = new Trophy(scene, launchers, weapons, G));   // shoots down what is fired at the tank
 const mortar = (G.mortar = new Mortar(scene, tank, terrain, weapons, G));
 shadowGen.addShadowCaster(mortar.tube, false);
-trophy.addSource(() => spit.globs, (g) => { spit.remove(g); spit.splash(g.p, 70); });
 let brood = null; // made below, once the tank stands in its place
 const wreckables = () => [camp.breakables, range.gone ? null : range.breakables].filter(Boolean);
 const ram = new Ram(weapons, spider, wreckables, G);
@@ -341,7 +341,9 @@ let drilled = false; // a practice scenario from the settings was chosen: enemie
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
 const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races the player to it
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
-const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers: so far only in practice
+const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers
+const squad = (G.squad = new Squad(scene, terrain, weapons, G)); // their anti-tank teams
+trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
@@ -463,8 +465,8 @@ scene.onBeforeRenderObservable.add(() => {
   const wantYaw = wrapAngle(view.yaw - state.heading);
   const aimed = wrapAngle(state.turretYaw - spin.angle); // where it is aimed, leaving out a spin in progress: that is added on top
   const diff = window.__game?.freezeTurret ? 0 : wrapAngle(wantYaw - aimed);
-  // goo from the giant spider and small ones clinging to it make the turret heavy
-  const turretSpeed = TURRET_SPEED * (spit.goo > 0 ? 0.5 : 1) * (brood?.turretDrag ?? 1);
+  // a rocket hit slows the turret for a while, and small spiders clinging to it make it heavy
+  const turretSpeed = TURRET_SPEED * (squad.slow > 0 ? 0.5 : 1) * (brood?.turretDrag ?? 1);
   spin.advance(dt);
   state.turretYaw = wrapAngle(aimed + Scalar.Clamp(diff, -turretSpeed * dt, turretSpeed * dt) + spin.angle);
   // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
@@ -521,7 +523,7 @@ scene.onBeforeRenderObservable.add(() => {
   halo.update(dt, sight.inside); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
-  terrain.update(state.pos.x, state.pos.z);
+  terrain.update(state.pos.x, state.pos.z); bushes.update(state.pos.x, state.pos.z);
   // the sky dome follows the camera by itself (infiniteDistance). Also copying the camera position here moved it twice as far,
   // so ~350 m from the start the camera left the dome and its far side showed as a solid half-sphere on the horizon.
   wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
@@ -534,7 +536,7 @@ scene.onBeforeRenderObservable.add(() => {
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed);
   spider.update(dt, tank, state, view, rock);
-  spit.update(dt); trophy.update(dt);
+  squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
   // the turret spin joins in when the first small spiders come out of the sand (Gal 2026-12-25)
@@ -590,7 +592,7 @@ if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProp
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   sight.toggle(false);
-  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); squad.clear(); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
@@ -602,10 +604,11 @@ G.practice = (kind) => {
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal
-  if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
+  if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand
   if (kind === "brood") brood.wait = 1.5;
   if (kind === "soldiers") { soldierDrill.start(state.pos, view.yaw); spider.wait = 100000; } // only the soldiers, for as long as the player likes
+  if (kind === "squad") { squad.count = 0; squad.next(); squad.wait = 0.5; squad.drill = true; spider.wait = 100000; } // one team after another
   if (kind === "thief") { thief.without = 9; supply._send("drop", 110); learn.say("תחמושת מוצנחת בדרך. סעו לסימון", 5, 2); }
 };
 initSound(window.__game);

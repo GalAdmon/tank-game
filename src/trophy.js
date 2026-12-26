@@ -14,6 +14,7 @@ import { Q } from "./quality.js";
 export const CHARGES = 3;
 const GAP = 0.4, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
 const SLEW = 11; // rad/s
+const BURST = 17; // m from the tank: a threat this close is shot down. The real one does it nearer still, but then a phone would hardly show it
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -82,14 +83,15 @@ export class Trophy {
   // list(): what is in the air ({p, v} each); kill(x): it has been shot down
   addSource(list, kill) { this.sources.push({ list, kill }); }
   // something has the tank in its sights and will fire within `secs`
-  lockOn(p, secs) { if (!this.lock) this._alarm(); this.lock = { p, left: secs }; }
+  lockOn(p, secs, by) { if (!this.lock) this._alarm(); this.lock = { p, left: secs, by }; }
+  unlock(by) { if (this.lock?.by === by) this.lock = null; } // he was hit, or took cover, before he fired
   _alarm() { if (this.alert) return; this.game.sound?.locked?.(); this.game.haptic?.(0.3); }
   get charges() { return this.launchers.reduce((n, L) => n + L.charges, 0); }
   // the alert is up while something is locked on or on its way
   get alert() { return !!this.lock || this.threat !== null && this.threat !== undefined || this.quiet > 0; }
   arm() {
     if (!this.alert || this.armed || !this.charges) return false;
-    this.armed = true; this.game.learn?.done("spit"); this.game.sound?.latch?.(0.8); return true;
+    this.armed = true; this.game.learn?.done("rpg"); this.game.sound?.latch?.(0.8); return true;
   }
 
   // will it hit us, and when? null = it will pass by
@@ -150,7 +152,7 @@ export class Trophy {
         const p = L.node.getAbsolutePosition(), a = wrap(Math.atan2(from.x - p.x, from.z - p.z) - aim);
         if (Math.abs(wrap(a - L.want)) > 0.6 && L.hold <= 0) this.game.sound?.launcherTurn?.(L.side);
         L.want = a; L.hold = Math.max(L.hold, 0.4);
-        if (near && near.t < 0.5 && L.wait <= 0 && (near.t < 0.2 || Math.abs(wrap(L.want - L.yaw)) < 0.25)) this._fire(L, near.g, near.src);
+        if (near && near.d < BURST && L.wait <= 0 && (near.d < BURST * 0.6 || Math.abs(wrap(L.want - L.yaw)) < 0.25)) this._fire(L, near.g, near.src);
       }
     }
     for (const L of this.launchers) {

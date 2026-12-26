@@ -1,5 +1,7 @@
-// The militia soldier (Gal 2026-12-26): green headband, covered face, dark uniform, olive vest, rifle. This file is only
-// what he looks like and how he moves; what he does in the game (when he comes, how he fights) is not decided yet.
+// The militia soldiers (Gal 2026-12-26): what they look like and how they move. How they fight is in squad.js.
+//
+// They do not all look the same (Gal's second sheet): one model holds every piece of clothing and both weapons, and each
+// man is told which pieces to show and in which colours (LOOKS). It costs nothing extra: still one draw for all of them.
 //
 // Made for a phone: the player sees him small, from behind the tank, and there may be many at once. So
 //  - all of them together are drawn in one go per level of detail (thin instances): at most 3 draws, plus 1 for all shadows
@@ -7,7 +9,7 @@
 //    a small picture that the graphics chip reads (a "baked vertex animation"). A soldier costs one number per frame: which moment
 //  - close by the full model, further off lighter ones without a picture, in plain, bolder colours and with a taller headband
 // The model is built offline: see model-tools/soldier/.
-import { SceneLoader, Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Skeleton, Bone, BakedVertexAnimationManager, Constants } from "@babylonjs/core";
+import { SceneLoader, Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Skeleton, Bone, BakedVertexAnimationManager, MaterialPluginBase, Constants } from "@babylonjs/core";
 import { sunDirection } from "./lighting.js";
 import glb from "./assets/soldier.glb?inline";
 import pic from "./assets/soldier.webp?inline";
@@ -15,7 +17,52 @@ import pic from "./assets/soldier.webp?inline";
 const MAX = 32;                 // how many can be on the field together
 const FAR = [26, 62];           // m from the camera: up to here the full model, up to here the middle one
 const FPS = 30;
-const LOOPS = { idle: true, aim: true, walk: true, run: true, shoot: true, hit: false, death: false };
+const LOOPS = { idle: true, aim: true, walk: true, run: true, shoot: true, crouch: true, hit: false, death: false, rise: false, duck: false };
+// the man with the launcher moves differently; the names stay the same for whoever gives the orders
+const RPG = { idle: "rpgaim", aim: "rpgaim", walk: "rpgrun", run: "rpgrun", shoot: "rpgfire", hit: "rpgcrouch", crouch: "rpgcrouch", rise: "rpgrise", duck: "rpgduck", death: "rpgdeath" };
+
+// the pieces, numbered as in model-tools/soldier/rig.py. 0-3 (skin and mask, shirt, trousers, boots) are always there
+const P = { vest: 4, knees: 5, pockets: 6, band: 7, scarf: 9, helmet: 10, hem: 11, rifle: 12, launcher: 13, rocket: 14, bag: 15, redScarf: 16, scarfHead: 17 };
+const bits = (...k) => k.reduce((n, x) => n | (1 << P[x]), 15);
+// colours: shirt 0 dark 1 brown; trousers 0 dark 1 jeans 2 brown; vest 0 olive 1 tan; boots 0 black 1 tan
+const look = (pieces, shirt = 0, trousers = 0, vest = 0, boots = 0) => ({ pieces: bits(...pieces), colour: [shirt, trousers, vest + 2 * boots] });
+export const LOOKS = [ // in the order of the sheet
+  look(["band", "vest", "knees", "pockets"]),
+  look(["band", "scarf", "hem"], 1, 1, 0, 1),
+  look(["band", "scarf", "hem", "knees", "pockets"]),
+  look(["helmet", "vest", "knees", "pockets"]),
+  look(["helmet", "scarf", "vest", "knees", "pockets"]),
+  look(["band", "vest", "knees", "pockets"]),          // with the RPG
+  look(["redScarf", "hem"], 1, 1, 0, 1),               // with the RPG
+  look(["band", "vest", "pockets"], 0, 2, 1),
+  look(["helmet", "vest"], 0, 1),
+  look(["scarf", "scarfHead", "hem"], 0, 1, 0, 1),
+];
+export const RPG_LOOKS = [5, 6], RIFLE_LOOKS = [0, 1, 2, 3, 4, 7, 8, 9];
+
+// shows, hides and tints the pieces on the graphics chip
+class LookPlugin extends MaterialPluginBase {
+  constructor(m) { super(m, "SoldierLook", 210, { SOLDIERLOOK: false }); this._enable(true); }
+  prepareDefines(d) { d.SOLDIERLOOK = true; }
+  getClassName() { return "LookPlugin"; }
+  getAttributes(a) { a.push("piece", "look"); }
+  getCustomCode(type) {
+    if (type !== "vertex") return null;
+    return {
+      CUSTOM_VERTEX_DEFINITIONS: "attribute float piece;\nattribute vec4 look;\n",
+      CUSTOM_VERTEX_MAIN_END: `
+        int pc = int(piece + 0.5);
+        if (((int(look.x + 0.5) >> pc) & 1) == 0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        #ifdef VERTEXCOLOR
+        if ((pc == 1 || pc == 11) && look.y > 0.5) vColor.rgb *= vec3(1.62, 1.28, 0.92);
+        if (pc == 2 && look.z > 1.5) vColor.rgb *= vec3(1.28, 1.06, 0.84);
+        else if (pc == 2 && look.z > 0.5) vColor.rgb *= vec3(1.25, 1.62, 2.15);
+        if (pc == 4 && mod(look.w, 2.0) > 0.5) vColor.rgb *= vec3(1.42, 1.1, 1.12);
+        if (pc == 3 && look.w > 1.5) vColor.rgb *= vec3(2.3, 1.8, 1.25);
+        #endif`,
+    };
+  }
+}
 export const PACE = { walk: 1.35, run: 3.6 }; // m/s at which the feet do not slide
 
 const IN = new Float32Array(16), S = "bakedVertexAnimationSettingsInstanced";
@@ -27,14 +74,18 @@ export class Soldiers {
   }
 
   // ---------- putting them on the field
-  // clip: idle, aim, shoot, walk, run, hit, death. The others are for the game's own use -> the soldier, to be told play(...) later
-  add(x, z, yaw = 0, clip = "idle") {
+  // clip: idle, aim, shoot, walk, run, crouch, rise, duck, hit, death. The others are for the game's own use -> the soldier, to be told play(...) later
+  // o: look (a number in LOOKS), rpg (carries the launcher)
+  add(x, z, yaw = 0, clip = "idle", o = {}) {
     if (this.list.length >= MAX) return null;
-    const u = { x, y: 0, z, yaw, clip, t: Math.random() * 3, speed: 0.94 + Math.random() * 0.12, tall: 0.96 + Math.random() * 0.07, down: false, then: null };
+    const u = { x, y: 0, z, yaw, clip, t: Math.random() * 3, speed: 0.94 + Math.random() * 0.12, tall: 0.96 + Math.random() * 0.07, down: false, then: null, rpg: !!o.rpg, loaded: true, look: LOOKS[o.look ?? 0] };
     if (!LOOPS[clip]) u.t = 0;
     this.list.push(u); return u;
   }
   clear() { this.list.length = 0; }
+  remove(u) { const i = this.list.indexOf(u); if (i >= 0) this.list.splice(i, 1); }
+  _clip(u) { return this.clips[(u.rpg && RPG[u.clip]) || u.clip]; }
+  low(u) { return u.clip === "crouch" || u.clip === "duck" || (u.rpg && u.clip === "hit"); } // behind cover, head down
   play(u, clip, then = null) { if (u.clip !== clip || !LOOPS[clip]) { u.clip = clip; u.t = 0; } u.then = then; }
   kill(u) { if (u.down) return; u.down = true; this.play(u, "death"); }
   flinch(u) { if (!u.down && u.clip !== "hit") this.play(u, "hit", u.clip); }
@@ -45,7 +96,7 @@ export class Soldiers {
     for (const u of this.list) {
       if (u.down) continue;
       const t = Math.max(0, Math.min(1, ((u.x - a.x) * dx + (u.z - a.z) * dz) / l)), px = a.x + dx * t - u.x, pz = a.z + dz * t - u.z, h = a.y + dy * t - u.y;
-      if (px * px + pz * pz < 0.17 && h > -0.1 && h < 1.9 && t < best) { best = t; this._hit = u; at = new Vector3(a.x + dx * t, a.y + dy * t, a.z + dz * t); }
+      if (px * px + pz * pz < 0.17 && h > -0.1 && h < (this.low(u) ? 1.2 : 1.9) && t < best) { best = t; this._hit = u; at = new Vector3(a.x + dx * t, a.y + dy * t, a.z + dz * t); }
     }
     return at;
   }
@@ -68,15 +119,17 @@ export class Soldiers {
     if (!this.lods) return; this.t += dt;
     const n = [0, 0, 0], cam = this.scene.activeCamera.globalPosition, sun = this.sun, zoom = Math.tan(0.4) / Math.tan(this.scene.activeCamera.fov / 2); let k = 0;
     for (const u of this.list) {
-      const c = this.clips[u.clip]; u.t += dt * u.speed * FPS;
+      const c = this._clip(u); u.t += (u.rush || 1) * dt * u.speed * FPS;
       if (LOOPS[u.clip]) u.t %= c.count - 1; // the last picture is the first one again
       else if (u.t >= c.count - 1) { if (u.then) this.play(u, u.then); else u.t = c.count - 1; }
-      const now = this.clips[u.clip], f = now.start + Math.floor(u.t), h = (x, z) => this.terrain.heightAt(x, z);
+      const now = this._clip(u), at = Math.min(now.count - 1, Math.floor(u.t)), f = now.start + (now.back ? now.count - 1 - at : at), h = (x, z) => this.terrain.heightAt(x, z);
       u.y = h(u.x, u.z) - 0.02;
       const s = Math.sin(u.yaw) * u.tall, q = Math.cos(u.yaw) * u.tall, m = IN;
       m.fill(0); m[0] = q; m[2] = -s; m[5] = u.tall; m[8] = s; m[10] = q; m[12] = u.x; m[13] = u.y; m[14] = u.z; m[15] = 1;
       const d = Math.hypot(u.x - cam.x, u.z - cam.z) / zoom, L = d < FAR[0] ? 0 : d < FAR[1] ? 1 : 2, i = n[L]++;
       u.lod = L; u.i = i; this.mats[L].set(m, i * 16); this.sets[L].set([f, f, 0, 0], i * 4);
+      const pieces = u.look.pieces | (u.rpg ? (1 << P.launcher) | (1 << P.bag) | (u.loaded ? 1 << P.rocket : 0) : 1 << P.rifle), l = this._l; l[0] = pieces; l[1] = u.look.colour[0]; l[2] = u.look.colour[1]; l[3] = u.look.colour[2];
+      this.looks[L].set(l, i * 4); this.shadeL.set(l, k * 4);
       // his shadow: the same shape pressed flat along the sunlight onto the sand he stands on
       const gx = h(u.x - 0.6, u.z) - h(u.x + 0.6, u.z), gz = h(u.x, u.z - 0.6) - h(u.x, u.z + 0.6), nx = gx / 1.2, nz = gz / 1.2, e = 1 / (nx * sun.x + sun.y + nz * sun.z), o = this.shadeM, w = k++ * 16;
       for (let r = 0; r < 4; r++) { const x = m[r * 4], y = m[r * 4 + 1], z = m[r * 4 + 2], a = (nx * x + y + nz * z - (r === 3 ? nx * u.x + u.y + nz * u.z : 0)) * e; o[w + r * 4] = x - a * sun.x; o[w + r * 4 + 1] = y - a * sun.y + (r === 3 ? 0.05 : 0); o[w + r * 4 + 2] = z - a * sun.z; o[w + r * 4 + 3] = r === 3 ? 1 : 0; }
@@ -84,12 +137,12 @@ export class Soldiers {
     }
     this.lods.forEach((m, i) => this._count(m, n[i])); this._count(this.shade, k);
   }
-  _count(m, n) { m.setEnabled(n > 0); if (!n) return; m.thinInstanceCount = n; m.thinInstanceBufferUpdated("matrix"); m.thinInstanceBufferUpdated(S); }
+  _count(m, n) { m.setEnabled(n > 0); if (!n) return; m.thinInstanceCount = n; m.thinInstanceBufferUpdated("matrix"); m.thinInstanceBufferUpdated(S); m.thinInstanceBufferUpdated("look"); }
 
   // one of them alone, exactly as he is drawn now: for the red outline (foe.js)
   outline(u) {
-    this.oneM.set(this.mats[u.lod].subarray(u.i * 16, u.i * 16 + 16)); this.oneS.set(this.sets[u.lod].subarray(u.i * 4, u.i * 4 + 4));
-    this.one.thinInstanceBufferUpdated("matrix"); this.one.thinInstanceBufferUpdated(S); return this.one;
+    this.oneM.set(this.mats[u.lod].subarray(u.i * 16, u.i * 16 + 16)); this.oneS.set(this.sets[u.lod].subarray(u.i * 4, u.i * 4 + 4)); this.oneL.set(this.looks[u.lod].subarray(u.i * 4, u.i * 4 + 4));
+    this.one.thinInstanceBufferUpdated("matrix"); this.one.thinInstanceBufferUpdated(S); this.one.thinInstanceBufferUpdated("look"); return this.one;
   }
 
   // ---------- made once, while the game loads
@@ -98,20 +151,21 @@ export class Soldiers {
     const src = {}; for (const m of res.meshes) if (m.getTotalVertices()) src[m.name.slice(0, 4)] = m;
     this._bake(res, src.lod0);
     const sun = this.sun = sunDirection();
-    const mat = (name, tex) => { const m = new StandardMaterial(name, scene); if (tex) m.diffuseTexture = tex; m.emissiveColor = new Color3(0.2, 0.185, 0.155); m.specularColor = new Color3(0.05, 0.048, 0.043); m.specularPower = 18; return m; };
+    const mat = (name, tex) => { const m = new StandardMaterial(name, scene); if (tex) m.diffuseTexture = tex; m.emissiveColor = new Color3(0.2, 0.185, 0.155); m.specularColor = new Color3(0.05, 0.048, 0.043); m.specularPower = 18; new LookPlugin(m); return m; };
     const tex = new Texture(pic, scene, false, false); tex.anisotropicFilteringLevel = 2;
     const near = mat("soldier", tex), far = mat("soldierFar"); far.emissiveColor = new Color3(0.27, 0.25, 0.21);
-    this.mats = []; this.sets = [];
-    this.lods = ["lod0", "lod1", "lod2"].map((k, i) => { const m = this._mesh("soldier-" + k, src[k], MAX); m.material = i ? far : near; this.mats.push(m.bufM); this.sets.push(m.bufS); return m; });
+    this.mats = []; this.sets = []; this.looks = []; this._l = new Float32Array(4);
+    this.lods = ["lod0", "lod1", "lod2"].map((k, i) => { const m = this._mesh("soldier-" + k, src[k], MAX); m.material = i ? far : near; this.mats.push(m.bufM); this.sets.push(m.bufS); this.looks.push(m.bufL); return m; });
     const s = new StandardMaterial("soldierShade", scene); // as under the pickup (thief.js)
     s.diffuseColor = s.specularColor = new Color3(0, 0, 0); s.emissiveColor = new Color3(0.2, 0.17, 0.12); s.disableLighting = true; s.alpha = 0.5; s.zOffset = -2; s.backFaceCulling = false;
-    s.stencil.enabled = true; s.stencil.func = Constants.NOTEQUAL; s.stencil.funcRef = 3; s.stencil.opStencilDepthPass = Constants.REPLACE;
-    this.shade = this._mesh("soldierShade", src.lod2, MAX, false); this.shade.material = s; this.shadeM = this.shade.bufM; this.shadeS = this.shade.bufS;
-    this.one = this._mesh("soldierOne", src.lod1, 1); this.one.layerMask = 0; this.oneM = this.one.bufM; this.oneS = this.one.bufS; this.one.thinInstanceCount = 1; // never on the screen itself
-    for (const m of [...this.lods, this.shade]) { await m.material.forceCompilationAsync(m, { useInstances: true }).catch(() => {}); m.setEnabled(false); }
+    s.stencil.enabled = true; s.stencil.func = Constants.NOTEQUAL; s.stencil.funcRef = 3; s.stencil.opStencilDepthPass = Constants.REPLACE; new LookPlugin(s);
+    this.shade = this._mesh("soldierShade", src.lod2, MAX, false); this.shade.material = s; this.shadeM = this.shade.bufM; this.shadeS = this.shade.bufS; this.shadeL = this.shade.bufL;
+    this.one = this._mesh("soldierOne", src.lod1, 1); this.one.layerMask = 0; this.oneM = this.one.bufM; this.oneS = this.one.bufS; this.oneL = this.one.bufL; this.one.thinInstanceCount = 1; // never on the screen itself
+    const flat = new StandardMaterial("soldierOutline", scene); flat.disableLighting = true; flat.emissiveColor = Color3.White(); flat.fogEnabled = false; flat.backFaceCulling = false; new LookPlugin(flat); this.one.material = flat;
+    for (const m of [...this.lods, this.shade, this.one]) { await m.material.forceCompilationAsync(m, { useInstances: true }).catch(() => {}); if (m !== this.one) m.setEnabled(false); }
     for (const a of res.animationGroups) a.dispose(); for (const m of res.meshes) m.dispose(false, true); for (const k of res.skeletons) k.dispose(); for (const t of res.transformNodes) t.dispose();
   }
-  // every moment of every movement, as the 25 bone positions the graphics chip needs. The file is right-handed and the game
+  // every moment of every movement, as the bone positions the graphics chip needs. The file is right-handed and the game
   // left-handed, so everything is mirrored left to right here, once
   _bake(res, mesh) {
     const sk = mesh.skeleton, groups = [...res.animationGroups].sort((a, b) => a.name.localeCompare(b.name)), rows = []; this.clips = {};
@@ -128,6 +182,7 @@ export class Soldiers {
       }
       g.stop();
     }
+    for (const [down, up] of [["duck", "rise"], ["rpgduck", "rpgrise"]]) this.clips[down] = { ...this.clips[up], back: true }; // the same, backwards
     const w = rows[0].length, all = new Float32Array(w * rows.length); rows.forEach((r, i) => all.set(r, i * w));
     const man = this.vat = new BakedVertexAnimationManager(this.scene);
     man.texture = RawTexture.CreateRGBATexture(all, w / 4, rows.length, this.scene, false, false, Texture.NEAREST_NEAREST, Constants.TEXTURETYPE_FLOAT); man.texture.name = "soldierMoves";
@@ -137,11 +192,14 @@ export class Soldiers {
     const get = (k) => from.getVerticesData(k), P = Float32Array.from(get(VertexBuffer.PositionKind)), N = Float32Array.from(get(VertexBuffer.NormalKind)), I = Array.from(from.getIndices());
     for (let i = 0; i < P.length; i += 3) { P[i] = -P[i]; N[i] = -N[i]; }
     const m = new Mesh(name, this.scene), v = new VertexData(); v.positions = P; v.normals = N; v.indices = I;
-    const uv = get(VertexBuffer.UVKind), c = colour && get(VertexBuffer.ColorKind); if (uv) v.uvs = Float32Array.from(uv);
+    const uv2 = get(VertexBuffer.UV2Kind), uv = uv2 && get(VertexBuffer.UVKind), which = uv2 || get(VertexBuffer.UVKind), c = colour && get(VertexBuffer.ColorKind); if (uv) v.uvs = Float32Array.from(uv);
+    if (colour && !c) v.colors = new Float32Array(P.length / 3 * 4).fill(1);
     if (c) { const n = P.length / 3, st = c.length / n; v.colors = new Float32Array(n * 4).fill(1); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) v.colors[i * 4 + j] = c[i * st + j]; }
     v.matricesIndices = Float32Array.from(get(VertexBuffer.MatricesIndicesKind)); v.matricesWeights = Float32Array.from(get(VertexBuffer.MatricesWeightsKind)); v.applyToMesh(m);
+    { const n = P.length / 3, k = new Float32Array(n); for (let i = 0; i < n; i++) k[i] = Math.floor(which[i * 2] * 32); m.setVerticesData("piece", k, false, 1); }
     m.skeleton = this.bare; m.numBoneInfluencers = 4; m.bakedVertexAnimationManager = this.vat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.hasVertexAlpha = false;
     m.bufM = new Float32Array(16 * room); m.bufS = new Float32Array(4 * room); m.thinInstanceSetBuffer("matrix", m.bufM, 16, false); m.thinInstanceSetBuffer(S, m.bufS, 4, false);
+    m.bufL = new Float32Array(4 * room); m.thinInstanceSetBuffer("look", m.bufL, 4, false);
     return m;
   }
 }
