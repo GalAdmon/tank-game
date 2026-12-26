@@ -26,7 +26,6 @@ const AIM = [3.2, 2.1];              // s of aiming before a shot: until the pla
 const LOAD = [6, 9];                 // s behind cover between two rockets
 const REACH = 125;                   // m: further than this nobody shoots
 const LOST = 155;                    // m: the tank has left them behind
-export const SLOW = 7;               // s the turret turns slowly after a hit
 const TEAMS = [[1, 2], [1, 2], [2, 2], [2, 3]]; // [launchers, rifles] in the first team, the second, and so on
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -36,13 +35,13 @@ const deal = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] -
 export class Squad {
   constructor(scene, terrain, weapons, game) {
     Object.assign(this, { scene, terrain, weapons, game });
-    this.men = []; this.rockets = []; this.slow = 0; this.count = 0; this.due = false; this.wait = 0; this.tried = 0; this.drill = false; this.on = false;
+    this.men = []; this.rockets = []; this.count = 0; this.due = false; this.wait = 0; this.tried = 0; this.drill = false; this.on = false;
     this._build();
   }
   // the next giant spider waits while a team is fighting, or about to come
   get busy() { return this.on || (this.due && this.tried < 20); }
   get gunner() { return this.men.find((m) => m.u.rpg && !m.u.down) || null; }
-  clear() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.rockets.length = 0; this.on = this.due = this.drill = false; this.slow = 0; this._point(false); }
+  clear() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.rockets.length = 0; this.on = this.due = this.drill = false; this._point(false); }
   // a giant spider has died: once its young are dealt with, a team comes
   next() { if (!this.on) { this.due = true; this.wait = 6; this.tried = 0; } }
 
@@ -142,10 +141,11 @@ export class Squad {
   }
 
   // ---------- the rocket
-  _launch(m, st) {
+  // o: lead (how well he aims ahead of a moving tank, 1 = perfectly), miss (m)
+  _launch(m, st, { lead: ahead = 0.6, miss = 0.8 } = {}) {
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, from = new Vector3(u.x + s * 0.8, u.y + 1.55 * k, u.z + c * 0.8);
-    const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = 0.6 * T * st.speed; // he aims a little ahead, not enough for a fast tank
-    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-0.8, 0.8), st.y + rnd(1.3, 2), st.pos.z + Math.cos(st.heading) * lead + rnd(-0.8, 0.8));
+    const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed; // he aims a little ahead, not enough for a fast tank
+    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + rnd(1.1, 2.1), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
     this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false;
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
@@ -182,7 +182,7 @@ export class Squad {
     ps.startPositionFunction = (wm, pos) => { const k = Math.random(); pos.set(a.x + (b.x - a.x) * k + rnd(-0.1, 0.1), a.y + (b.y - a.y) * k + rnd(-0.1, 0.1), a.z + (b.z - a.z) * k + rnd(-0.1, 0.1)); };
     ps.manualEmitCount = Math.max(1, Math.round(Vector3.Distance(a, b) * 1.7 * Math.max(0.6, Q.particles)));
   }
-  // a hollow charge on thick armour: a hard bang, a jolt, and the turret works slowly for a while. The tank fights on
+  // a hollow charge on thick armour: a hard bang, a jolt, and whatever it breaks (hull.js)
   _struck(r, st, rock, view) {
     const W = this.weapons, p = r.p, back = r.v.scale(-1 / ROCKET);
     W._pooledFlash(p, 5.5, 0.16, 24); W.sparks(p, back, 1); W.dustPuff(new Vector3(st.pos.x, st.y + 0.8, st.pos.z), 1.1);
@@ -191,16 +191,15 @@ export class Squad {
     s.addColorGradient(0, new Color4(0.3, 0.27, 0.24, 0.9)); s.addColorGradient(0.4, new Color4(0.5, 0.46, 0.4, 0.55)); s.addColorGradient(1, new Color4(0.9, 0.85, 0.75, 0)); s.addSizeGradient(0, 0.9); s.addSizeGradient(1, 4.6);
     s.minLifeTime = 1.2; s.maxLifeTime = 3; s.addDragGradient(0, 0.5); s.addDragGradient(1, 0.95); s.gravity = new Vector3(0.8, 0.9, 0.3); s.manualEmitCount = Math.round(34 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
     st.speed *= 0.45; const twist = rnd(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1); st.heading += twist; view.yaw += twist; rock.v += rnd(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1);
-    W.shake = Math.max(W.shake, 0.8); this.slow = SLOW;
-    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.learn?.on("rpgHit");
+    W.shake = Math.max(W.shake, 0.8);
+    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p); this.game.ambush?.scored?.();
   }
 
   // ---------- every frame
   update(dt, st, rock, view) {
     if (document.body.classList.contains("lobby")) { if (this.on || this.rockets.length) this.clear(); return; }
-    this.slow = Math.max(0, this.slow - dt);
     const safe = inCompound(st.pos.x, st.pos.z), G = this.game;
-    if (this.due && !this.on && !safe && G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length && !G.supply?.pending) {
+    if (this.due && !this.on && !safe && !G.ambush?.busy && G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length && !G.supply?.pending) {
       if ((this.wait -= dt) <= 0 && !this._start()) { this.wait = 1; this.tried++; } // no heaps near here: look again as the tank drives on
     }
     if (this.men.length) {
@@ -208,7 +207,7 @@ export class Squad {
       for (const m of this.men) if (m.u.down && !m.fell) { m.fell = true; G.trophy.unlock(m); }
       for (const m of up) { this._man(m, dt, st, safe); near = Math.min(near, Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z)); }
       const armed = !!this.gunner; if (this.on && !armed) { // without a launcher they have nothing against a tank: the rest run for it
-        this._point(false); this.on = false; if (this.drill) this.next(); else G.spider.wait = Math.max(G.spider.wait, 12);
+        this._point(false); this.on = false; if (this.drill) this.next(); else G.teamGone?.();
         this.gone = true; for (const m of up) if (m.mode !== "flee") this._go(m, "flee");
       }
       if (this.on) this.gone = false;

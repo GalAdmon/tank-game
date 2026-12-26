@@ -64,6 +64,12 @@ import pickupEngineUrl from "./assets/pickup-engine.mp3?inline";
 import pickupRoadUrl from "./assets/pickup-road.mp3?inline";
 import rpgShotUrl from "./assets/rpg-shot.mp3?inline"; // a real RPG launcher
 import rpgRushUrl from "./assets/rpg-rush.mp3?inline"; // the rocket motor
+// The anti-tank ambush (27.12): Freesound, all CC0
+import whistleUrl from "./assets/whistle.mp3?inline"; // the commander's whistle
+import sniperShotUrl from "./assets/sniper-shot.mp3?inline";
+import sideChargeUrl from "./assets/side-charge.mp3?inline"; // the charge at the roadside, with the debris coming down
+import wallFallUrl from "./assets/wall-fall.mp3?inline";
+import tankLostUrl from "./assets/tank-lost.mp3?inline";
 import pickupEscapeUrl from "./assets/pickup-escape.mp3?inline"; // flooring it
 import pickupSkidUrl from "./assets/pickup-skid.mp3?inline";
 import fuelBlastUrl from "./assets/fuel-blast.mp3?inline"; // the fuel going up
@@ -343,7 +349,7 @@ export function initSound(game) {
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
-      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"]]) oneShot(url, key);
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"], [whistleUrl, "whistleRec"], [sniperShotUrl, "sniperRec"], [sideChargeUrl, "sideChargeRec"], [wallFallUrl, "wallFallRec"], [tankLostUrl, "tankLostRec"]]) oneShot(url, key);
     fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -652,6 +658,12 @@ export function initSound(game) {
   api.rpg = (p) => { hitAt("rpgShot", p, 1.3, { send: 0.5 }, 70); hitAt("rpgRush", p, 0.7, { after: 0.08, send: 0.2 }, 70); };
   api.rpgHit = (p) => { hitAt("pierceRec", p, 1.4, { rate: 0.75, send: 0.4 }); hitAt("boomRec", p, 1, { rate: 1.05, send: 0.5 }); hitAt("ringRec", p, 0.5, { rate: 0.6, after: 0.03, send: 0.5 }); jolt += 3; };
   api.rifle = (p) => hitAt("mgRec", p, 0.55, { rate: 1.45, send: 0.35 });
+  api.whistle = (p, n = 1) => { for (let i = 0; i < n; i++) hitAt("whistleRec", p, 0.8, { after: i * 0.55, send: 0.5 }, 90); };
+  api.sniper = (p) => hitAt("sniperRec", p, 1, { send: 0.6 }, 80);
+  api.sideCharge = (p) => { hitAt("sideChargeRec", p, 1.5, { send: 0.5 }, 70); jolt += 3; };
+  api.wallFall = (p, v = 1) => hitAt("wallFallRec", p, 0.9 * v, { send: 0.25 });
+  api.tankLost = (p) => { hitAt("tankLostRec", p, 1.6, { send: 0.6 }, 90); jolt += 4; };
+  api.theirMortar = (p) => hitAt("mortarRec0", p, 0.7, { rate: 1.15, send: 0.5 }, 60); // our own mortar's shot, a lighter tube, far off
   let plinkNext = 0;
   api.plink = (p) => { if (!S || ctx.currentTime < plinkNext) return; plinkNext = ctx.currentTime + 0.09; hitAt(Math.random() < 0.5 ? "ricNearRec" : "ringRec", p, 0.35, { rate: rnd(1.3, 1.8), send: 0.15 }); };
   api.fuelBlast = (p) => hitAt("fuelBlast", p, 1.3, { send: 0.6 }, 70);

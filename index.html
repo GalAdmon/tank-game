@@ -240,6 +240,16 @@
     #dial { transition: opacity .15s; } body.alert #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
+    /* damage (src/hull.js), shown on the marker itself */
+    #dial .hull path.en, #dial .hull path.fi { stroke: none; } #dial.en .hull path.en, #dial.fi .hull path.fi { stroke: #ff5a3c; stroke-width: 3; }
+    #dial.h1 .hull .body { stroke: #ffe08a; } #dial.h2 .hull .body { stroke: #ff9d45; fill: rgba(255,157,69,.18); } #dial.h3 .hull .body { stroke: #ff4d36; fill: rgba(255,77,54,.32); animation: hurt 1s ease-in-out infinite; } #dial.h4 .hull .body { stroke: #6b625a; fill: rgba(30,26,20,.6); }
+    #dial.tl .hull path.tl, #dial.tr .hull path.tr { stroke: #ff5a3c; stroke-width: 3; stroke-dasharray: 3 2; } #dial.gu .turret path { stroke: #ff5a3c; }
+    @keyframes hurt { 50% { fill-opacity: .25; } }
+    #cracks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; } #cracks path { fill: none; stroke: rgba(235,245,240,.62); stroke-width: .5; } #cracks circle { fill: rgba(235,245,240,.7); }
+    body.sight.blindSight #cracks { display: block; }
+    #lostBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -40%); opacity: 0; pointer-events: none; transition: opacity .5s, transform .5s; z-index: 20; text-align: center; color: #fffaf0; background: rgba(30,26,20,.72); padding: 20px 34px 24px; border-radius: 0; max-width: 78vw; font-family: "Handjet", system-ui, sans-serif; }
+    #lostBox b { font-size: 34px; } #lostBox p { margin: 6px 0 16px; font-size: 19px; } #lostBox button { font: 600 24px "Handjet", system-ui, sans-serif; color: #241d14; background: #ffb35c; border: 0; border-radius: 0; padding: 9px 34px; cursor: pointer; }
+    #lostBox.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%); } body.lobby #lostBox { display: none; } body.lost #btns, body.lost #joy, body.lost #trophyAlert, body.lost #aimRing, body.lost #gunMark { visibility: hidden; }
     /* one short line of help, once ever, when it matters (src/learn.js) */
     #hintLine { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
       font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 0; white-space: nowrap; }

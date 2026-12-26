@@ -3,6 +3,7 @@
 // at the same place, and the tank can ask for the exact height anywhere (heightAt).
 import { extraHeight } from "./berms.js";
 import { moundHeight, moundShade } from "./mounds.js";
+import { landHeight, landShade } from "./ambushland.js";
 import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "@babylonjs/core";
 
 const CELL = 2;          // metres between grid points
@@ -26,7 +27,7 @@ function vnoise(x, z, seed = 0) {
 
 // The shape of the land: wide, soft swells and small ripples, no dunes; here and there a few low heaps (mounds.js).
 export function rawHeight(x, z) {
-  return 1.4 * vnoise(x / 80, z / 80, 1) + 0.5 * vnoise(x / 26, z / 26, 2) + 0.12 * vnoise(x / 7, z / 7, 3) + moundHeight(x, z);
+  return 1.4 * vnoise(x / 80, z / 80, 1) + 0.5 * vnoise(x / 26, z / 26, 2) + 0.12 * vnoise(x / 7, z / 7, 3) + moundHeight(x, z) + landHeight(x, z);
 }
 
 // ---------- "poodra": fine powder sand (tileable textures) ----------
@@ -198,7 +199,7 @@ export class Terrain {
   // makes one frame slow enough to feel as a stutter on a phone.
   update(cx, cz, force = false) {
     if (this.job && !force) { if (this.job.next().done) this.job = null; return; }
-    if (!force && Math.abs(cx - this.centerX) < RECENTER && Math.abs(cz - this.centerZ) < RECENTER) return;
+    if (!force && !this.changed && Math.abs(cx - this.centerX) < RECENTER && Math.abs(cz - this.centerZ) < RECENTER) return;
     this.centerX = cx; this.centerZ = cz;
     const half = (CELLS * CELL) / 2;
     const ox = Math.round((cx - half) / CELL) * CELL;
@@ -208,7 +209,11 @@ export class Terrain {
     else this.job.next();
   }
 
+  // the shape of the land has changed inside this rectangle (an ambush site was put down or taken away): draw it again, over a few frames
+  refresh(area) { const c = this.changed; this.changed = c ? { x0: Math.min(c.x0, area.x0), x1: Math.max(c.x1, area.x1), z0: Math.min(c.z0, area.z0), z1: Math.max(c.z1, area.z1) } : area; }
+
   *_rebuild(ox, oz) {
+    const ch = this.changed; this.changed = null; let fresh = 0;
     const n = this.n, P = this.positions, N = this.normals, U = this.uvs, C = this.colors;
     // heights and tone once per point (plus a one-point border), then normals from the neighbours.
     // After a re-centre most points are the same as before, just shifted: copy those, and only
@@ -218,15 +223,16 @@ export class Terrain {
     const si = this.ox === undefined ? null : (ox - this.ox) / CELL, sj = this.ox === undefined ? null : (oz - this.oz) / CELL;
     for (let j = 0; j < m; j++) {
       for (let i = 0; i < m; i++) {
-        const k = j * m + i;
-        if (si !== null) {
+        const k = j * m + i, wx = ox + (i - 1) * CELL, wz = oz + (j - 1) * CELL;
+        if (si !== null && !(ch && wx >= ch.x0 - 3 && wx <= ch.x1 + 3 && wz >= ch.z0 - 3 && wz <= ch.z1 + 3)) {
           const pi = i + si, pj = j + sj;
           if (pi >= 0 && pi < m && pj >= 0 && pj < m) { H[k] = oldH[pj * m + pi]; T[k] = oldT[pj * m + pi]; continue; }
         }
-        const x = ox + (i - 1) * CELL, z = oz + (j - 1) * CELL;
+        const x = wx, z = wz; fresh++;
         H[k] = rawHeight(x, z);
         T[k] = 0.97 + 0.03 * vnoise(x / 60, z / 60, 11); // gentle tone patches over the land
       }
+      if (ch && fresh > 2500) { fresh = 0; yield; }
     }
     this.heights = H; this.tones = T; this.ox = ox; this.oz = oz;
     yield;
@@ -242,7 +248,7 @@ export class Terrain {
         const inv = 1 / Math.hypot(dx, 1, dz);
         N[v * 3] = -dx * inv; N[v * 3 + 1] = inv; N[v * 3 + 2] = -dz * inv;
         U[v * 2] = x / 7; U[v * 2 + 1] = z / 7;
-        const tone = (T[k] + 0.012 * y) * moundShade(x, z, N[v * 3], inv, N[v * 3 + 2]); // hollows a touch darker
+        const tone = (T[k] + 0.012 * y) * moundShade(x, z, N[v * 3], inv, N[v * 3 + 2]) * landShade(x, z, N[v * 3], inv, N[v * 3 + 2]); // hollows a touch darker
         C[v * 4] = tone; C[v * 4 + 1] = tone * 0.995; C[v * 4 + 2] = tone * 0.985; C[v * 4 + 3] = 1;
       }
     }

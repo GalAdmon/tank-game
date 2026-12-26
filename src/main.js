@@ -23,6 +23,9 @@ import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 import { cutLaunchers, Trophy } from "./trophy.js";
 import { Squad } from "./squad.js";
+import { Ambush } from "./ambush.js";
+import { Hull } from "./hull.js";
+import { Campaign } from "./campaign.js";
 import { Bushes } from "./mounds.js";
 import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
@@ -38,6 +41,8 @@ import { Thief } from "./thief.js";
 import { Soldiers } from "./soldiers.js";
 import { SoldierDrill } from "./soldierdrill.js";
 import { Halo } from "./halo.js";
+import { Site } from "./site.js";
+import { landSteep } from "./ambushland.js";
 import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
@@ -334,7 +339,7 @@ let brood = null; // made below, once the tank stands in its place
 const wreckables = () => [camp.breakables, range.gone ? null : range.breakables].filter(Boolean);
 const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
-weapons.held = () => spin.active;
+weapons.held = () => spin.active || G.hull?.lost;
 const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little on far and small targets
 const sight = (G.sight = new GunSight(scene, camera, tank, G)); // the gunner's view, through the tank's screen
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
@@ -343,15 +348,19 @@ const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races t
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
 const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers
 const squad = (G.squad = new Squad(scene, terrain, weapons, G)); // their anti-tank teams
+const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site); G.bushes = bushes; // the place of the anti-tank ambush
+weapons.ridges = () => site.on;
+const hull = (G.hull = new Hull(scene, G)); // what being hit does to the tank
+const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets.push(ambush);
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
-G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
+let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
 const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
 G.armed = () => intro.armed;
 G.rangeDone = () => { if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled) supply.first(); };
-G.supplied = () => { spider.wait = Math.max(spider.wait, 14); }; // full up: a breath before the first one
+const campaign = (G.campaign = new Campaign(G)); // practice, ammunition, then the ambush, and what follows it
 G.unlockAll = new URLSearchParams(location.search).has("all");
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
@@ -392,15 +401,15 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const throttle = Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
-  const steer = Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
+  const throttle = hull.lost ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
+  const drive = hull.drive, steer = hull.lost ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
-  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * throttle, ACCEL * dt);
-  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * throttle, ACCEL * 0.7 * dt);
+  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * drive * throttle, (state.speed > MAX_FWD * drive ? BRAKE * 0.6 : ACCEL) * dt);
+  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * Math.max(drive, 0.5) * throttle, ACCEL * 0.7 * dt);
   else state.speed = approach(state.speed, 0, DRAG * dt);
   // turning is slower at high speed; steering reverses naturally when backing up like a real tank's hull
   const turnTarget = steer * TURN_RATE * (1 - 0.45 * Math.min(1, Math.abs(state.speed) / MAX_FWD));
-  state.turn = approach(state.turn, turnTarget, 2.5 * dt);
+  state.turn = approach(state.turn, turnTarget * (0.4 + 0.6 * drive) + hull.pull * 0.05 * Math.min(1, Math.abs(state.speed) / 3), 2.5 * dt); // a broken track pulls to its side
   state.heading += state.turn * dt;
   view.yaw += state.turn * dt; // the view turns with the hull; the mouse adds to it
 
@@ -412,14 +421,14 @@ scene.onBeforeRenderObservable.add(() => {
     const worstAt = (px, pz) => {
       let w = 0;
       for (const [f, sd] of [[4.4 * lead, 0], [4.4 * lead, 1.6], [4.4 * lead, -1.6], [0, 1.9], [0, -1.9]])
-        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd));
+        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd), landSteep(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd) * 0.8);
       return w;
     };
     const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
-    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
-    const solid = () => camp.blocks(state) || supply.blocks(state);
+    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state) + site.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
+    const solid = () => camp.blocks(state) || supply.blocks(state) || site.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
       if (solid()) state.pos.addInPlace(step); else state.speed = 0;
@@ -464,9 +473,9 @@ scene.onBeforeRenderObservable.add(() => {
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
   const aimed = wrapAngle(state.turretYaw - spin.angle); // where it is aimed, leaving out a spin in progress: that is added on top
-  const diff = window.__game?.freezeTurret ? 0 : wrapAngle(wantYaw - aimed);
+  const diff = window.__game?.freezeTurret || hull.lost ? 0 : wrapAngle(wantYaw - aimed);
   // a rocket hit slows the turret for a while, and small spiders clinging to it make it heavy
-  const turretSpeed = TURRET_SPEED * (squad.slow > 0 ? 0.5 : 1) * (brood?.turretDrag ?? 1);
+  const turretSpeed = TURRET_SPEED * hull.turretRate * (brood?.turretDrag ?? 1);
   spin.advance(dt);
   state.turretYaw = wrapAngle(aimed + Scalar.Clamp(diff, -turretSpeed * dt, turretSpeed * dt) + spin.angle);
   // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
@@ -534,9 +543,9 @@ scene.onBeforeRenderObservable.add(() => {
 
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
-  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed);
+  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed && !hull.lost);
   spider.update(dt, tank, state, view, rock);
-  squad.update(dt, state, rock, view); trophy.update(dt);
+  hull.update(dt); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
   // the turret spin joins in when the first small spiders come out of the sand (Gal 2026-12-25)
@@ -545,7 +554,7 @@ scene.onBeforeRenderObservable.add(() => {
   intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
-  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); soldiers.update(dt);
+  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
   markers.update(state.pos);
   pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
@@ -560,7 +569,7 @@ scene.onBeforeRenderObservable.add(() => {
   hud.update({
     view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
-    range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    hull, range: want && !want.far && !hull.blind ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
@@ -592,7 +601,7 @@ if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProp
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   sight.toggle(false);
-  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); squad.clear(); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
@@ -609,6 +618,7 @@ G.practice = (kind) => {
   if (kind === "brood") brood.wait = 1.5;
   if (kind === "soldiers") { soldierDrill.start(state.pos, view.yaw); spider.wait = 100000; } // only the soldiers, for as long as the player likes
   if (kind === "squad") { squad.count = 0; squad.next(); squad.wait = 0.5; squad.drill = true; spider.wait = 100000; } // one team after another
+  if (kind === "atambush") { ambush.level = 0; ambush.next(0.3); campaign.off = false; campaign.stage = "ambush"; } // and then the game goes on from there
   if (kind === "thief") { thief.without = 9; supply._send("drop", 110); learn.say("תחמושת מוצנחת בדרך. סעו לסימון", 5, 2); }
 };
 initSound(window.__game);

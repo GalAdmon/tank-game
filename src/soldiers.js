@@ -101,10 +101,11 @@ export class Soldiers {
     return at;
   }
   onHit(p, big) { const u = this._hit; this._hit = null; if (u) { this.game.hitMark?.(big); this.kill(u); } if (big) this._blast(p, 5); return { quiet: true }; }
-  onBlast(p, v, o) { this._blast(p, o?.radius ?? 5); }
-  _blast(p, r) {
-    let n = 0;
-    for (const u of this.list) { if (u.down) continue; const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < r) { this.kill(u); n++; } else if (d < r * 2.5) this.flinch(u); }
+  onBlast(p, v, o) { this._blast(p, o?.radius ?? 5, !v); }
+  // above: it came down on them (a mortar bomb). Otherwise a man with a wall or a bank between him and the burst is far safer
+  _blast(p, r0, above = false) {
+    let n = 0; 
+    for (const u of this.list) { if (u.down) continue; const d = Math.hypot(u.x - p.x, u.z - p.z), r = !above && d < r0 && u.shield?.(p) ? r0 * 0.45 : r0; if (d < r) { this.kill(u); n++; } else if (d < r * 2.5) this.flinch(u); }
     if (n) this.game.hitMark?.(true);
   }
   // the tank drives over whoever stands in its way

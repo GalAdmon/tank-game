@@ -226,8 +226,8 @@ export class Supply {
   _done(s) {
     s.taken = true; this._glow(null); this.quiet = 20;
     if (s.marker) { this.game.markers?.remove(s.marker); s.marker = null; }
-    if (s.any) this.game.sound?.rackDone?.();
-    this.game.learn?.say(s.robbed ? "רוקנו לנו את הארגזים. נשאר רק מעט" : s.kind === "drop" ? "התחמושת מלאה! המדבר פתוח בפניכם. שימו לב לחול" : "מצאתם שאריות תחמושת", 5, 3);
+    if (s.any) this.game.sound?.rackDone?.(); this.game.hull?.mend(s.kind === "drop" ? 100 : 70); // spare parts and a breather
+    this.game.learn?.say(s.robbed ? "רוקנו לנו את הארגזים. נשאר רק מעט" : s.kind === "drop" ? "התחמושת מלאה והטנק תקין. קדימה" : "מצאתם שאריות תחמושת", 5, 3);
     if (this.pending && s.robbed) this.follow = 5; else this._free(); // only a full load counts
   }
   _free() { if (!this.pending) return; this.pending = false; this.game.supplied?.(); } // the spiders may come now
@@ -255,7 +255,7 @@ export class Supply {
       if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > 420)) this._remove(); // out of sight in the dust
       if (!s.taken) return;
     }
-    if (this.pending || !this.sent || (this.quiet -= dt) > 0) return;
+    if (this.pending || this.game.ambush?.busy || this.game.hull?.lost || !this.sent || (this.quiet -= dt) > 0) return;
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
     this._send(drop ? "drop" : "loot", drop ? 110 : LATER_AT);
