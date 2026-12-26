@@ -12,12 +12,12 @@
 
 export const CREDITS = [
   {
-    // CHECK before the game is shared: on Suno's free plan the song belongs to Suno and is for non-commercial use
-    // only; on a paid plan it is Gal's. Which plan it was made on is not known yet (26.12).
+    // Made on Suno's lowest paid plan (Gal 26.12). Suno: songs made on a paid plan belong to whoever made them,
+    // commercial use included, also after the plan ends. https://help.suno.com/en/articles/2416769
     what: "Home screen song (Controlled Aggression)",
     by: "Gal, made with Suno",
     source: "https://suno.com",
-    license: "Suno Terms of Service", licenseUrl: "https://suno.com/terms",
+    license: "Owned by Gal (Suno paid plan)", licenseUrl: "https://suno.com/terms",
     why: "Says where the music came from.",
     changes: "Made to sound like an old music radio: mono, less bass and treble, warmer, faint static; quieter.",
   },
