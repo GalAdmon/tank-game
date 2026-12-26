@@ -118,7 +118,18 @@ addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
 const down = (...c) => c.some((k) => keys.has(k));
 
-const view = { yaw: 0, pitch: 0.28, dist: 13 }; // camera heading, height angle, distance
+// Where the player aims: heading and elevation in the world (0 = level, up = positive). The gun follows it one to one and
+// the camera tilts with it, from a fixed height behind the tank. It used to climb when aiming low and sink behind the
+// turret when aiming high, so high and low targets could not be reached (Gal 2026-12-26).
+const AIM_REST = -0.038, LIFT = 0.28;    // aim at the start (a little below level); how high the camera sits behind the tank, as an angle
+const GUN_LOW = -0.12, GUN_HIGH = 0.35;  // Merkava 4: about -7 to +20 deg, measured from the hull
+const view = { yaw: 0, elev: AIM_REST, dist: 13, lo: GUN_LOW, hi: GUN_HIGH, held: 0 }; // lo..hi: what the gun reaches as the hull stands now
+// The aim stops where the gun stops, and moves again the moment the hand turns back
+const tiltAim = (d) => {
+  const from = Scalar.Clamp(view.elev, view.lo, view.hi);
+  view.held += view.elev - from; // the picture carries on from where it is
+  view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
+};
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
 document.addEventListener("pointerlockchange", () => { hint.style.opacity = document.pointerLockElement ? 0 : 1; });
@@ -127,7 +138,7 @@ addEventListener("mousemove", (e) => {
   if (G.mortar?.aiming) { G.mortar.drag(e.movementX * 0.6, e.movementY * 0.6); return; } // R held: the mouse moves the circle
   const f = G.focus?.steady(view.yaw) ?? 1; // near a far or small target the aim gets finer
   view.yaw -= e.movementX * 0.0025 * f;
-  view.pitch = Scalar.Clamp(view.pitch + e.movementY * 0.002 * f, -0.05, 1.2);
+  tiltAim(-e.movementY * 0.001 * f);
 });
 addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY * 0.01, 7, 30); }, { passive: true });
 
@@ -171,7 +182,7 @@ addEventListener("pointermove", (e) => {
   } else if (e.pointerId === touch.lookId) {
     const f = G.focus?.steady(view.yaw) ?? 1;
     view.yaw -= (e.clientX - touch.lx) * 0.006 * f;
-    view.pitch = Scalar.Clamp(view.pitch + (e.clientY - touch.ly) * 0.004 * f, -0.05, 1.2);
+    tiltAim(-(e.clientY - touch.ly) * 0.002 * f);
     touch.lx = e.clientX; touch.ly = e.clientY;
   }
 });
@@ -447,7 +458,9 @@ scene.onBeforeRenderObservable.add(() => {
   state.turretYaw = wrapAngle(aimed + Scalar.Clamp(diff, -turretSpeed * dt, turretSpeed * dt) + spin.angle);
   // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
   const hullTilt = state.pitch * Math.cos(state.turretYaw) - state.roll * Math.sin(state.turretYaw);
-  const wantGun = Scalar.Clamp(0.06 - view.pitch * 0.35 + hullTilt, -0.12, 0.35); // Merkava 4: about -7° to +20°
+  const wantGun = Scalar.Clamp(view.elev + hullTilt, GUN_LOW, GUN_HIGH);
+  view.lo = GUN_LOW - hullTilt; view.hi = GUN_HIGH - hullTilt;
+  view.held += (wantGun - hullTilt - view.elev - view.held) * (1 - Math.exp(-dt * 6)); // the hull tips past what the gun can make up for: the camera eases after the gun
   state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * 2 * dt);
   const prevTurret = tank.turretYaw;
   const gunPose = state.gunPitch * (1 - spin.level); // level while it spins
@@ -462,18 +475,22 @@ scene.onBeforeRenderObservable.add(() => {
 
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
-  const lift = view.pitch + Math.max(0, 0.42 - view.pitch) * mortar.view; // aiming the mortar: a little higher and further back, so circle and arc are seen
+  const lift = LIFT + (0.42 - LIFT) * mortar.view; // aiming the mortar: a little higher and further back, so circle and arc are seen
   const back = new Vector3(-Math.sin(view.yaw) * Math.cos(lift), Math.sin(lift), -Math.cos(view.yaw) * Math.cos(lift));
   const camPos = target.add(back.scale(view.dist + 7 * mortar.view));
   const aside = new Vector3(-Math.cos(view.yaw), 0, Math.sin(view.yaw)).scale(4 * mortar.view); // and to the right of the tank: seen from straight behind, the arc is only a line
   camPos.addInPlace(aside); target.addInPlace(aside);
   camPos.y = Math.max(camPos.y, terrain.heightAt(camPos.x, camPos.z) + 0.8);
+  const eye = camPos.clone(); // before the shake: the shake turns the picture too
   if (weapons.shake > 0) camPos.addInPlace(new Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).scale(weapons.shake * 0.6));
   camera.position.copyFrom(camPos);
   // Near a far or small target the view closes in a little (focus.js). It closes in on the sight, not on the middle of
   // the picture: the camera tips just enough that the sight stays where it was on the screen.
-  const ahead = target.add(new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw)).scale(4));
-  const elev = 0.06 - view.pitch * 0.35, gunY = state.y + 2.2;
+  // The camera looks where the gun is aimed, tipped down by a fixed angle, so the sight keeps its place on the screen and
+  // the tank stays below it. While the mortar is aimed the circle leads, not the gun: then the view stays level.
+  const elev = view.elev + view.held, gunY = state.y + 2.2, reach = view.dist + 7 * mortar.view;
+  const look = -Math.atan2(reach * Math.sin(lift), reach * Math.cos(lift) + 4) + (elev - AIM_REST) * (1 - mortar.view);
+  const ahead = eye.add(new Vector3(Math.sin(view.yaw), Math.tan(look), Math.cos(view.yaw)).scale(16));
   focus.update(dt, state.pos, gunY, { yaw: view.yaw, elev }, state.speed, mortar.aiming || spin.active || document.body.classList.contains("lobby"));
   if (focus.z > 0.001) {
     const flat = Math.hypot(ahead.x - camPos.x, ahead.z - camPos.z), axis = Math.atan2(ahead.y - camPos.y, flat);
@@ -527,7 +544,7 @@ scene.onBeforeRenderObservable.add(() => {
     kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
-    aimAngles: { view: { yaw: view.yaw, pitch: view.pitch }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
+    aimAngles: { view: { yaw: view.yaw, pitch: view.elev * 2 }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
   });
 });
 
@@ -562,7 +579,7 @@ G.practice = (kind) => {
   }
   const at = kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3];
   state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
-  view.yaw = at[2]; view.pitch = 0.28;
+  view.yaw = at[2]; view.elev = AIM_REST; view.held = 0;
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal

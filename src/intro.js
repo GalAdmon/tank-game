@@ -57,8 +57,8 @@ export class Intro {
     const moving = Math.abs(st.speed) > 0.4 || Math.abs(st.turn) > 0.08;
     // the hull carries the view round with it: only what the player's own hand adds counts as aiming
     const yaw = view.yaw - st.heading;
-    if (this.last) this.turned += Math.abs(wrap(yaw - this.last.yaw)) + Math.abs(view.pitch - this.last.pitch) * 0.6;
-    this.last = { yaw, pitch: view.pitch };
+    if (this.last) this.turned += Math.abs(wrap(yaw - this.last.yaw)) + Math.abs(view.elev - this.last.elev) * 1.2;
+    this.last = { yaw, elev: view.elev };
     if (this.step === "aim") this._aim(moving);
     else if (this.step === "drive") this._drive(moving);
   }

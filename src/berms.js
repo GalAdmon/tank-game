@@ -62,11 +62,13 @@ export function inCompound(x, z, margin = 0) {
 }
 
 // ---------- firing positions (Gal 2026-12-22): to the right of the compound, in view from its exit.
-// Each is a sand ramp a little wider than the tank and ~1.5 tanks long. The tank drives up it; at the top
+// Each is a sand ramp a little wider than the tank and ~2 tanks long. The tank drives up it; at the top
 // the last stretch is almost flat, so the hull levels out and the gun (Merkava: down to about -7 deg)
 // can still aim a little below the horizon at the range ahead. After firing it backs down behind the mound.
+// The level part is longer than the tracks, with room to spare: at 4 m the nose stayed up and the gun could not reach
+// down to the targets except from one single spot (Gal 2026-12-26). park: where the tank should stand, from the back foot.
 // Four in a row, about two tank-widths apart. The first one = the nearest to the compound.
-export const RAMP = { len: 13, top: 1.55, half: 2.9, fall: 2.6, drop: 2.6 };
+export const RAMP = { len: 18, park: 12.5, top: 1.55, half: 2.9, fall: 2.6, drop: 2.6 };
 export const RAMPS = [-95, -83, -71, -59].map((x) => ({ x, z: 60 })); // x of the centre line, z of the back foot (faces +Z)
 export const FIRST_RAMP = RAMPS[3];
 export const RAMP_BOUNDS = { x0: -95 - RAMP.half - RAMP.fall - 1, x1: -59 + RAMP.half + RAMP.fall + 1, z0: 59, z1: 60 + RAMP.len + RAMP.drop + 1 };
@@ -79,7 +81,7 @@ export function rampHeight(x, z) {
   for (const r of RAMPS) {
     const a = z - r.z, b = Math.abs(x - r.x);
     if (a <= 0 || b > RAMP.half + RAMP.fall) continue;
-    // ~9 deg up the first 9 m, nearly level for the last 4 m, then a short steep front face
+    // ~9 deg up the first 9 m, nearly level for the last 9 m, then a short steep front face
     let h = a < 9 ? 1.45 * (a / 9) - 0.25 * Math.sin((Math.PI * a) / 9) * (a / 9) : 1.45 + 0.1 * Math.min(1, (a - 9) / 4);
     if (a > RAMP.len) h = RAMP.top * (1 - sstep((a - RAMP.len) / RAMP.drop));
     h *= 1 - sstep((b - RAMP.half) / RAMP.fall); // the sides slope away
