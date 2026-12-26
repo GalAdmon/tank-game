@@ -139,7 +139,9 @@ export class Halo {
     return 1 - through;
   }
 
-  update(dt) {
+  // off: the tank is not in the picture at all (gunner's view)
+  update(dt, off) {
+    if (off) { this.on = false; this.level = 0; this._show(this.warm < 1); return; }
     // one point every other frame, in turn: renewed five times a second, and spread out so no frame feels it
     if ((this.odd = !this.odd)) { this.cover[this.turn] = this._covered(POINTS[this.turn]); this.turn = (this.turn + 1) % POINTS.length; }
     this.hidden = this.cover.reduce((a, b) => a + b, 0) / POINTS.length;

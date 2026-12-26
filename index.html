@@ -268,6 +268,22 @@
     #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; }
     #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
+    /* the gunner's view (src/gunsight.js): its button sits above the drive ring, one of the same set. In there only the sight,
+       the fire buttons and this button (the way back) are on the screen */
+    #btnSight { display: none; }
+    body.touch.started #btnSight { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
+      width: 58px; height: 58px; margin: -128px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
+      border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
+    #btnSight svg { width: 54%; height: 54%; } body.touch #btnSight.on { border-color: #7dff9a; color: #7dff9a; }
+    body.lobby #btnSight, body.unarmed #btnSight { display: none !important; }
+    #joy, #dial, #hud, .objMark { transition: opacity .25s; }
+    body.sight #joy, body.sight #dial, body.sight #hud, body.sight #touchHelp, body.sight .objMark { opacity: 0 !important; }
+    /* the sight's lines spread over the screen, as in the real one, and stay just as thin */
+    body.sight #aimRing { width: min(64vw, 128vh); height: min(32vw, 64vh); margin: max(-16vw, -32vh) 0 0 max(-32vw, -64vh); }
+    body.sight #gunMark { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
+    body.sight #aimRing path, body.sight #gunMark path { vector-effect: non-scaling-stroke; stroke-width: 1.3; }
+    body.sight #aimRing .lbl { left: 62%; top: 80%; font-size: 17px; }
+    body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 80px; } /* off the sight */
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }
@@ -342,10 +358,12 @@
     <span data-btn="btnMg"><b>לחצן ימני / F</b> (בהחזקה) מקלע מקביל</span><br />
     <span data-btn="btnSmoke"><b>G</b> רימוני עשן</span><br />
     <span data-btn="btnMortar"><b>R</b> (בהחזקה) מרגמה, העכבר מזיז את העיגול</span><br />
+    <span data-btn="btnSight"><b>Z</b> מבט תותחן</span><br />
     <span data-btn="btnSpin"><b>Q</b> מכת צריח</span><br />
     <span data-btn="btnTrophy"><b>T</b> מעיל רוח, כשננעלים עליכם</span>
   </div>
   <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
+  <button id="btnSight" aria-label="מבט תותחן"></button>
   <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
   <div id="aim"></div>
   <div id="gunStatus" dir="rtl"></div>
