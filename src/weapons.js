@@ -219,6 +219,7 @@ export class Weapons {
       const q = p.add(v.scale(dt));
       v.y -= G * dt;
       if (q.y <= this.terrain.heightAt(q.x, q.z)) return this._targetOn(seg, q) || q;
+      if (i <= 24 && this.ridges?.()) { const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = this.terrain.heightAt(mx, mz); if ((p.y + q.y) / 2 <= h) { const e = new Vector3(mx, h, mz); return this._targetOn(seg, e) || e; } }
       if (i % 20 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return t; seg = q; }
       p = q;
     }
@@ -758,7 +759,7 @@ export class Weapons {
       h.v += ((h.target - h.x) * 90 - h.v * 9) * d; h.x += h.v * d;
     }
     // main gun reload and magazine refill
-    if (this.reload > 0) this.reload = Math.max(0, this.reload - dt);
+    if (this.reload > 0) this.reload = Math.max(0, this.reload - dt * (window.__game?.hull?.gunRate ?? 1)); // slower with a damaged gun
     if (this.refill > 0) {
       this.refill -= dt;
       if (this.refill > 1 && Math.floor(this.refill / 2.2) !== Math.floor((this.refill + dt) / 2.2)) window.__game?.sound?.rack?.();
@@ -809,8 +810,12 @@ export class Weapons {
       const next = pr.p.add(pr.v.scale(dt));
       pr.v.y -= G * dt;
       pr.life -= dt;
-      let struck = null, after = null;
-      for (const tg of this.targets) { struck = tg.hitTest(pr.p, next); if (struck) { after = tg.onHit(struck, pr.big, pr.v); break; } }
+      // the ground first, in short steps: a shell covers 20 m and more in a frame and used to fly right through a narrow ridge
+      const far = Vector3.Distance(pr.p, next), cam = this.scene.activeCamera?.globalPosition;
+      if (cam && far > 4 && Vector3.DistanceSquared(cam, pr.p) < 62500) for (let i = 1, n = Math.ceil(far / 3); i < n; i++) { const q = Vector3.Lerp(pr.p, next, i / n); if (q.y <= this.terrain.heightAt(q.x, q.z)) { next.copyFrom(q); break; } }
+      let struck = null, after = null, by = null, nearest = Infinity;
+      for (const tg of this.targets) { const h = tg.hitTest(pr.p, next), d = h ? Vector3.DistanceSquared(pr.p, h) : Infinity; if (d < nearest) { nearest = d; struck = h; by = tg; } } // the nearest thing in the way stops it
+      if (by) after = by.onHit(struck, pr.big, pr.v);
       if (struck) { // most things stop a round and a shell bursts on them; some let it through or throw it off (hulk.js)
         if (pr.big && !after?.quiet) this._explode(struck, true);
         if (after?.go && (pr.hops = (pr.hops || 0) + 1) < 8) { pr.p = after.go.p; pr.v = after.go.v; live.push(pr); }

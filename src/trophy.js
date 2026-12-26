@@ -70,7 +70,7 @@ export function cutLaunchers(scene, tank) {
 export class Trophy {
   constructor(scene, launchers, weapons, game) {
     Object.assign(this, { scene, launchers, weapons, game });
-    this.stopped = 0; this.sources = []; this.lock = null; this.armed = false; this.quiet = 0; this.done = 0;
+    this.stopped = 0; this.sources = []; this.locks = []; this.armed = false; this.quiet = 0; this.done = 0;
     const ps = this.sparks = new ParticleSystem("trophySparks", 90, scene); // the penetrators and hot bits
     ps.particleTexture = weapons.flashTex; ps.emitter = new Vector3(0, -100, 0); keepTexture(ps);
     ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
@@ -83,8 +83,9 @@ export class Trophy {
   // list(): what is in the air ({p, v} each); kill(x): it has been shot down
   addSource(list, kill) { this.sources.push({ list, kill }); }
   // something has the tank in its sights and will fire within `secs`
-  lockOn(p, secs, by) { if (!this.lock) this._alarm(); this.lock = { p, left: secs, by }; }
-  unlock(by) { if (this.lock?.by === by) this.lock = null; } // he was hit, or took cover, before he fired
+  lockOn(p, secs, by) { if (!this.lock) this._alarm(); this.unlock(by); this.locks.push({ p, left: secs, by }); this.locks.sort((a, b) => a.left - b.left); }
+  unlock(by) { this.locks = this.locks.filter((l) => l.by !== by); } // he was hit, or took cover, before he fired
+  get lock() { return this.locks[0] || null; } // several may aim at once: the one who fires first
   _alarm() { if (this.alert) return; this.game.sound?.locked?.(); this.game.haptic?.(0.3); }
   get charges() { return this.launchers.reduce((n, L) => n + L.charges, 0); }
   // the alert is up while something is locked on or on its way
@@ -136,7 +137,7 @@ export class Trophy {
     this.threat = null;
     let near = null;
     for (const src of this.sources) for (const g of src.list()) { const t = this._threat(g); if (t && (!near || t.t < near.t)) { near = t; near.src = src; } }
-    if (this.lock && (this.lock.left -= dt) <= 0) this.lock = null;
+    for (const l of this.locks) l.left -= dt; if (this.lock?.left <= 0) this.locks = this.locks.filter((l) => l.left > 0);
     const from = near ? near.g.p : this.lock?.p;
     if (from) { if (!this.quiet && !this.lock) this._alarm(); this.threat = Math.atan2(from.x - st.pos.x, from.z - st.pos.z); this.quiet = 0.7; } // compass bearing, for the alert's arrow
     else if ((this.quiet = Math.max(0, this.quiet - dt)) === 0) this.armed = false; // over: the next attack needs a new press

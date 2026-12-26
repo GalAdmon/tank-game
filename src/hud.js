@@ -42,9 +42,10 @@ export class Hud {
     this.hitT = -1;
     this.dial = el(`<div id="dial"><svg viewBox="-30 -30 60 60">
       <path class="view" d="M0 0L-9 -27A28 28 0 0 1 9 -27Z"/>
-      <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path d="M-8 -9v20M8 -9v20"/></g>
+      <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path class="tl" d="M-8 -9v20"/><path class="tr" d="M8 -9v20"/><path class="en" d="M-4.5 -10.5H4.5"/><path class="fi" d="M-5 10.5H5"/></g>
       <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg>
       <span id="dialSpeed"><b>0</b> קמ״ש</span></div>`);
+    el(`<svg id="cracks" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice"><path d="M128 38L139 22L143 0M128 38L160 33L200 41M128 38L146 60L151 100M128 38L112 52L84 61L60 100M128 38L108 27L99 0M139 22L160 33L163 15M146 60L170 55M112 52L108 27M112 52L122 66L146 60M84 61L70 40M170 55L200 72"/><circle cx="128" cy="38" r="1.6"/></svg>`); // broken glass, in the gunner's view
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret"); this.spd = this.dial.querySelector("b");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
     // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
@@ -75,7 +76,7 @@ export class Hud {
   }
 
   // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
-  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin }) {
+  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull }) {
     const show = (node, p) => {
       node.style.opacity = p ? 1 : 0;
       if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
@@ -142,6 +143,12 @@ export class Hud {
     if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
     if (this.last.sl !== slowed) { this.last.sl = slowed; this.turG.classList.toggle("slow", slowed); }
 
+    // the marker shows the tank's own state: paler to red as it takes hits, and the part that is out of order
+    if (hull) {
+      const hs = hull.lost ? "h4" : hull.strength > 75 ? "" : hull.strength > 50 ? "h1" : hull.strength > 25 ? "h2" : "h3", p = hull.parts, cls = [hs, p.track && (hull.pull > 0 ? "tl" : "tr"), p.engine && "en", p.fire && "fi", p.gun && "gu"].filter(Boolean).join(" ");
+      if (this.last.hc !== cls) { this.last.hc = cls; this.dial.className = cls; }
+      if (this.last.bl !== hull.blind) { this.last.bl = hull.blind; document.body.classList.toggle("blindSight", hull.blind); }
+    }
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     this._set("kmh", this.spd, "textContent", String(kmh));

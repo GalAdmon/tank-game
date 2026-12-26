@@ -1,0 +1,92 @@
+// What being hit does to the tank (Gal 2026-12-26: realistic damage from every weapon, up to the tank being destroyed).
+//
+// The real thing: a Merkava 4 is thickest in front and on the front of the turret, thinner along the sides and thinnest
+// behind. A light RPG warhead mostly fails against the front, can get through a side and is most dangerous from behind.
+// Most hits do not finish a tank, they take something away from it: a track, the turret drive, the sights. (Lebanon 2006:
+// of the tanks hit, fewer than half were penetrated.) The engine is in front, so what comes through there costs speed.
+// The crew puts right what it can, slowly. Several hits through the armour, and it burns.
+//
+// strength: 100 = whole, 0 = destroyed. parts: what is out of order, and for how many seconds more.
+import { Vector3, Color4, ParticleSystem } from "@babylonjs/core";
+import { smokePS } from "./weapons.js";
+import { Q } from "./quality.js";
+
+const HIT = { // strength lost: [front, side, rear] of the hull, then of the turret
+  rpg: { hull: [8, 17, 27], turret: [6, 14, 19] }, charge: { hull: [20, 25, 28], turret: [20, 25, 28] },
+};
+const MEND = { track: 11, engine: 16, turret: 7, gun: 14, sight: 12, fire: 6 }; // s until the crew has it going again
+export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", sight: "הכוונות נסדקו", fire: "אש בחלק האחורי! הצוות מכבה" };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
+
+export class Hull {
+  constructor(scene, game) { Object.assign(this, { scene, game }); this.onLost = []; this.reset(); }
+  reset() { this.strength = 100; this.parts = {}; this.pull = 0; this.quiet = 99; this.lost = false; this.count = 0; this.ease = 1; this.floor = 0; this.saves = 0; this._smoke(null); }
+
+  // ---- what the rest of the game asks
+  get drive() { return this.lost ? 0 : (this.parts.track ? 0.36 : 1) * (this.parts.engine ? 0.6 : 1) * (this.strength < 25 ? 0.85 : 1); }
+  get turretRate() { return this.parts.turret ? 0.5 : 1; }
+  get gunRate() { return this.parts.gun ? 0.6 : 1; }
+  get blind() { return !!this.parts.sight; }
+
+  // which way the armour is facing at p: 0 front, 1 side, 2 rear, and whether it is the turret
+  zone(p) {
+    const st = this.game.state, dx = p.x - st.pos.x, dz = p.z - st.pos.z, c = Math.cos(st.heading), s = Math.sin(st.heading), l = dx * s + dz * c, w = dx * c - dz * s;
+    if (p.y > st.y + 1.8) { const a = Math.abs(wrap(Math.atan2(dx, dz) - st.heading - st.turretYaw)); return { turret: true, face: a < 0.8 ? 0 : a < 2.3 ? 1 : 2 }; }
+    return { turret: false, face: l > 3.1 ? 0 : l < -3.1 ? 2 : 1, left: w > 0 };
+  }
+
+  // something has hit the tank. kind: rpg, charge, mortar (o.near: m from the hull), sniper. -> strength lost
+  hit(kind, p, o = {}) {
+    if (this.lost) return 0; const z = this.zone(p), f = z.face; this.count++; this.quiet = 0; let d = 0;
+    const out = (part, k = 1) => { const was = this.parts[part]; this.parts[part] = Math.max(was || 0, MEND[part] * k); if (part === "track") this.pull = z.left ? 1 : -1; if (!was) this.game.learn?.say(PARTS[part], 3.2, 3); };
+    if (kind === "rpg") {
+      d = HIT.rpg[z.turret ? "turret" : "hull"][f] * rnd(0.85, 1.15);
+      if (z.turret) { if (f || Math.random() < 0.3) out("turret"); else if (Math.random() < 0.45) out("gun"); }
+      else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < 0.55) out("track"); } else out("fire");
+    } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
+    else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; if (near < 1 && Math.random() < 0.6) out("sight"); else if (near < 4 && Math.random() < 0.2) out("sight", 0.6); }
+    else if (kind === "sniper") { d = 0; out("sight"); }
+    if (d) this._lose(d * this.ease * (this.floor ? (this.strength < 30 ? 0.45 : this.strength < 60 ? 0.75 : 1) : 1));
+    return d;
+  }
+  _lose(d) {
+    const was = this.strength; this.strength = Math.max(0, was - d);
+    // the first ambush of all: a crew in its first fight holds on a little longer than it should, but not for ever
+    if (this.strength < this.floor && this.saves > 0) { this.strength = Math.min(was, this.floor); if (was <= this.floor + 0.01) this.saves--; }
+    if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("הטנק פגוע קשה! תפסו מחסה או פרסו עשן", 3.6, 4);
+    if (this.strength <= 0) this._destroyed();
+  }
+  _destroyed() {
+    this.lost = true; const G = this.game, st = G.state, W = G.weapons, p = new Vector3(st.pos.x, st.y + 1.6, st.pos.z); st.speed = 0; this.parts = {};
+    W._pooledFlash(p, 9, 0.35, 40); W._pooledFlash(p.add(new Vector3(0, 2, 0)), 5, 0.6, 14); W.sparks(p, new Vector3(0, 1, 0), 1.4); W.sandHeave(new Vector3(st.pos.x, st.y, st.pos.z), 0.6); W.shake = 1.2;
+    G.sound?.tankLost?.(p); G.haptic?.(1); this._smoke("lost"); for (const f of this.onLost) f();
+  }
+  // everything put right (an ammunition drop brings spare parts too)
+  mend(to = 100) { this.strength = Math.max(this.strength, to); this.parts = {}; this.pull = 0; }
+
+  update(dt) {
+    if (this.lost) { this._place(); return; }
+    this.quiet += dt; for (const k of Object.keys(this.parts)) {
+      if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * this.ease * dt);
+      if ((this.parts[k] -= dt) <= 0) { delete this.parts[k]; if (k === "track") { this.pull = 0; this.game.learn?.say("הזחל תוקן, אפשר לנוע", 2.2, 2); } }
+    }
+    if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
+    this._smoke(this.parts.fire ? "fire" : this.strength < 22 ? "bad" : this.strength < 45 ? "some" : null); this._place();
+  }
+  // smoke out of the damage: thin and grey, then thick and dark
+  _smoke(kind) {
+    if (kind === this.kind) return; this.kind = kind; if (this.ps) { this.ps.disposeOnStop = true; this.ps.stop(); this.ps = null; } if (this.flame) { this.flame.disposeOnStop = true; this.flame.stop(); this.flame = null; } if (!kind) return;
+    const big = kind === "lost", k = { some: 0.35, bad: 0.7, fire: 0.75, lost: 1 }[kind], ps = this.ps = smokePS("hullSmoke", big ? 320 : 120, this.scene), c = big ? 0.16 : kind === "some" ? 0.62 : 0.34;
+    ps.emitter = new Vector3(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5); ps.direction1 = new Vector3(-0.5, 2, -0.5); ps.direction2 = new Vector3(0.7, big ? 6 : 3.6, 0.7); ps.minEmitPower = 0.6; ps.maxEmitPower = 1;
+    ps.addColorGradient(0, new Color4(c, c * 0.95, c * 0.88, 0)); ps.addColorGradient(0.08, new Color4(c, c * 0.95, c * 0.88, 0.75 * k + 0.1)); ps.addColorGradient(1, new Color4(c + 0.35, c + 0.32, c + 0.27, 0));
+    ps.addSizeGradient(0, 0.7 + k * 0.6); ps.addSizeGradient(1, big ? 11 : 3 + 3 * k); ps.minLifeTime = big ? 4 : 1.8; ps.maxLifeTime = big ? 8 : 3.4; ps.gravity = new Vector3(1.3, big ? 0.5 : 0.3, 0.5); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = (big ? 36 : 14 + 16 * k) * Q.particles; ps.start();
+    if (kind !== "lost" && kind !== "fire") return;
+    const f = this.flame = smokePS("hullFire", 90, this.scene); f.emitter = new Vector3(); f.minEmitBox = new Vector3(-0.6, 0, -0.6); f.maxEmitBox = new Vector3(0.6, 0.2, 0.6); f.direction1 = new Vector3(-0.4, 2, -0.4); f.direction2 = new Vector3(0.5, big ? 5 : 3, 0.5); f.minEmitPower = 0.6; f.maxEmitPower = 1;
+    f.addColorGradient(0, new Color4(2.4, 1.7, 0.7, 0.9)); f.addColorGradient(0.5, new Color4(1.8, 0.7, 0.22, 0.75)); f.addColorGradient(1, new Color4(0.4, 0.3, 0.25, 0)); f.addSizeGradient(0, big ? 1.4 : 0.6); f.addSizeGradient(1, big ? 2.6 : 1);
+    f.minLifeTime = 0.35; f.maxLifeTime = 0.8; f.spriteCellChangeSpeed = 1.5; f.blendMode = ParticleSystem.BLENDMODE_STANDARD; f.emitRate = (big ? 60 : 30) * Q.particles; f.start();
+  }
+  _place() {
+    const st = this.game.state, s = Math.sin(st.heading), c = Math.cos(st.heading), back = this.kind === "fire" ? -3.4 : this.kind === "lost" ? 0 : 2.4;
+    if (this.ps) this.ps.emitter.set(st.pos.x + s * back, st.y + (this.kind === "lost" ? 2.4 : 1.7), st.pos.z + c * back); if (this.flame) this.flame.emitter.set(st.pos.x + s * back, st.y + (this.kind === "lost" ? 2.3 : 1.5), st.pos.z + c * back);
+  }
+}
