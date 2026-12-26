@@ -288,7 +288,8 @@
     body.sight #gunMark { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
     body.sight #aimRing path, body.sight #gunMark path { vector-effect: non-scaling-stroke; stroke-width: 1.3; }
     body.sight #aimRing .lbl { left: 62%; top: 80%; font-size: 17px; }
-    body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 80px; } /* off the sight */
+    body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 80px; }
+    body.touch.sight #hintLine { left: auto; right: calc(50% - 38px); transform: translate(0, 6px); } body.touch.sight #hintLine.on { transform: none; } /* clear of the smoke button */ /* off the sight */
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }
