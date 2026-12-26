@@ -12,6 +12,16 @@
 
 export const CREDITS = [
   {
+    // CHECK before the game is shared: on Suno's free plan the song belongs to Suno and is for non-commercial use
+    // only; on a paid plan it is Gal's. Which plan it was made on is not known yet (26.12).
+    what: "Home screen song (Tactical Pause)",
+    by: "Gal, made with Suno",
+    source: "https://suno.com",
+    license: "Suno Terms of Service", licenseUrl: "https://suno.com/terms",
+    why: "Says where the music came from.",
+    changes: "Made to sound like an old music radio: mono, less bass and treble, warmer, faint static; quieter.",
+  },
+  {
     what: "Pointing hand and mouse icons in the opening tutorial",
     by: "Phosphor Icons",
     source: "https://phosphoricons.com (via the npm package @phosphor-icons/core)",

@@ -55,6 +55,7 @@ import woodRecUrl from "./assets/wood-snap.mp3?inline";
 import canvasRecUrl from "./assets/canvas-tear.mp3?inline";
 import clangRecUrl from "./assets/pole-clang.mp3?inline";
 import quakeRecUrl from "./assets/sand-quake.mp3?inline";
+import lobbySongUrl from "./assets/lobby-song.mp3?url"; // Gal's song, through audio-tools/radio-song.sh. A file of its own, so the game itself loads no slower
 import menuRecUrl from "./assets/menu-click.mp3?inline";
 import ammoBoxUrl from "./assets/ammo-box.mp3?inline"; // a full steel ammunition box set down
 import ammoRattleUrl from "./assets/ammo-rattle.mp3?inline"; // rounds rattling in their box
@@ -165,6 +166,7 @@ export function initSound(game) {
       api.ready = true;
       api.ctx = ctx;
       api._parts = S; // for testing the mix
+      startSong();
       setTimeout(() => { try { spiderBufs(); } catch { /* made on first use instead */ } }, 1200); // spider sounds made now, not mid-fight
     }
     if (ctx.state !== "running") ctx.resume();
@@ -195,6 +197,44 @@ export function initSound(game) {
       unlock();
     }
   }, 1000);
+  // ---------- home screen score: Gal's song on an ordinary music radio (26.12) ----------
+  // Plays while the lobby is open and loops; falls silent (without losing its place) in the sound catalog and
+  // when the page is hidden, and is switched off when the game starts.
+  const SONG = 0.8;
+  let songWanted = false, songBytes = null;
+  const songLevel = () => { if (S?.song) S.song.g.gain.setTargetAtTime(api.preview || document.hidden ? 0 : SONG, ctx.currentTime, 0.15); };
+  async function startSong() {
+    const parts = S, c = ctx;
+    if (!parts || !songWanted || parts.song || parts.songLoading) return;
+    parts.songLoading = true;
+    try {
+      const buf = await c.decodeAudioData((await songBytes).slice(0));
+      if (S !== parts || !songWanted) return;
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf; src.loop = true; g.gain.value = 0;
+      src.connect(g).connect(parts.master); src.start();
+      parts.song = { src, g, buf }; songLevel();
+    } catch { /* no song: the home screen is just quiet */ } finally { parts.songLoading = false; }
+  }
+  api.lobbySong = (on) => {
+    songWanted = on;
+    if (on) {
+      songBytes ||= fetch(lobbySongUrl).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      songBytes.catch(() => { songBytes = null; });
+      if (ctx) startSong();
+      else try { // some browsers let a returning player hear sound before the first touch: ask with a throwaway context
+        const ask = new (window.AudioContext || window.webkitAudioContext)();
+        const over = setTimeout(() => ask.close(), 1500);
+        ask.onstatechange = () => { if (ask.state === "running") { clearTimeout(over); ask.close(); if (songWanted) unlock(); } };
+      } catch { /* starts at the first touch */ }
+    } else if (S?.song) {
+      const { src, g } = S.song; S.song = null;
+      g.gain.setTargetAtTime(0, ctx.currentTime, 0.25); src.stop(ctx.currentTime + 1.5);
+    }
+  };
+  api.songDemo = () => { if (S?.song) play(S.song.buf, { dest: S.preview, gain: SONG }); }; // for the catalog
+  document.addEventListener("visibilitychange", songLevel);
+
   if (api.autostart) unlock();
   api.unlock = unlock;
 
@@ -783,7 +823,7 @@ export function initSound(game) {
     api.preview.nodes = []; api.preview.end = 0;
   };
   // the catalog page opened or closed: while it is open the tank itself keeps quiet
-  api.catalog = (on) => { if (on) unlock(); api.stopPreview(); api.preview = on ? { nodes: [], end: 0 } : null; };
+  api.catalog = (on) => { if (on) unlock(); api.stopPreview(); api.preview = on ? { nodes: [], end: 0 } : null; songLevel(); };
   api.previewLeft = () => (S && api.preview ? api.preview.end - ctx.currentTime : 0);
 
   // ---------- live mixing, every frame ----------
