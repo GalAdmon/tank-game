@@ -260,11 +260,10 @@
     #introShade.deep { opacity: 1; z-index: 4; box-shadow: 0 0 22px 200vmax rgba(20,16,10,.6); }
     #introHand { position: fixed; left: 50%; top: 56%; width: 0; height: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .3s; --seen: 0; }
     #introHand.on { opacity: var(--seen); transition: none; }
-    #introHand svg { position: absolute; left: -31px; top: -10px; width: 72px; height: 72px; color: #fff; /* a white outline, no fill (Gal 2026-12-26) */ overflow: visible; transform-origin: 44% 12%; }
-    #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; }
+    /* our own line drawing, its fingertip at 0,0: white lines, no fill (Gal 2026-12-26) */
+    #introHand svg { position: absolute; left: -42px; top: -16px; width: 84px; height: 90px; color: #fff; overflow: visible; transform-origin: 42px 16px; }
+    #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; transform-origin: 30px 14px; }
     #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
-    #introHand .tip { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
-    #introHand.mouse .tip { display: none; }
     #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; } #pointer.on { display: block; }
     #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; }
     #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
