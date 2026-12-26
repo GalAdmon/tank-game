@@ -325,6 +325,22 @@ export const CREDITS = [
     changes: "Trimmed; the explosion is two recordings layered.",
   },
   {
+    what: "The militia soldier's body, shirt, trousers, shoes and skeleton",
+    by: "MakeHuman: Data Collection AB, Joel Palmius, Jonas Hauquier",
+    source: "http://www.makehumancommunity.org (via the packages anny and ara3d-data)",
+    license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Reshaped, lightened and recoloured. The headband, mask, vest, pouches, knee pads, boot shafts, rifle and sling are our own.",
+  },
+  {
+    what: "The militia soldier's movements (Universal Animation Library)",
+    by: "Quaternius",
+    source: "https://opengameart.org/content/universal-animation-library",
+    license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Moved onto our skeleton, arms redone to hold a rifle; aiming and shooting are our own.",
+  },
+  {
     what: "Vite build tool",
     by: "Evan You and Vite contributors",
     source: "https://github.com/vitejs/vite",

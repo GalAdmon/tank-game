@@ -19,7 +19,7 @@ Rules, set by Gal:
 
 ## Specs: keep them true
 
-`docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`, `ammo-thief.md`. Gal reads these instead of the code.
+`docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`, `ammo-thief.md`, `soldier.md`. Gal reads these instead of the code.
 
 1. **Any change to behaviour or numbers** (ammo, range, speed, damage, timing, new or removed abilities) updates the matching spec in the same pull request, including the date at its top.
 2. **Every new enemy gets its own file**, built like the existing ones, with links to it from the others.

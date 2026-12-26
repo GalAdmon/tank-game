@@ -33,6 +33,8 @@ import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
 import { Supply } from "./supply.js";
 import { Thief } from "./thief.js";
+import { Soldiers } from "./soldiers.js";
+import { SoldierDrill } from "./soldierdrill.js";
 import { Halo } from "./halo.js";
 import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
@@ -338,6 +340,8 @@ let drilled = false; // a practice scenario from the settings was chosen: enemie
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
 const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races the player to it
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
+const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers: so far only in practice
+const soldierDrill = new SoldierDrill(soldiers);
 G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
@@ -410,7 +414,7 @@ scene.onBeforeRenderObservable.add(() => {
     const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
-    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
+    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
     const solid = () => camp.blocks(state) || supply.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
@@ -536,7 +540,7 @@ scene.onBeforeRenderObservable.add(() => {
   intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
-  supply.update(dt, state.pos); thief.update(dt, state.pos);
+  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); soldiers.update(dt);
   markers.update(state.pos);
   pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
@@ -583,7 +587,7 @@ if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProp
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   sight.toggle(false);
-  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
     if (!range.gone) range.dispose(); restoreRamps();
@@ -598,6 +602,7 @@ G.practice = (kind) => {
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider.spitWait = 1.5; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand
   if (kind === "brood") brood.wait = 1.5;
+  if (kind === "soldiers") { soldierDrill.start(state.pos, view.yaw); spider.wait = 100000; } // only the soldiers, for as long as the player likes
   if (kind === "thief") { thief.without = 9; supply._send("drop", 110); learn.say("תחמושת מוצנחת בדרך. סעו לסימון", 5, 2); }
 };
 initSound(window.__game);
