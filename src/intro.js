@@ -1,0 +1,97 @@
+// The first minute (Gal 2026-12-25), one thing at a time, while the tank still stands in its compound:
+//  1. aim:  the picture dims a little and a hand slides right, then left, leaving a white streak that shows which way.
+//           Gone as soon as the player has moved the gun anywhere
+//  2. drive: the ramps are marked, then everything but the drive ring goes dark. Gone as soon as the tank moves
+//  3. go:   nothing on the screen but the mark. No weapon buttons at all until the tank is out of the compound (armed)
+// On a computer the same with a mouse in place of the hand, and the list of keys in place of the ring.
+// Nobody is held back: driving off first is fine, and leaving the compound ends it whatever has been done.
+import { inCompound } from "./berms.js";
+import { ICONS } from "./icons.js";
+
+const AIMED = 0.14;           // rad the player has to move the aim (about 8 deg): a nudge by mistake is not enough
+const REACH = 118;            // px the hand slides to each side
+const STREAK = 0.34;          // s of movement the streak keeps
+const RING = 15;              // px from the fingertip to the ring round it
+const LOOP = 4.3;             // s for one round of the hand
+const MARK_FIRST = 1.3;       // s the mark on the ramps is seen before the rest goes dark
+const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// where the hand is, -1..1 (left..right): from the middle to the right, a rest, all the way to the left, a rest
+const slide = (t) => (t < 1.5 ? ease((t - 0.5) / 0.85) : 1 - 2 * ease((t - 1.65) / 1.35));
+
+export class Intro {
+  // onDrive: time to mark the ramps; onArmed: out of the compound, the weapons are the player's
+  constructor(game, { onDrive, onArmed }) {
+    Object.assign(this, { game, onDrive, onArmed }); this.step = "aim"; this.t = 0; this.turned = 0; this.armed = false;
+    this.touch = document.body.classList.contains("touch");
+    document.body.classList.add("unarmed");
+    const el = (id, html = "") => { const d = document.createElement("div"); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
+    this.shade = el("introShade");
+    this.hand = el("introHand", `<i class="streak"></i>${this.touch ? ICONS.hand : ICONS.mouse}`);
+    this.hand.classList.toggle("mouse", !this.touch);
+    this.streak = this.hand.firstChild; this.icon = this.hand.lastChild;
+    this.parts = [".touch", ".toLeft", ".toRight"].map((q) => this.icon.querySelector(q)); // the mouse has none of them
+  }
+
+  _shade(level, hole = null) { // hole: the element left in the light
+    const s = this.shade.style;
+    if (hole) {
+      const r = hole.getBoundingClientRect(), round = hole.id === "joy", m = round ? 16 : 6;
+      s.left = `${r.left - m}px`; s.top = `${r.top - m}px`; s.width = `${r.width + 2 * m}px`; s.height = `${r.height + 2 * m}px`; s.borderRadius = round ? "50%" : "0";
+    } else if (level) s.left = s.top = "-10px", s.width = s.height = "0";
+    this.shade.className = level;
+  }
+  _say(text) { this.game.learn?.say(text, 1e6, 3); this.said = text; }
+  _hush() { if (this.said) this.game.learn?.hush(this.said); this.said = null; }
+
+  _clear() { this._shade(""); document.body.classList.remove("showAim"); this.hand.classList.remove("on"); this._hush(); }
+  // a practice scenario, or everything unlocked: straight to the weapons
+  skip() { this._clear(); this.step = "done"; this._arm(); }
+  _arm() { if (this.armed) return; this.armed = true; document.body.classList.remove("unarmed"); this.onArmed?.(); }
+
+  update(dt, st, view) {
+    if (this.armed) return;
+    if (document.body.classList.contains("lobby")) { this.last = null; return; }
+    if (this.game.unlockAll || !inCompound(st.pos.x, st.pos.z, -4)) { this.skip(); return; }
+    this.t += dt;
+    const moving = Math.abs(st.speed) > 0.4 || Math.abs(st.turn) > 0.08;
+    // the hull carries the view round with it: only what the player's own hand adds counts as aiming
+    const yaw = view.yaw - st.heading;
+    if (this.last) this.turned += Math.abs(wrap(yaw - this.last.yaw)) + Math.abs(view.elev - this.last.elev) * 1.2;
+    this.last = { yaw, elev: view.elev };
+    if (this.step === "aim") this._aim(moving);
+    else if (this.step === "drive") this._drive(moving);
+  }
+
+  _aim(moving) {
+    if (this.turned > AIMED) { this._clear(); this.step = "drive"; this.t = 0; this.onDrive?.(); return; }
+    const on = !moving && this.t > 0.7; // already driving: nothing in the way until the tank stands again
+    if (on !== this.shown) {
+      this.shown = on;
+      if (!on) { this._clear(); return; }
+      this._shade("soft"); document.body.classList.add("showAim"); this.hand.classList.add("on"); this.t0 = this.t;
+      this._say(this.touch ? "החליקו אצבע על המסך כדי להזיז את הכוונת" : "לחצו על המסך והזיזו את העכבר כדי להזיז את הכוונת");
+    }
+    if (!on) return;
+    const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.5, t - STREAK)) * REACH, len = Math.abs(x - from);
+    const seen = Math.min(1, t / 0.3) * (1 - ease((t - 3.55) / 0.4)), press = ease((t - 0.2) / 0.25) * (1 - ease((t - 3.2) / 0.3));
+    this.hand.style.setProperty("--seen", seen.toFixed(2));
+    this.icon.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(1.12 - 0.12 * press).toFixed(3)})`;
+    // at rest both arrows show; on the move the one behind gives way to the streak
+    const moved = Math.min(1, len / 30), [touch, left, right] = this.parts;
+    if (touch) { touch.style.opacity = press.toFixed(2); left.style.opacity = (x > from ? 1 - moved : 1).toFixed(2); right.style.opacity = (x < from ? 1 - moved : 1).toFixed(2); }
+    // the streak: thin and clear where the finger was, thick and white at the finger
+    // it starts at the edge of the ring round the fingertip, so the finger itself stays a clean outline
+    const back = x >= from ? -1 : 1;
+    this.streak.style.width = `${Math.max(0, len - RING).toFixed(1)}px`;
+    this.streak.style.transform = `translate(${(x + back * RING).toFixed(1)}px, 0) scaleX(${back})`;
+  }
+
+  _drive(moving) {
+    if (moving) { this._clear(); this.step = "go"; return; }
+    if (this.t < MARK_FIRST || this.dark) return;
+    this.dark = true;
+    this._shade("deep", document.getElementById(this.touch ? "joy" : "hud"));
+    this._say(this.touch ? "גררו את העיגול וסעו לנקודה א: המטווח" : "סעו עם W A S D לנקודה א: המטווח");
+  }
+}

@@ -1,8 +1,17 @@
 // Loads the Merkava model and wires up its moving parts:
 // 20 spinning wheels, two scrolling tracks, a turning turret and a gun that tilts.
 // Coordinates are the model's own (scene is right-handed): front = +Z, left = +X, up = +Y.
-import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer } from "@babylonjs/core";
+import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
+
+// unpack the compressed model with our own copy of the decoder (no internet needed)
+const base = new URL("draco/", document.baseURI).href;
+// some hosted pages don't allow WebAssembly; then use the plain-JavaScript decoder instead
+let wasmOk = false;
+try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); wasmOk = true; } catch {}
+DracoDecoder.DefaultConfiguration = wasmOk
+  ? { wasmUrl: base + "draco_wasm_wrapper_gltf.js", wasmBinaryUrl: base + "draco_decoder_gltf.wasm", fallbackUrl: base + "draco_decoder_gltf.js" }
+  : { fallbackUrl: base + "draco_decoder_gltf.js" };
 
 const TURRET_MIN_Y = 1.7;                        // parts that start above this height ride on the turret
 const TURRET_PIVOT = new Vector3(0, 1.75, -0.9);  // centre of the turret ring
@@ -10,6 +19,21 @@ const GUN_PIVOT = new Vector3(0, 2.3, 1.0);       // where the gun tilts
 const GUN_PARTS = ["barrel", "barrel_2", "barrel_tip", "Object_4", "Object_5", "Object_11"];
 const SPLIT_PARTS = ["Object_20"];               // mixed hull+turret pieces, split by height
 const TRACK_UV_PER_M = 1.55;
+
+// download a text file, reporting progress (size known from the build: about 10.4 MB)
+async function fetchText(url, onProgress) {
+  const r = await fetch(url);
+  const total = +r.headers.get("content-length") || 10.4e6;
+  const reader = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    onProgress?.(Math.min(1, got / total));
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
 
 export class Tank {
   static async load(scene, onProgress) {
@@ -20,9 +44,15 @@ export class Tank {
 
   async _load(scene, onProgress) {
     this.root = new TransformNode("tank", scene);
-    const res = await SceneLoader.ImportMeshAsync("", "/", "tank-web.glb", scene, (e) => {
-      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
-    });
+    const progress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
+    let res;
+    if (import.meta.env.PROD) {
+      // the hosted (phone) build keeps the model as text, since the host only serves web file types
+      const b64 = await fetchText("tank-web.glb.txt", onProgress);
+      res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + b64, scene, null, ".glb");
+    } else {
+      res = await SceneLoader.ImportMeshAsync("", "./", "tank-web.glb", scene, progress);
+    }
     const modelRoot = res.meshes[0];
     modelRoot.parent = this.root;
     modelRoot.position.y = 0.03; // track bottoms sit on the ground

@@ -1,0 +1,151 @@
+// On-screen display, modelled on mobile tank games Gal collected (see the project journal):
+//  - a gunner's sight: crosses and stadia lines where you are looking (where the gun is ordered to go) and a
+//    thin cross where the gun really points right now. The turret takes time to traverse, so the cross
+//    trails the sight and settles in its middle once the gun is on target.
+//  - a reload bar under the sight and a ring on the fire button, range next to the sight
+//  - a top-down hull and turret marker at the bottom (which way the hull faces, which way the gun faces)
+//  - dark see-through buttons with icons and round counts
+// No map, score, timer or health bars: there are no enemies yet, and a map would break the endless desert.
+import { ICONS } from "./icons.js";
+import { MORTAR_RELOAD } from "./mortar.js";
+import { MG_BELT_SWAP } from "./weapons.js";
+
+const RING = 2 * Math.PI * 25; // circumference of the reload arc (r = 25 in a 56 box)
+
+export class Hud {
+  constructor() {
+    const el = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); const n = d.firstChild; document.body.appendChild(n); return n; };
+    // Sight, inspired by the Merkava gunner's sight in Gal's reference stills (not a copy): four small
+    // crosses, side stadia lines and top/bottom posts follow where you look; the thin centre cross is where
+    // the gun really points and settles between the four crosses once the turret has caught up.
+    const cross = (x, y) => `M${x - 7} ${y}h14M${x} ${y - 5}v10`;
+    // motion blur on the sights only while they sweep fast across the screen (Gal): turning the turret, raising or
+    // lowering the gun, or both at once. Not from the tank's own speed: the sights are stabilised. One blur per sight,
+    // split into sideways and up/down parts so a diagonal sweep smears diagonally.
+    el(`<svg width="0" height="0" style="position:absolute">
+      <filter id="blurAim" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0 0"/></filter>
+      <filter id="blurGun" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="0 0"/></filter></svg>`);
+    this.blurs = [
+      { fe: document.querySelector("#blurAim feGaussianBlur"), prev: null, bx: 0, by: 0, sd: "0.0 0.0" },
+      { fe: document.querySelector("#blurGun feGaussianBlur"), prev: null, bx: 0, by: 0, sd: "0.0 0.0" },
+    ];
+    this.lastT = performance.now();
+    this.aim = el(`<div id="aimRing"><svg viewBox="-100 -50 200 100"><g filter="url(#blurAim)">
+      <path class="ticks" d="${cross(0, -19)}${cross(0, 19)}${cross(-23, 0)}${cross(23, 0)}"/>
+      <path class="stadia" d="M-96 -24H-48M-100 2H-62M-96 26H-48M48 -24H96M62 2H100M48 26H96M0 -50v13M0 37v13"/>
+      <path class="base" d="M-20 33H20"/><path class="arc" d="M-20 33H20"/></g></svg><span class="lbl" dir="rtl"></span></div>`);
+    this.arc = this.aim.querySelector(".arc"); this.lbl = this.aim.querySelector(".lbl");
+    this.arc.style.strokeDasharray = `40 40`;
+    this.gun = el(`<div id="gunMark"><svg viewBox="-30 -30 60 60"><g filter="url(#blurGun)"><path d="M-28 0H28M0 -28V28"/></g></svg></div>`);
+    // hit marker (Gal): a small white X between the sights, at the gun's cross, when a shot hits something
+    this.hit = el(`<div id="hitMark"><svg viewBox="-10 -10 20 20"><path d="M-7 -7L-2.5 -2.5M7 -7L2.5 -2.5M-7 7L-2.5 2.5M7 7L2.5 2.5"/></svg></div>`);
+    this.hitT = -1;
+    this.dial = el(`<div id="dial"><svg viewBox="-30 -30 60 60">
+      <path class="view" d="M0 0L-9 -27A28 28 0 0 1 9 -27Z"/>
+      <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path d="M-8 -9v20M8 -9v20"/></g>
+      <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg>
+      <span id="dialSpeed"><b>0</b> קמ״ש</span></div>`);
+    this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret"); this.spd = this.dial.querySelector("b");
+    // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
+    // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
+    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><circle r="9"/><path d="M-10 -15L0 -28L10 -15Z"/></svg>
+      <span><b></b><i></i></span>${ICONS.trophy}</button>`);
+    this.alertT = this.alert.querySelector("b"); this.alertS = this.alert.querySelector("i"); this.where = this.alert.querySelector(".where path");
+    // icons and counters on the phone buttons
+    this.btn = {};
+    for (const [id, icon] of [["btnFire", "shell"], ["btnMg", "mg"], ["btnSmoke", "smoke"], ["btnMortar", "mortar"], ["btnSpin", "spin"]]) {
+      const b = document.getElementById(id);
+      b.innerHTML = `<svg class="rl" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25"/></svg>${ICONS[icon]}<span class="n"></span>`;
+      b.querySelector(".rl circle").style.strokeDasharray = `${RING} ${RING}`;
+      this.btn[id] = { el: b, n: b.querySelector(".n"), rl: b.querySelector(".rl circle") };
+    }
+    this.status = document.getElementById("gunStatus"); // computer only: ammo counts (phones show them on the buttons)
+    this.last = {};
+  }
+
+  hitMark(big) {
+    this.hitT = performance.now(); this.hitBig = big;
+    this.hit.classList.remove("pop"); void this.hit.offsetWidth; this.hit.classList.add("pop"); // restart the pop on every hit
+    this.hit.classList.toggle("big", !!big);
+  }
+
+  _set(key, node, prop, value) { // touch the page only when something changed
+    if (this.last[key] === value) return;
+    this.last[key] = value; node[prop] = value;
+  }
+
+  // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
+  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin }) {
+    const show = (node, p) => {
+      node.style.opacity = p ? 1 : 0;
+      if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+    };
+    const away = mortar.aiming || spin.active; // the gun's sight steps aside for the mortar's circle, and while the turret spins
+    show(this.aim, away ? null : view); show(this.gun, away ? null : gun);
+    const hp = gun || view;
+    if (performance.now() - this.hitT < 700 && hp) this.hit.style.transform = `translate(${hp.x.toFixed(1)}px, ${hp.y.toFixed(1)}px)`;
+    // Blur from how fast each sight sweeps across the world (the view sight stays mid-screen while the world
+    // slides under it, so screen movement can't tell): turning = sideways smear, raising/lowering = up/down smear.
+    const now = performance.now(), dt = Math.max(1, now - this.lastT) / 1000; this.lastT = now;
+    const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    [[aimAngles?.view, 1], [aimAngles?.gun, 1.6]].forEach(([a, gain], i) => {
+      const b = this.blurs[i];
+      const ry = a && b.prev ? Math.abs(wrap(a.yaw - b.prev.yaw)) / dt : 0, rp = a && b.prev ? Math.abs(a.pitch - b.prev.pitch) / dt : 0;
+      b.prev = a ? { yaw: a.yaw, pitch: a.pitch } : null;
+      // rad/s: a calm aim stays sharp; a fast sweep smears a little (Gal: "טיפה")
+      const tx = Math.min(3.5, Math.max(0, (ry * gain - 0.45) * 2.2)), ty = Math.min(3.5, Math.max(0, (rp * gain - 0.25) * 4));
+      const k = Math.min(1, dt * 12); // quick to appear, quick to settle, no flicker
+      b.bx += (tx - b.bx) * k; b.by += (ty - b.by) * k;
+      const sd = `${(Math.round(b.bx * 5) / 5).toFixed(1)} ${(Math.round(b.by * 5) / 5).toFixed(1)}`;
+      if (sd !== b.sd) { b.sd = sd; b.fe.setAttribute("stdDeviation", sd); }
+    });
+    const locked = view && gun && Math.hypot(view.x - gun.x, view.y - gun.y) < 7;
+    this.aim.classList.toggle("lock", !!locked); this.gun.classList.toggle("lock", !!locked);
+
+    // main gun: 0 = just fired, 1 = loaded
+    const loading = w.ready === 0 ? (w.stowed > 0 ? 1 - w.refill / 14 : 0) : w.reload > 0 ? 1 - w.reload / 4.5 : 1;
+    const ready = w.canFire();
+    this.arc.style.strokeDashoffset = (40 * (1 - loading)).toFixed(1); // reload bar under the sight
+    this.aim.classList.toggle("loading", !ready);
+    const txt = ready && range ? `${range} מ׳` : ""; // no words while loading: the bar under the sight shows it
+    this._set("lbl", this.lbl, "textContent", txt);
+
+    const f = this.btn.btnFire, m = this.btn.btnMg, s = this.btn.btnSmoke;
+    // loading = the button goes empty, then fills back up from the bottom in its normal colour (Gal 2026-12-21)
+    const fill = (b, wait, k) => { b.el.classList.toggle("wait", wait); const v = wait ? Math.max(0, Math.min(1, k)).toFixed(2) : "1"; if (this.last["fill" + b.el.id] !== v) { this.last["fill" + b.el.id] = v; b.el.style.setProperty("--fill", v); } };
+    fill(f, !ready, loading);
+    // cooling down, or a new belt going in: whichever takes longer
+    fill(m, w.mgOverheat || !w.belt, Math.min(w.mgOverheat ? 1 - w.mgHeat : 1, w.belt ? 1 : w.beltSwap > 0 ? 1 - w.beltSwap / MG_BELT_SWAP : 0));
+    const smokeWait = w.smoke <= 0 || w.smokeCooldown > 0;
+    fill(s, smokeWait, w.smoke > 0 ? 1 - w.smokeCooldown / 3 : 0);
+    // ready to fire, and small beside it what is stowed (nothing there = no second number)
+    const count = (now, more) => `${now}${more ? `<small>+${more}</small>` : ""}`;
+    this._set("nf", f.n, "innerHTML", count(w.ready, w.stowed));
+    this._set("nm", m.n, "innerHTML", count(w.belt, w.mgStowed)); // left in the belt + in spare belts
+    this._set("ns", s.n, "textContent", String(w.smoke));
+
+    // mortar: hidden until it has been unlocked
+    const o = this.btn.btnMortar;
+    if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
+    fill(o, mortar.reload > 0 || !mortar.bombs, mortar.bombs ? 1 - mortar.reload / MORTAR_RELOAD : 0);
+    this._set("no", o.n, "textContent", String(mortar.bombs));
+    if (this.last.su !== spin.unlocked) { // the turret spin too: it turns up with the first small spiders, and its lesson lights it up (spinlesson.js)
+      this.last.su = spin.unlocked; document.body.classList.toggle("noSpin", !spin.unlocked);
+    }
+    fill(this.btn.btnSpin, !spin.ready, spin.loading);
+    const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
+    if (this.last.al !== al) {
+      this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
+      const [t, u] = { lock: ["ננעלו עליכם!", "לחצו: מעיל רוח"], armed: ["מעיל רוח", "מיירט…"], empty: ["ננעלו עליכם!", "מעיל רוח נטען. זוזו!"] }[al] || ["", ""];
+      if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
+    }
+    if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
+    if (this.last.sl !== slowed) { this.last.sl = slowed; this.turG.classList.toggle("slow", slowed); }
+
+    this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
+    this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
+    this._set("kmh", this.spd, "textContent", String(kmh));
+    const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+  }
+}
