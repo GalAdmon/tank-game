@@ -12,6 +12,7 @@
 // The camera sits on the line of the gun itself: what the player sees in the middle is what a shell can reach.
 import { Constants, Effect, PostProcess, Texture, Vector3 } from "@babylonjs/core";
 import { ICONS } from "./icons.js";
+import { canvasSize } from "./canvassize.js";
 
 const MAG = 4;               // times closer than the outside view
 const HAND = 0.3;            // how fast the aim follows the hand in here (1 = as outside): about one to one with the picture
@@ -60,7 +61,7 @@ export class GunSight {
     const pp = this.pp = new PostProcess("gunScreen", "gunScreen", ["aspect", "level", "bend", "time", "grid", "blip", "flash"], null, 1, null, Texture.BILINEAR_SAMPLINGMODE, engine, false, null, Constants.TEXTURETYPE_UNSIGNED_BYTE);
     pp.samples = Math.min(4, engine.getCaps().maxMSAASamples || 1); // edges as smooth as outside
     pp.onApply = (fx) => {
-      const k = engine.getRenderWidth() / (engine.getRenderingCanvas()?.clientWidth || engine.getRenderWidth());
+      const k = engine.getRenderWidth() / (canvasSize(engine.getRenderingCanvas()).w || engine.getRenderWidth());
       fx.setFloat("aspect", this.aspect); fx.setFloat("level", this.level); fx.setFloat("bend", this.bend); fx.setFloat("time", this.time % 600);
       fx.setFloat("grid", Math.max(3, Math.round(2 * k))); fx.setFloat("blip", this.blip); fx.setFloat("flash", this.flash);
     };
@@ -117,7 +118,7 @@ export class GunSight {
   // a point of the flat picture -> where the bent screen shows it, so the sights and arrows sit on the right spot
   bent(p) {
     if (!p || !this.bend) return p;
-    const el = this.scene.getEngine().getRenderingCanvas(), w = el.clientWidth / 2, h = el.clientHeight / 2, a = this.aspect, n = a * a + 1;
+    const size = canvasSize(this.scene.getEngine().getRenderingCanvas()), w = size.w / 2, h = size.h / 2, a = this.aspect, n = a * a + 1;
     const sx = (p.x / w - 1) * (1 + this.bend), sy = (p.y / h - 1) * (1 + this.bend);
     let f = 1; for (let i = 0; i < 8; i++) f = 1 / (1 + this.bend * f * f * (sx * sx * a * a + sy * sy) / n);
     return { x: (sx * f + 1) * w, y: (sy * f + 1) * h };

@@ -141,7 +141,7 @@ export class Ambush {
     const c = this.chief; if (c) this.game.sound?.whistle?.(new Vector3(c.u.x, c.u.y + 1.6, c.u.z), 1);
     this.say(why === "found" ? "גיליתם אותם! מארב נ״ט, הם פותחים באש" : "מארב! אש מכמה כיוונים", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
-    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 3; } // the first one is meant to be survived, only just
+    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 6; } // the first one is meant to be survived, only just
     const ready = G.filter((m) => this.site.shows(m.u.x, m.u.z, this.seen)), first = ready.filter((m) => m.team !== "C").slice(0, why === "found" ? 1 : 2);
     this._volley(first.length ? first : ready.slice(0, 1), why === "found" ? 1.2 : 0.4);
     this.tick = 4.5; this.bomb = 5; this.stage = s.v;
@@ -296,9 +296,16 @@ export class Ambush {
   }
   blow(c) {
     if (!c.live) return; c.live = false; this.site.hideCharge(c); const st = this.game.state, W = this.game.weapons, p = new Vector3(c.x, c.y, c.z), dx = c.x - st.pos.x, dz = c.z - st.pos.z, d = Math.hypot(dx, dz);
-    this.game.sound?.sideCharge?.(p); W._explode(p, true, 0.8); W.sandHeave(p, 0.45); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
+    this.game.sound?.sideCharge?.(p); W._explode(p, true, 0.55); this._column(p); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
     if (d < 14) { const k = d < 7 ? 1 : d < 10 ? 0.55 : 0.2; this.game.hull.hit("charge", new Vector3(c.x, st.y + 1, c.z), { k }); st.speed *= 0.3; W.sparks(new Vector3(st.pos.x + dx * 0.3, st.y + 1, st.pos.z + dz * 0.3), new Vector3(-dx, 2, -dz).normalize(), 1); W.shake = Math.max(W.shake, 0.9); this.game.haptic?.(1); this.scored(); }
     else this.say("מטען צד התפוצץ בלי לפגוע", 2.8, 3); this.heard(p, 0.5); if (this.phase === "set") this._open("charge");
+  }
+
+  // explosives in sandy ground: a tall, narrow, dirty column, darker than the sand round it, that leans away with the wind
+  _column(p) {
+    const s = smokePS("chargeColumn", 110, this.scene), W = this.game.weapons; W._pooledFlash(p.add(new Vector3(0, 1.5, 0)), 7, 0.14, 24); s.emitter = p.clone(); s.minEmitBox = new Vector3(-0.8, 0, -0.8); s.maxEmitBox = new Vector3(0.8, 1, 0.8); s.direction1 = new Vector3(-3, 3, -3); s.direction2 = new Vector3(3, 42, 3); s.minEmitPower = 0.8; s.maxEmitPower = 1;
+    s.addColorGradient(0, new Color4(0.66, 0.57, 0.45, 0.9)); s.addColorGradient(0.25, new Color4(0.8, 0.71, 0.58, 0.8)); s.addColorGradient(1, new Color4(1.02, 0.95, 0.83, 0)); s.addSizeGradient(0, 1.6); s.addSizeGradient(0.2, 3.6); s.addSizeGradient(1, 8.5); s.minLifeTime = 4; s.maxLifeTime = 8; s.addDragGradient(0, 0.1); s.addDragGradient(0.12, 0.72); s.addDragGradient(0.35, 0.95); s.addDragGradient(1, 0.97);
+    s.gravity = new Vector3(0.9, 0.2, 0.4); s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.manualEmitCount = Math.round(95 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.start();
   }
 
   // ---------- every frame

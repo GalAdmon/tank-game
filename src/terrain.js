@@ -232,12 +232,12 @@ export class Terrain {
         H[k] = rawHeight(x, z);
         T[k] = 0.97 + 0.03 * vnoise(x / 60, z / 60, 11); // gentle tone patches over the land
       }
-      if (ch && fresh > 2500) { fresh = 0; yield; }
+      if (fresh > 1800) { fresh = 0; yield; }
     }
     this.heights = H; this.tones = T; this.ox = ox; this.oz = oz;
     yield;
     for (let j = 0; j < n; j++) {
-      if (j && j % 80 === 0) yield;
+      if (j && j % 40 === 0) yield;
       for (let i = 0; i < n; i++) {
         const x = ox + i * CELL, z = oz + j * CELL;
         const v = j * n + i, k = (j + 1) * m + (i + 1);

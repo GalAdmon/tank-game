@@ -710,7 +710,7 @@ export class Weapons {
     }
     this.pellets.push(...pellets);
     // white smoke pouring from every pellet, in the air and on the ground
-    const trail = smokePS("wpTrail", 600, s); // ~45 a second for 11 s, most still alive at the end
+    const trail = smokePS("wpTrail", 600, s); // ~35 a second for 11 s, most still alive at the end
     trail.emitter = p.clone();
     trail.startPositionFunction = (wm, pos) => {
       const alive = pellets.filter((q) => q.burn > 0);
@@ -720,11 +720,11 @@ export class Weapons {
     };
     trail.direction1 = new Vector3(-0.4, 0.2, -0.4); trail.direction2 = new Vector3(0.4, 0.9, 0.4);
     trail.minEmitPower = 0.3; trail.maxEmitPower = 0.9;
-    trail.addColorGradient(0, new Color4(1.70, 1.70, 1.70, 0.0)); trail.addColorGradient(0.03, new Color4(1.65, 1.65, 1.63, 0.55));
-    trail.addColorGradient(0.6, new Color4(1.60, 1.60, 1.58, 0.35)); trail.addColorGradient(1, new Color4(1.58, 1.58, 1.56, 0));
+    trail.addColorGradient(0, new Color4(1.70, 1.70, 1.70, 0.0)); trail.addColorGradient(0.03, new Color4(1.65, 1.65, 1.63, 0.64));
+    trail.addColorGradient(0.6, new Color4(1.60, 1.60, 1.58, 0.43)); trail.addColorGradient(1, new Color4(1.58, 1.58, 1.56, 0));
     trail.addSizeGradient(0, 3); trail.addSizeGradient(0.1, 12); trail.addSizeGradient(1, 30);
     trail.minLifeTime = 25; trail.maxLifeTime = 45;
-    trail.emitRate = 45 * Q.particles;
+    trail.emitRate = 35 * Q.particles;
     trail.addDragGradient(0, 0.6); trail.addDragGradient(1, 0.98);
     trail.gravity = WIND.scale(0.4).add(new Vector3(0, 0.12, 0)); // hot smoke rises a little, then drifts away
     trail.minAngularSpeed = -0.25; trail.maxAngularSpeed = 0.25;

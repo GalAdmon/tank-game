@@ -17,6 +17,7 @@ const CELL = 2, STEP = 1.5;           // m: the ground's grid, and the grid men 
 const NU = Math.ceil((BOX.u * 2) / STEP), NV = Math.ceil((BOX.v1 - BOX.v0) / STEP);
 const TILE = 2.3;                     // m of wall per picture
 const THICK = 0.46;
+const SILL = 1.12, LINTEL = 1.86;      // m: a window, in the middle fifth of a piece of house wall
 
 // a wall from [u, v] to [u, v], height, and the gaps in it (from, to, in metres along it)
 const WALLS = [
@@ -32,7 +33,7 @@ const WALLS = [
 ];
 // [what, u, v, turned, size, sunk]
 const THINGS = [
-  ...[-5.6, -3, -0.4, 2.2, 4.8].map((u, i) => ["barrier", u + 0.2, 53 + (i % 2 ? 0.5 : -0.2), (i % 2 ? 0.12 : -0.08), 1.62, 0.05]),
+  ...[-5.6, -3, -0.4, 2.2, 4.8].map((u, i) => ["barrier", u + 0.2, 53 + [0.1, 0.7, -0.3, 0.5, -0.1][i], [-0.22, 0.12, -0.1, 0.27, -0.16][i], 1.62, 0.05]),
   ["boulder3", 27, 53, 0.4, 1.5, 0.5], ["boulder2", 12.6, 52.6, 1.1, 1.45, 0.3], ["boulder3", 31.5, 60, 2.2, 1.7, 0.6], ["boulder5", 26, 59.5, 0.7, 1.9, 0.2],
   ["boulder3", -56, 44, 1.2, 2.1, 0.7], ["boulder2", -52, 49, 2.6, 2, 0.4], ["boulder3", -62, 35, 3.9, 1.7, 0.5], ["boulder2", 52, 22, 0.3, 1.8, 0.4], ["boulder3", 56, -8, 1.9, 1.9, 0.6], ["boulder3", 50, 44, 5, 1.8, 0.5],
   ["boulder3", 30, 84, 0.8, 1.9, 0.5], ["boulder2", -28, 80, 2.1, 2, 0.4], ["boulder3", -34, 100, 4, 1.8, 0.5], ["boulder2", 36, 112, 5.2, 1.9, 0.4], ["boulder3", 14, 126, 1.5, 1.6, 0.5], ["boulder3", -60, -10, 0.2, 1.9, 0.6], ["boulder2", 47, -48, 1.4, 1.8, 0.4], ["boulder3", -40, -78, 2.8, 1.7, 0.5],
@@ -49,6 +50,9 @@ const cross = (ax, az, bx, bz, cx, cz, dx, dz) => { // where the line a-b crosse
   const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz, k = rx * sz - rz * sx; if (Math.abs(k) < 1e-9) return -1;
   const t = ((cx - ax) * sz - (cz - az) * sx) / k, q = ((cx - ax) * rz - (cz - az) * rx) / k; return t >= 0 && t <= 1 && q >= 0 && q <= 1 ? t : -1;
 };
+
+// does a line go through the window of this piece of wall? (at height y, crossing the wall at x, z)
+const through = (p, x, y, z) => { if (!p.win || !p.up) return false; const s = ((x - p.ax) * p.dx + (z - p.az) * p.dz) / p.L; return s > 0.41 && s < 0.59 && y > p.g + SILL + 0.05 && y < p.g + LINTEL - 0.05; };
 
 export class Site {
   constructor(scene, terrain, game) {
@@ -131,18 +135,32 @@ export class Site {
           const s0 = p + ((q - p) * i) / n, s1 = p + ((q - p) * (i + 1)) / n, A = toWorld(w.a[0] + du * s0, w.a[1] + dv * s0), B = toWorld(w.a[0] + du * s1, w.a[1] + dv * s1), start = pos.length / 3;
           const L = s1 - s0, dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, nx = dz, nz = -dx, half = (w.dry ? 0.36 : THICK / 2), M = 5, tops = [], feet = [];
           const free0 = i === 0 && p > 0, free1 = i === n - 1 && q < len; // an end standing free is broken off lower
-          for (let k = 0; k <= M; k++) { const x = A.x + dx * L * (k / M), z = A.z + dz * L * (k / M); feet.push(this.ground(x, z) - 0.35); tops.push(feet[k] + 0.35 + w.h * (k % M ? srnd(0.78, 1.04) : 0.88) * ((k === 0 && free0) || (k === M && free1) ? 0.62 : 1)); }
+          const win = !w.dry && w.h > 2.3 && L > 2.1 && srnd() < 0.55; let lv = 0.88; // a window in the middle of the piece
+          for (let k = 0; k <= M; k++) { const x = A.x + dx * L * (k / M), z = A.z + dz * L * (k / M); feet.push(this.ground(x, z) - 0.35); lv = Math.max(win ? 0.86 : k === 1 || k === M - 1 ? 0.8 : 0.72, Math.min(1.02, lv + (srnd() < 0.2 ? -0.14 : srnd(-0.05, 0.06)))); // worn down along the top, with a bite out of it here and there, not a row of teeth
+            tops.push(feet[k] + 0.35 + w.h * (k % M ? lv : 0.88) * ((k === 0 && free0) || (k === M && free1) ? (win ? 0.74 : 0.68) : 1)); }
           for (let k = 0; k < M; k++) {
             const x0 = A.x + dx * L * (k / M), z0 = A.z + dz * L * (k / M), x1 = A.x + dx * L * ((k + 1) / M), z1 = A.z + dz * L * ((k + 1) / M), a0 = (s0 + L * k / M) / TILE, a1 = (s0 + L * (k + 1) / M) / TILE;
-            for (const e of [1, -1]) { const ox = nx * half * e, oz = nz * half * e, bat = w.dry ? 0.55 : 0.88; // a little narrower at the top
-              quad([[x0 + ox, feet[k], z0 + oz], [x1 + ox, feet[k + 1], z1 + oz], [x1 + ox * bat, tops[k + 1], z1 + oz * bat], [x0 + ox * bat, tops[k], z0 + oz * bat]], [nx * e, 0.06, nz * e], [[a0, 0], [a1, 0], [a1, (tops[k + 1] - feet[k + 1]) / TILE], [a0, (tops[k] - feet[k]) / TILE]], [0.74, 0.74, 1.04, 1.04]); }
+            const hole = win && k === 2, bat = w.dry ? 0.55 : 0.88; // a little narrower at the top
+            for (const e of [1, -1]) {
+              const face = (l0, l1, h0, h1, c0, c1) => { const at = (x, z, y, j) => { const f = (y - feet[j]) / (tops[j] - feet[j]), o = half * e * (1 + (bat - 1) * f); return [x + nx * o, y, z + nz * o]; }; quad([at(x0, z0, l0, k), at(x1, z1, l1, k + 1), at(x1, z1, h1, k + 1), at(x0, z0, h0, k)], [nx * e, 0.06, nz * e], [[a0, (l0 - feet[k]) / TILE], [a1, (l1 - feet[k + 1]) / TILE], [a1, (h1 - feet[k + 1]) / TILE], [a0, (h0 - feet[k]) / TILE]], [c0, c0, c1, c1]); };
+              if (!hole) face(feet[k], feet[k + 1], tops[k], tops[k + 1], 0.74, 1.04); else { face(feet[k], feet[k + 1], feet[k] + 0.35 + SILL, feet[k + 1] + 0.35 + SILL, 0.74, 0.9); face(feet[k] + 0.35 + LINTEL, feet[k + 1] + 0.35 + LINTEL, tops[k], tops[k + 1], 0.98, 1.04); }
+            }
+            if (hole) { // its sides, sill and lintel
+              const y = (j, h) => feet[j] + 0.35 + h, ox = nx * half * 0.94, oz = nz * half * 0.94;
+              quad([[x0 + ox, y(k, SILL), z0 + oz], [x1 + ox, y(k + 1, SILL), z1 + oz], [x1 - ox, y(k + 1, SILL), z1 - oz], [x0 - ox, y(k, SILL), z0 - oz]], [0, 1, 0], [[a0, 0], [a1, 0], [a1, 0.2], [a0, 0.2]], [1.15, 1.15, 1.15, 1.15]);
+              quad([[x0 + ox, y(k, LINTEL), z0 + oz], [x1 + ox, y(k + 1, LINTEL), z1 + oz], [x1 - ox, y(k + 1, LINTEL), z1 - oz], [x0 - ox, y(k, LINTEL), z0 - oz]], [0, -1, 0], [[a0, 0], [a1, 0], [a1, 0.2], [a0, 0.2]], [0.5, 0.5, 0.5, 0.5]);
+              for (const [x, z, j, s] of [[x0, z0, k, 1], [x1, z1, k + 1, -1]]) quad([[x + ox, y(j, SILL), z + oz], [x - ox, y(j, SILL), z - oz], [x - ox, y(j, LINTEL), z - oz], [x + ox, y(j, LINTEL), z + oz]], [dx * s, 0, dz * s], [[0, 0], [0.2, 0], [0.2, 0.35], [0, 0.35]], [0.7, 0.7, 0.62, 0.62]);
+            }
             const ox = nx * half * 0.9, oz = nz * half * 0.9; quad([[x0 + ox, tops[k], z0 + oz], [x1 + ox, tops[k + 1], z1 + oz], [x1 - ox, tops[k + 1], z1 - oz], [x0 - ox, tops[k], z0 - oz]], [0, 1, 0], [[a0, 0], [a1, 0], [a1, 0.2], [a0, 0.2]], [1.22, 1.22, 1.22, 1.22]);
           }
           for (const [k, e] of [[0, -1], [M, 1]]) { const x = A.x + dx * L * (k / M), z = A.z + dz * L * (k / M), ox = nx * half * 0.94, oz = nz * half * 0.94; quad([[x + ox, feet[k], z + oz], [x - ox, feet[k], z - oz], [x - ox, tops[k], z - oz], [x + ox, tops[k], z + oz]], [dx * e, 0, dz * e], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]], [0.7, 0.7, 1, 1]); }
+          if (!w.dry) for (let k = 0; k < (w.h > 2 ? 4 : 2); k++) { // what has crumbled off it lies along its foot
+            const s = srnd(0.06, 0.94) * L, o = (srnd() < 0.5 ? -1 : 1) * (half + srnd(0.08, 0.5)), z = srnd(0.18, 0.42), x = A.x + dx * s + nx * o, y = A.z + dz * s + nz * o; block(x, this.ground(x, y) + z * 0.12, y, z * srnd(1, 1.6), z * srnd(0.8, 1.2), z * srnd(0.6, 0.9), srnd(0, 6), srnd(-0.4, 0.4), srnd(0.85, 1.05));
+          }
           const count = pos.length / 3 - start, cx = (A.x + B.x) / 2, cz = (A.z + B.z) / 2, g = this.ground(cx, cz);
           // its rubble waits under the sand
           const rub = pos.length / 3, big = w.h / 2.6; for (let k = 0; k < 9; k++) { const s = srnd(-L * 0.52, L * 0.52), o = srnd(-1, 1) * (0.5 + 0.8 * big), z = srnd(0.25, 0.62) * (0.7 + 0.4 * big); block(cx + dx * s + nx * o, this.ground(cx + dx * s + nx * o, cz + dz * s + nz * o) + z * 0.22 + (k % 3 === 0 ? 0.25 * big : 0), cz + dz * s + nz * o, z * srnd(1, 1.7), z * srnd(0.8, 1.2), z * srnd(0.6, 0.9), srnd(0, 6), srnd(-0.4, 0.4), srnd(0.85, 1.08)); }
-          this.panels.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z, cx, cz, g, top: Math.min(...tops.slice(1, M)) - 0.06, full: w.h, h: w.h, nx, nz, dx, dz, L, start, count, rub, rubN: pos.length / 3 - rub, up: true, dry: w.dry });
+          this.panels.push({ ax: A.x, az: A.z, bx: B.x, bz: B.z, cx, cz, g, top: Math.min(...tops.slice(1, M)) - 0.06, full: w.h, h: w.h, nx, nz, dx, dz, L, start, count, rub, rubN: pos.length / 3 - rub, up: true, dry: w.dry, win });
         }
       }
     }
@@ -168,6 +186,9 @@ export class Site {
       for (let k = 0; k < 9; k++) { const a = k * 2.1, r = k ? 0.34 + 0.12 * (k % 3) : 0, z = k ? srnd(1.6, 2.6) : 3.2; put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), srnd(-0.3, 0.3), 0), new Vector3(p.x + Math.cos(a) * r, g + (k ? 0 : 0.16), p.z + Math.sin(a) * r))); }
       this.charges.push({ ...c, x: p.x, z: p.z, y: g + 0.3, live: true, start, count: pos.length / 3 - start });
     }
+    for (const [cu, cv, w] of [[-8.4, 53.4, 1.5], [8.6, 54.2, 1.6], [12.2, 50.6, 1.2]]) for (let k = 0; k < 13; k++) { // earth and stones a bulldozer has pushed up at the ends of the block
+      const a = srnd(0, 6.28), r = w * Math.sqrt(srnd()), p = toWorld(cu + Math.cos(a) * r * 1.5, cv + Math.sin(a) * r), z = srnd(2.2, 5) * (1.25 - 0.5 * r / w), up = 0.5 * (1 - r / w); put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), srnd(-0.5, 0.5), srnd(-0.4, 0.4)), new Vector3(p.x, this.ground(p.x, p.z) - 0.08 + up, p.z)));
+    }
     for (let k = 0; k < 46; k++) { const u = srnd(-60, 60), w = srnd(-60, 120), p = toWorld(u, w); if (Math.abs(u - roadU(w)) < 3.4) continue; const z = srnd(1.2, 3.4); put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), 0, 0), new Vector3(p.x, this.ground(p.x, p.z) - 0.04, p.z))); } // loose stones lying about, so the charges are not the only ones
     const m = this.stuff = new Mesh("siteThings", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.indices = idx; d.applyToMesh(m, true); m.material = this.thingMat; m.isPickable = false; m.receiveShadows = true; this.stuffPose = new Posed(m); m.alwaysSelectAsActiveMesh = true;
     { // the burnt car, slewed across the road
@@ -192,7 +213,7 @@ export class Site {
   los(ax, ay, az, bx, by, bz, own = null) {
     const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 1.8);
     for (let i = 1; i < n; i++) { const t = i / n; if (ay + (by - ay) * t < this.ground(ax + (bx - ax) * t, az + (bz - az) * t) - 0.02) return false; }
-    for (const p of this.panels) { const t = cross(ax, az, bx, bz, p.ax, p.az, p.bx, p.bz); if (t >= 0 && ay + (by - ay) * t < (p.up ? p.top : p.g + 0.45)) return false; }
+    for (const p of this.panels) { const t = cross(ax, az, bx, bz, p.ax, p.az, p.bx, p.bz); if (t >= 0 && ay + (by - ay) * t < (p.up ? p.top : p.g + 0.45) && !through(p, ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t)) return false; }
     for (const o of this.things) {
       if (!o.up || o.r < 0.5 && o.what !== "barrier" || o === own) continue;
       if (o.what === "barrier") { const t = cross(ax, az, bx, bz, o.ax, o.az, o.bx, o.bz); if (t >= 0 && ay + (by - ay) * t < o.top) return false; continue; }
@@ -246,8 +267,8 @@ export class Site {
 
   // ---------- being hit (a target for the weapons)
   hitTest(a, b) {
-    this._hit = null; if (!this.on) return null; let best = 2; const h = (t) => a.y + (b.y - a.y) * t;
-    for (const p of this.panels) { if (!p.up) continue; const t = cross(a.x, a.z, b.x, b.z, p.ax, p.az, p.bx, p.bz); if (t >= 0 && t < best && h(t) < p.top && h(t) > p.g - 1) { best = t; this._hit = p; } }
+    this._hit = null; if (!this.on) return null; let best = 2; const h = (t) => a.y + (b.y - a.y) * t, dx0 = b.x - a.x, dz0 = b.z - a.z;
+    for (const p of this.panels) { if (!p.up) continue; const t = cross(a.x, a.z, b.x, b.z, p.ax, p.az, p.bx, p.bz); if (t >= 0 && t < best && h(t) < p.top && h(t) > p.g - 1 && !through(p, a.x + dx0 * t, h(t), a.z + dz0 * t)) { best = t; this._hit = p; } }
     const dx = b.x - a.x, dz = b.z - a.z, L = dx * dx + dz * dz || 1e-6;
     for (const o of this.things) {
       if (!o.up) continue; if (o.what === "barrier") { const t = cross(a.x, a.z, b.x, b.z, o.ax, o.az, o.bx, o.bz); if (t >= 0 && t < best && h(t) < o.top) { best = t; this._hit = o; } continue; }

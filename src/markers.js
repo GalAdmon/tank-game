@@ -7,6 +7,7 @@
 // objective's area (radius, default 80 m: by then the objective itself is big enough to see on a phone) and shows again if the tank leaves; remove() ends it for good.
 import { Vector3, Matrix } from "@babylonjs/core";
 import { ICONS } from "./icons.js";
+import { canvasSize } from "./canvassize.js";
 
 const BORDER = "rgb(205,142,72)"; // sampled border (the photo is blurred, lifted a touch)
 const FILL = "rgba(242,172,174,.82)"; // sampled fill
@@ -64,7 +65,7 @@ export class Markers {
       if (inside !== m.hidden) { m.hidden = inside; m.el.style.display = inside ? "none" : ""; }
     }
     const cam = this.camera, rw = this.engine.getRenderWidth(), rh = this.engine.getRenderHeight();
-    const k = this.canvas.clientWidth / rw, vw = this.canvas.clientWidth, vh = this.canvas.clientHeight;
+    const { w: vw, h: vh } = canvasSize(this.canvas), k = vw / rw;
     const vp = cam.viewport.toGlobal(rw, rh), tm = cam.getTransformationMatrix();
     const fwd = this._fwd || (this._fwd = new Vector3()); cam.getTarget().subtractToRef(cam.position, fwd); // works in this right-handed scene
     for (const m of this.list.values()) {
