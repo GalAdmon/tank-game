@@ -260,15 +260,14 @@
     #introShade.deep { opacity: 1; z-index: 4; box-shadow: 0 0 22px 200vmax rgba(20,16,10,.6); }
     #introHand { position: fixed; left: 50%; top: 56%; width: 0; height: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .3s; --seen: 0; }
     #introHand.on { opacity: var(--seen); transition: none; }
-    #introHand svg { position: absolute; left: -31px; top: -10px; width: 72px; height: 72px; color: #fff; overflow: visible; transform-origin: 44% 12%; }
-    #introHand svg path { stroke: rgba(30,26,20,.75); stroke-width: 9; paint-order: stroke; }
+    #introHand svg { position: absolute; left: -31px; top: -10px; width: 72px; height: 72px; color: #fff; /* a white outline, no fill (Gal 2026-12-26) */ overflow: visible; transform-origin: 44% 12%; }
     #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; }
-    #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; border-radius: 9px 0 0 9px; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
-    #introHand .tip { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid #fff; box-sizing: border-box; }
+    #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
+    #introHand .tip { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; border: 2px solid #fff; box-sizing: border-box; }
     #introHand.mouse .tip { display: none; }
     #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; } #pointer.on { display: block; }
     #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; }
-    #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; } #pointer .under { fill: none; stroke: rgba(20,30,20,.55); stroke-width: 6; }
+    #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
