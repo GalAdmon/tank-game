@@ -9,7 +9,7 @@
 // weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "@babylonjs/core";
-import { rampHeight, RAMP_BOUNDS, RAMPS, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
+import { rampHeight, RAMP_BOUNDS, RAMPS, RAMP, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
 import { sunDirection } from "./lighting.js";
 import { Breakables } from "./breakable.js";
@@ -183,7 +183,7 @@ export class FiringRange {
   _point(at) { this.game.pointer?.aim(at); }
   // the point just over a target (it may have been knocked about)
   _tip(t) { return t.men ? above(t.x, t.y + 3.4, t.z) : () => { const p = t.pos.clone(); p.y += t.h.y + 0.9; return p; }; }
-  _up(tank) { return rampHeight(tank.x, tank.z) > 0.8 || (tank.z > RAMP_BOUNDS.z1 && inside(AREA, tank)); } // on a ramp, or already past them
+  _up(tank) { return (rampHeight(tank.x, tank.z) > 0.8 && tank.z > FIRST_RAMP.z + RAMP.park - 2) || (tank.z > RAMP_BOUNDS.z1 && inside(AREA, tank)); } // up on the level part of a ramp, where the gun reaches the targets, or already past them
   _guide(dt, tank) {
     const G = this.game;
     if (!this.hulks.length || !G.armed()) return; // still in the compound: that is the opening's business (intro.js)
@@ -194,7 +194,7 @@ export class FiringRange {
     if (!here) { // not up on a ramp yet: the arrow stands over the first one
       if (this.here || !this.led) {
         this.here = false; this._cue(null);
-        this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + 9) + 1.6, FIRST_RAMP.z + 9));
+        this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + RAMP.park) + 1.6, FIRST_RAMP.z + RAMP.park));
         if (!this.led) { this.led = true; G.learn?.say("עלו על הרמפה שמתחת לחץ", 5, 2); }
       }
       return;
