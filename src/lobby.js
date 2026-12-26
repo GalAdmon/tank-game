@@ -115,6 +115,7 @@ export function setupLobby(game, { quality, touch }) {
   };
   const open = () => {
     document.body.classList.add("lobby"); el.style.display = "flex"; show("main");
+    game.sound?.lobbySong?.(true);
     game.freezeTurret = true; // the turret holds still while the camera circles
     document.exitPointerLock?.();
   };
@@ -124,6 +125,7 @@ export function setupLobby(game, { quality, touch }) {
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
     game.freezeTurret = false;
     keepAwake();
+    game.sound?.lobbySong?.(false);
     game.sound?.engineStart?.(); // the engine starts when you start playing
     game.antennas?.release?.(); // and the crew unties the antennas so they stand up
     if (isTouch && touch?.startPlay) touch.startPlay(false); // tilt steering removed (Gal: confusing); the left thumb steers

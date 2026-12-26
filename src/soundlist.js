@@ -98,6 +98,7 @@ export const SOUNDS = [
     { id: "sand", name: "נפילה על החול", what: "משהו כבד נוחת בחול", play: (s, at) => s.sand(at, 1) },
   ] },
   { group: "תפריט וקשר", list: [
+    { id: "songDemo", name: "מוזיקת מסך הבית", what: "השיר של גל, כאילו הוא מתנגן ברדיו ישן. מתנגן בלולאה עד שלוחצים על פעל", fresh: true, play: (s) => s.songDemo() },
     { id: "menu", name: "לחיצה בתפריט", what: "כל כפתור בתפריט", fresh: true, play: (s) => s.menu() },
     { id: "hint", name: "רמז חדש", what: "שורת הסבר מופיעה במשחק", fresh: true, play: (s) => s.hint() },
     { id: "radio", name: "קשר", what: "רשת הקשר נפתחת. עוד אין הודעות מוקלטות", secs: 2.4, play: (s, at, game) => game.radio?.demo(1.8) },
@@ -105,7 +106,7 @@ export const SOUNDS = [
 ];
 
 // methods of game.sound that are not sounds
-const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "engineStart", "pickupDrive"]);
+const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "lobbySong", "engineStart", "pickupDrive"]);
 
 // the list, plus whatever the game can play that nobody has described yet
 export function allSounds(sound) {
