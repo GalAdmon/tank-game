@@ -7,6 +7,7 @@
 // How it works: a simplified copy of the tank (hull, turret, gun, in one flat colour) is drawn into a separate picture,
 // and the edge of that shape is painted on the screen after the smoke. Nothing extra is drawn while the tank is in view.
 import { Constants, Matrix, Mesh, ParticleSystem, RenderTargetTexture, ShaderMaterial, Effect, Vector2, Vector3, Vector4, VertexBuffer, VertexData, Color4 } from "@babylonjs/core";
+import { canvasSize } from "./canvassize.js";
 
 const GRID = 0.05;                 // m: details smaller than this are left out of the simplified copy
 const THIN = /whip|rope|pennant|^Object_44/; // antennas, their feet and cords would only clutter the outline
@@ -129,11 +130,13 @@ export class Halo {
     let through = 1;
     for (const ps of this.scene.particleSystems) {
       if (ps.blendMode !== ParticleSystem.BLENDMODE_STANDARD || !ps.particles) continue; // flashes and sparks hide nothing
-      for (const q of ps.particles) {
+      const P = ps.particles, each = P.length > 90 ? 3 : 1; // in a big cloud every third puff stands for its neighbours too: the same answer for a third of the work
+      for (let i = this.turn % each; i < P.length; i += each) {
+        const q = P[i];
         const x = q.position.x - c.x, y = q.position.y - c.y, z = q.position.z - c.z, t = x * dx + y * dy + z * dz;
         if (t < 0.2 || t > L) continue;
         const r = q.size * 0.5, off = x * x + y * y + z * z - t * t;
-        if (off < r * r) through *= 1 - Math.min(1, Math.max(0, q.color.a) * PUFF * (1 - off / (r * r)));
+        if (off < r * r) { const clear = 1 - Math.min(1, Math.max(0, q.color.a) * PUFF * (1 - off / (r * r))); through *= each > 1 ? clear * clear * clear : clear; }
       }
     }
     return 1 - through;
@@ -153,7 +156,7 @@ export class Halo {
     if (!this.shown) return;
 
     const engine = this.scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
-    const k = w / (engine.getRenderingCanvas()?.clientWidth || w); // screen points to drawn pixels, so the line is equally thin on every device
+    const k = w / (canvasSize(engine.getRenderingCanvas()).w || w); // screen points to drawn pixels, so the line is equally thin on every device
     this.mat.setVector2("px", this._px.set(k / w, k / h));
     this.mat.setFloat("strength", this.level);
     // only the part of the screen the tank can be in

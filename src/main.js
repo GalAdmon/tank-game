@@ -46,6 +46,7 @@ import { landSteep } from "./ambushland.js";
 import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
+import { canvasSize } from "./canvassize.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -368,7 +369,7 @@ if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSp
 const toScreen = (p) => {
   if (!p) return null;
   const sp = Vector3.Project(p, Matrix.IdentityReadOnly, camera.getTransformationMatrix(), camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()));
-  const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
+  const k = canvasSize(canvas).w / engine.getRenderWidth(); // render pixels to page pixels
   // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
   const fwd = camera.getForwardRay(1).direction;
   return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? sight.bent({ x: sp.x * k, y: sp.y * k }) : null;

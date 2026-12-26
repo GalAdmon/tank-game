@@ -9,6 +9,7 @@
 // picture, and the edge of that shape is painted on the screen. Nothing is drawn while the gun points at no enemy.
 import { Constants, Mesh, RenderTargetTexture, ShaderMaterial, StandardMaterial, Effect, Vector2, Vector3, Vector4, VertexData, Color3, Color4 } from "@babylonjs/core";
 import { smokeBetween } from "./spider.js";
+import { canvasSize } from "./canvassize.js";
 
 const STRENGTH = 0.55;  // how strong the line is, 0..1
 const HOLD = 0.25;      // s: it stays on this long after the gun slips off, or it would flicker on something that zigzags
@@ -118,7 +119,7 @@ export class Foe {
     const list = this.rtt.renderList; list.length = 0;
     this.mat.setFloat("strength", this.level * STRENGTH);
     const engine = this.scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
-    const k = w / (engine.getRenderingCanvas()?.clientWidth || w); // screen points to drawn pixels, so the line is equally thin on every device
+    const k = w / (canvasSize(engine.getRenderingCanvas()).w || w); // screen points to drawn pixels, so the line is equally thin on every device
     this.mat.setVector2("px", this._px.set(k / w, k / h));
     const r = this._rect; r.set(-1, -1, 1, 1);
     let depth = -1;

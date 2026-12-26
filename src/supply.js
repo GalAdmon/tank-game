@@ -94,7 +94,7 @@ export class Supply {
   // practice is over: the first drop, close by and in view
   first() {
     if (this.sent || this.failed) return;
-    this.pending = true; this.sent = 1; this._send("drop", FIRST_AT);
+    this.pending = true; this.sent = 1; this.next = { t: 0 }; // sent over the next few frames (update): together with the end of practice it was one long one
     this.game.learn?.say("האימון הושלם! תחמושת מוצנחת בדרך. סעו אליה", 6, 4);
   }
   // the first drop was robbed: another one, close by, that nobody else goes for. Comes by itself once the leftovers are
@@ -104,7 +104,7 @@ export class Supply {
     this.game.learn?.say("הצנחה נוספת בדרך. סעו אליה", 5, 4);
   }
   // a practice scenario starts: nothing lying about from before
-  clear() { this._remove(); this.queued = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
+  clear() { this._remove(); this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
 
   // a clear, fairly level place, as near as possible to where the player is looking
   _spot(dist) {
@@ -119,14 +119,14 @@ export class Supply {
     return { x: st.pos.x + Math.sin(yaw) * dist, z: st.pos.z + Math.cos(yaw) * dist };
   }
 
-  _send(kind, dist) {
-    const f = this.files[kind], at = this._spot(dist), T = this.terrain;
+  _send(kind, dist, at = this._spot(dist), patch = null) {
+    const f = this.files[kind], T = this.terrain;
     if (!f) { this.queued = [kind, dist]; return; } // still loading
     this.queued = null; this._remove();
     const y = T.heightAt(at.x, at.z), pitch = -Math.atan2(T.heightAt(at.x, at.z + 1) - T.heightAt(at.x, at.z - 1), 2), roll = Math.atan2(T.heightAt(at.x + 1, at.z) - T.heightAt(at.x - 1, at.z), 2);
     const mesh = f.mesh; mesh.setEnabled(true);
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
-    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
+    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: patch || new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
     s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo"); if (kind === "drop") this.game.markers?.falling?.(s.marker, true);
     if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this.canopy; s.canopy.setEnabled(true); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
     else this._land(s);
@@ -242,6 +242,7 @@ export class Supply {
   update(dt, pos) {
     if (document.body.classList.contains("lobby")) return;
     if (this.queued && this.files[this.queued[0]]) this._send(...this.queued);
+    if (this.next && this.files.drop) { const n = this.next; if (++n.t === 2) n.at = this._spot(FIRST_AT); else if (n.t === 3) n.patch = new Patch(this.terrain, n.at.x, n.at.z, 14); else if (n.t === 4) { this.next = null; this._send("drop", FIRST_AT, n.at, n.patch); } }
     if (this.failed) { this._free(); return; }
     if (this.follow > 0 && (this.follow -= dt) <= 0) this.again();
     const s = this.site;

@@ -156,6 +156,10 @@ export class Squad {
       p.gravity = new Vector3(0.7, 0.15, 0.3); p.manualEmitCount = Math.round(n * Math.max(0.5, Q.particles)); p.targetStopDuration = 0.1; p.disposeOnStop = true; p.blendMode = ParticleSystem.BLENDMODE_STANDARD; p.start();
     };
     const b = dir.scale(-1), r = (a, w) => new Vector3(b.x * a - w, -0.6, b.z * a - w), q = (a, w) => new Vector3(b.x * a + w, 1.6, b.z * a + w);
+    { // and for an instant fire behind the tube, longer than the man is tall (seen in every photo of one being fired)
+      const f = smokePS("rpgFire", 14, this.scene); f.emitter = from.add(b.scale(1.3)); f.minEmitBox = new Vector3(-0.08, -0.08, -0.08); f.maxEmitBox = new Vector3(0.08, 0.08, 0.08); f.direction1 = b.scale(5).add(new Vector3(-1.4, -1, -1.4)); f.direction2 = b.scale(24).add(new Vector3(1.4, 0.8, 1.4)); f.minEmitPower = 0.6; f.maxEmitPower = 1;
+      f.addColorGradient(0, new Color4(2.6, 2.1, 0.9, 0.95)); f.addColorGradient(0.45, new Color4(2.1, 0.95, 0.28, 0.85)); f.addColorGradient(1, new Color4(0.8, 0.5, 0.35, 0)); f.addSizeGradient(0, 0.5); f.addSizeGradient(1, 2.1); f.minLifeTime = 0.12; f.maxLifeTime = 0.26; f.manualEmitCount = 14; f.targetStopDuration = 0.1; f.disposeOnStop = true; f.blendMode = ParticleSystem.BLENDMODE_STANDARD; f.start();
+    }
     puff("rpgJet", from.add(b.scale(1.7)), 22, r(9, 1.2), q(20, 1.2), 0.8, 5, 3.6, new Color4(1.36, 1.36, 1.38, 0.8));
     puff("rpgDust", new Vector3(u.x - s * 2.6, u.y + 0.2, u.z - c * 2.6), 26, r(4, 4), q(10, 4), 1.2, 7, 5, new Color4(1.38, 1.27, 1.06, 0.75));
   }

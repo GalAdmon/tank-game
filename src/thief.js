@@ -53,7 +53,7 @@ export class Thief {
   sent(site) {
     if (site.safe || !this.file) return;
     if (!site.first && Math.random() > CHANCE[Math.min(this.without++, CHANCE.length - 1)]) return;
-    this.without = 0; this.next = site; // it sets out a frame later: the crates themselves are work enough for this one
+    this.without = 0; this.next = site; this.wait = 2; // it sets out two frames later: the crates themselves are work enough for this one
   }
   _start(site) {
     this.remove(); this.site = site;
@@ -251,7 +251,7 @@ export class Thief {
 
   update(dt, tank) {
     this.dust.update(dt, tank);
-    if (this.next) { const s = this.next; this.next = null; this._start(s); }
+    if (this.next && --this.wait < 0) { const s = this.next; this.next = null; this._start(s); }
     if (this.mode === "none" || document.body.classList.contains("lobby")) { this.game.sound?.pickupDrive?.(null); return; }
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
     if (this.mode === "wreck") { this._wreck(dt); if (d > 340) this.remove(); return; }

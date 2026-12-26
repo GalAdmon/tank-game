@@ -1,6 +1,7 @@
 // The green arrow (Gal 2026-12-25): "this one". Drawn over the world in the green of the gun sight, its tip just above one
 // particular thing: a firing ramp, then the target to shoot at. When that thing is out of the picture the arrow waits at
 // the edge of the screen and points the way to turn. One arrow, one thing at a time.
+import { canvasSize } from "./canvassize.js";
 import { Vector3 } from "@babylonjs/core";
 
 export class Pointer {
@@ -16,7 +17,7 @@ export class Pointer {
   update(dt) {
     if (!this.at) return;
     this.t += dt;
-    const p = this.at(), cam = this.camera, s = this.toScreen(p), vw = innerWidth, vh = innerHeight;
+    const p = this.at(), cam = this.camera, s = this.toScreen(p), { w: vw, h: vh } = canvasSize(cam.getEngine().getRenderingCanvas());
     const btns = document.body.classList.contains("touch") ? 190 : 40; // clear of the fire buttons
     const bob = 5 + 5 * Math.sin(this.t * 5);
     let x, y, turn = 0;
