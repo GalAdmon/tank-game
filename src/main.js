@@ -34,6 +34,7 @@ import { Learn } from "./learn.js";
 import { Supply } from "./supply.js";
 import { Thief } from "./thief.js";
 import { Halo } from "./halo.js";
+import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
 
 const canvas = document.getElementById("game");
@@ -284,6 +285,7 @@ const dust = new TrackDust(scene, tank);
 const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
 const spill = new PowderSpill(scene, tank);
+const driveMarks = new DriveMarks(scene, terrain); // green chevrons ahead of the tracks
 const airDust = new AirDust(scene, camera, sunDirection().scale(-1), weapons); // floating specks and veils of dust, see airdust.js
 const wispCentre = new Vector3(0, 0, 0);
 windWisps(scene, wispCentre);
@@ -433,6 +435,7 @@ scene.onBeforeRenderObservable.add(() => {
   spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
+  driveMarks.update(dt, state, vL, vR);
 
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
