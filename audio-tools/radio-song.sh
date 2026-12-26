@@ -3,13 +3,13 @@
 # usage: audio-tools/radio-song.sh song.mp3 src/assets/lobby-song.mp3
 # In order: one speaker (mono), no deep bass, treble gone above 4.5 kHz (what AM stations cut), the station's
 # compression, a little warm overdrive, the wooden case, a hair of pitch drift, then faint static and crackle.
-# Ends with 2.5 s of static alone, so the loop sounds like the pause between two songs.
+# The last 1.5 s fade out, in case the song stops short. Ends with 2.5 s of static alone, so the loop sounds like the pause between two songs.
 set -e
 ffmpeg -hide_banner -loglevel error -y -i "$1" \
   -f lavfi -i "anoisesrc=color=pink:amplitude=0.5:sample_rate=48000:seed=7" \
   -f lavfi -i "aevalsrc='if(gt(random(0),0.99996),random(1)*2-1,0)':s=48000" \
   -filter_complex "
-  [0:a]aresample=48000,pan=mono|c0=0.5*c0+0.5*c1,atrim=start=0.25,asetpts=PTS-STARTPTS,
+  [0:a]aresample=48000,pan=mono|c0=0.5*c0+0.5*c1,silenceremove=start_periods=1:start_threshold=-50dB,areverse,afade=d=1.5,areverse,
     highpass=f=130,highpass=f=90,lowpass=f=4500,lowpass=f=5200,
     acompressor=threshold=-24dB:ratio=2:attack=20:release=300:makeup=2,
     volume=3dB,asoftclip=type=tanh,

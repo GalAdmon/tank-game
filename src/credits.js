@@ -14,7 +14,7 @@ export const CREDITS = [
   {
     // CHECK before the game is shared: on Suno's free plan the song belongs to Suno and is for non-commercial use
     // only; on a paid plan it is Gal's. Which plan it was made on is not known yet (26.12).
-    what: "Home screen song (Tactical Pause)",
+    what: "Home screen song (Controlled Aggression)",
     by: "Gal, made with Suno",
     source: "https://suno.com",
     license: "Suno Terms of Service", licenseUrl: "https://suno.com/terms",
