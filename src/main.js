@@ -38,6 +38,8 @@ import { Thief } from "./thief.js";
 import { Soldiers } from "./soldiers.js";
 import { SoldierDrill } from "./soldierdrill.js";
 import { Halo } from "./halo.js";
+import { Site } from "./site.js";
+import { landSteep } from "./ambushland.js";
 import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
@@ -343,6 +345,7 @@ const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races t
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
 const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers
 const squad = (G.squad = new Squad(scene, terrain, weapons, G)); // their anti-tank teams
+const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site); G.bushes = bushes; // the place of the anti-tank ambush
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 G.holdEnemies = () => (!range.done || supply.pending) && !drilled; // practice, then ammunition, then the spiders (Gal 2026-12-25)
@@ -412,14 +415,14 @@ scene.onBeforeRenderObservable.add(() => {
     const worstAt = (px, pz) => {
       let w = 0;
       for (const [f, sd] of [[4.4 * lead, 0], [4.4 * lead, 1.6], [4.4 * lead, -1.6], [0, 1.9], [0, -1.9]])
-        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd));
+        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd), landSteep(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd) * 0.8);
       return w;
     };
     const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
     // only stop a move that goes further up the berm: backing away or turning off it always works
     if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
-    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
-    const solid = () => camp.blocks(state) || supply.blocks(state);
+    { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state) + site.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
+    const solid = () => camp.blocks(state) || supply.blocks(state) || site.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
       if (solid()) state.pos.addInPlace(step); else state.speed = 0;
@@ -545,7 +548,7 @@ scene.onBeforeRenderObservable.add(() => {
   intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
-  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); soldiers.update(dt);
+  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); soldiers.update(dt); site.update(dt);
   markers.update(state.pos);
   pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)

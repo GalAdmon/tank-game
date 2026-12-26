@@ -3,6 +3,7 @@
 // hit them, and a man crouching behind one is out of sight. Always in the same places, worked out from the position alone.
 import { Mesh, VertexData, StandardMaterial, Color3 } from "@babylonjs/core";
 import { sunDirection } from "./lighting.js";
+import { land, landClears } from "./ambushland.js";
 
 const SIDE = 70;             // m: one group in every square of this size
 const START = { x0: -200, x1: 50, z0: -70, z1: 260 }; // none round the compound and the range
@@ -23,9 +24,12 @@ function group(i, j) {
       g.list.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, a: 4.6 + 1.6 * hash(i, j, 40 + n), b: 3.7 + 0.7 * hash(i, j, 50 + n), h: 1.25 + 0.2 * hash(i, j, 60 + n), c: Math.cos(t), s: Math.sin(t) });
     }
   }
+  if (g && land.on) for (const [a, b] of [[0, 0], [-REACH, 0], [REACH, 0], [0, -REACH], [0, REACH]]) if (landClears(x + a, z + b)) { g = null; break; } // not on an ambush site: it has its own shapes
   if (cache.size > 400) cache.clear();
   cache.set(key, g); return g;
 }
+
+export function forgetMounds() { cache.clear(); } // an ambush site has been put down or taken away
 
 export function moundHeight(x, z) {
   const g = group(Math.floor(x / SIDE), Math.floor(z / SIDE)); // a group never reaches out of its own square

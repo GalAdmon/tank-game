@@ -12,8 +12,10 @@ import sedanPic from "./assets/wreck-sedan.webp?inline";
 import unoPic from "./assets/wreck-uno.webp?inline";
 import pickupUrl from "./assets/pickup.glb?inline";
 import pickupPic from "./assets/pickup.webp?inline";
+import ambushUrl from "./assets/ambush-props.glb?inline";
+import ambushPic from "./assets/ambush-props.webp?inline";
 
-const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic] };
+const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic], ambush: [ambushUrl, ambushPic] };
 
 export async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
   const res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + MODELS[name][0].split(",")[1], scene, null, ".glb");
