@@ -459,13 +459,9 @@ export function towCables(scene, tank) {
 
 // ---------------------------------------------------------------- antennas bent over and tied down
 // [base, where the tip is tied down to] in hull coordinates. Bases come from the model.
+// Only two, on the outer sides of the turret (Gal 2026-12-26: the model's seven were too many).
 const ANTENNAS = [
-  [[-0.49, 2.87, -4.02], [-0.75, 2.69, -2.55]],
-  [[0.39, 2.87, -4.02], [0.65, 2.69, -2.55]],
   [[-1.68, 2.76, -2.20], [-1.45, 2.74, -0.55]],
-  [[-1.11, 2.98, -3.11], [-0.95, 2.94, -1.40]],
-  [[-0.28, 2.98, -3.11], [-0.20, 2.99, -1.40]],
-  [[1.02, 2.98, -3.11], [0.90, 2.94, -1.40]],
   [[1.72, 2.73, -1.91], [1.45, 2.74, -0.40]],
 ];
 
@@ -473,7 +469,7 @@ export class Antennas {
   constructor(scene, tank) {
     this.scene = scene;
     const model = scene.getMeshByName("Object_44");
-    if (model) removeTallTriangles(model, 3.2); // drop the model's straight whips, keep the bases
+    if (model) keepBases(model, ANTENNAS.map(([b]) => b)); // drop the model's straight whips and the unused feet
     const pivot = tank.turret.position;
     this.parent = tank.turret;
     this.whipMat = mat(scene, "whipMat", [40, 40, 38], 0.6, 0.3);
@@ -495,7 +491,7 @@ export class Antennas {
     this.pennant = MeshBuilder.CreatePlane("pennant", { width: 0.22, height: 0.06 }, scene);
     this.pennant.material = pm; this.pennant.parent = this.parent; this.pennant.isPickable = false;
     this.pennant.setPivotPoint(new Vector3(-0.11, 0, 0));
-    this.flagOn = this.items[4];
+    this.flagOn = this.items[0];
   }
 
   // the crew unties them when the game starts (Gal): one after another the ropes come off and each whip
@@ -561,21 +557,21 @@ export class Antennas {
   }
 }
 
-function removeTallTriangles(mesh, yMax) {
+// keeps only the parts of the mesh that sit right at one of the given antenna bases, below the whip
+function keepBases(mesh, bases) {
   const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
   const idx = mesh.getIndices();
   if (!pos || !idx) return;
   mesh.computeWorldMatrix(true);
-  const wm = mesh.getWorldMatrix(), tmp = new Vector3();
-  const wy = new Float32Array(pos.length / 3);
-  for (let v = 0; v < wy.length; v++) {
-    Vector3.TransformCoordinatesFromFloatsToRef(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2], wm, tmp);
-    wy[v] = tmp.y;
+  const wm = mesh.getWorldMatrix(), v = new Vector3();
+  const near = new Uint8Array(pos.length / 3);
+  for (let i = 0; i < near.length; i++) {
+    Vector3.TransformCoordinatesFromFloatsToRef(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2], wm, v);
+    near[i] = v.y < 3.2 && bases.some(([x, , z]) => Math.hypot(v.x - x, v.z - z) < 0.2) ? 1 : 0;
   }
   const keep = [];
   for (let t = 0; t < idx.length; t += 3) {
-    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
-    if (Math.max(wy[a], wy[b], wy[c]) <= yMax) keep.push(a, b, c);
+    if (near[idx[t]] && near[idx[t + 1]] && near[idx[t + 2]]) keep.push(idx[t], idx[t + 1], idx[t + 2]);
   }
   mesh.setIndices(keep);
 }
