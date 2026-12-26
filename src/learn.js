@@ -9,7 +9,7 @@ const HINTS = { // event -> [text, seconds, how urgent]
   spit: ["היא מכוונת אליכם! לחצו על מעיל רוח", 3.2, 4],
   trophy: ["יורט! לחיצה אחת, ומעיל רוח עושה את השאר", 4.5, 2],
   goo: ["רוק דביק! הצריח איטי לכמה שניות", 4, 2],
-  grab: ["היא תפסה אתכם! כפתור הסיבוב מכה בה", 4, 4],
+  grab: [(g) => (g.spin?.unlocked ? "היא תפסה אתכם! כפתור הסיבוב מכה בה" : "היא תפסה אתכם! סובבו את הצריח כדי להכות בה"), 4, 4], // the button only comes with the brood
   retreat: ["סעו עליה במלוא המהירות ונגחו בה", 4.5, 1],
   brood: ["עכבישונים! ירי מקלע מרחוק, דריסה מקרוב", 5, 3],
   riders: ["הם על הטנק! כפתור הסיבוב מעיף אותם", 5, 4],
@@ -36,6 +36,8 @@ export class Learn {
     if (this.left <= 0) this.game.sound?.hint?.();
     this.showing = null; this.level = level; this.el.textContent = text; this.el.classList.add("on"); this.left = secs;
   }
+  // the line has done its work: take it away, unless something else has cut in since
+  hush(text) { if (this.left > 0 && !this.showing && this.el.textContent === text) { this.left = 0; this.gap = 0.4; this.el.classList.remove("on"); } }
   update(dt) {
     if (document.body.classList.contains("lobby")) { this.el.classList.remove("on"); this.left = 0; return; }
     for (const q of this.queue) q.age += dt;
@@ -47,6 +49,6 @@ export class Learn {
     this.queue.sort((a, b) => HINTS[b.e][2] - HINTS[a.e][2]);
     const { e } = this.queue.shift();
     this.seen.add(e); this._save(); this.showing = e; this.level = HINTS[e][2];
-    this.el.textContent = HINTS[e][0]; this.el.classList.add("on"); this.game.sound?.hint?.(); this.left = HINTS[e][1];
+    const text = HINTS[e][0]; this.el.textContent = typeof text === "function" ? text(this.game) : text; this.el.classList.add("on"); this.game.sound?.hint?.(); this.left = HINTS[e][1];
   }
 }

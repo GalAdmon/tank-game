@@ -219,7 +219,7 @@
     body.touch #btns #btnMortar { position: absolute !important; right: calc(100% + 12px) !important; bottom: 0 !important; touch-action: none; }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
-    body.touch #btns #btnMortar:not(.locked) { animation: newBtn 1.2s ease-out 3; }
+    body.touch #btns #btnSpin.fresh { animation: newBtn 1.2s ease-out 4; }
     @keyframes newBtn { 0% { border-color: #7dff9a; } 100% { border-color: rgba(255,250,235,.5); } }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
     /* Trophy alert: only while something is locked on to the tank. The whole strip is the button. */
@@ -246,10 +246,30 @@
        their edge */
     #btns button, #hud span { transition: opacity .5s, box-shadow .5s, border-color .5s; }
     #btns.teach button:not(.cue), #hud.teach span:not(.cue) { opacity: .66; }
-    body.touch #btns.teach button.cue { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); }
-    body.touch #btns.teach #btnMortar:not(.locked):not(.cue) { animation: none; } /* it may turn up in another weapon's lesson: no blinking then */
+    body.touch #btns.teach button.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; } /* the green of the arrow on its target: this button, that target */
+    @keyframes cueBtn { from { box-shadow: 0 0 0 1px rgba(125,255,154,.5), 0 0 8px 2px rgba(125,255,154,.35); } to { box-shadow: 0 0 0 2px rgba(125,255,154,.9), 0 0 18px 6px rgba(125,255,154,.6); } }
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
+    /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the small spiders */
+    body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
+    body.unarmed #hud [data-btn], body.unarmed #hud [data-btn] + br, body.noSpin #hud [data-btn="btnSpin"], body.noSpin #hud [data-btn="btnSpin"] + br, body.noSpin #btns #btnSpin { display: none !important; }
+    #hintLine { z-index: 5; } body.showAim #hintLine { bottom: auto; top: 26px; } /* clear of the hand */
+    /* the dark is the shadow of a box that is itself clear: whatever the box lies over stays in the light */
+    #introShade { position: fixed; pointer-events: none; opacity: 0; transition: opacity .5s; z-index: 3; }
+    #introShade.soft { opacity: 1; z-index: 2; box-shadow: 0 0 0 200vmax rgba(20,16,10,.42); } /* under the gun sight, which stays bright */
+    #introShade.deep { opacity: 1; z-index: 4; box-shadow: 0 0 22px 200vmax rgba(20,16,10,.6); }
+    #introHand { position: fixed; left: 50%; top: 56%; width: 0; height: 0; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .3s; --seen: 0; }
+    #introHand.on { opacity: var(--seen); transition: none; }
+    #introHand svg { position: absolute; left: -31px; top: -10px; width: 72px; height: 72px; color: #fff; overflow: visible; transform-origin: 44% 12%; }
+    #introHand svg path { stroke: rgba(30,26,20,.75); stroke-width: 9; paint-order: stroke; }
+    #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; }
+    #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; border-radius: 9px 0 0 9px; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
+    #introHand .tip { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.35); border: 2px solid #fff; box-sizing: border-box; }
+    #introHand.mouse .tip { display: none; }
+    #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; } #pointer.on { display: block; }
+    #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; }
+    #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; } #pointer .under { fill: none; stroke: rgba(20,30,20,.55); stroke-width: 6; }
+    body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }
@@ -325,7 +345,7 @@
     <span data-btn="btnSmoke"><b>G</b> רימוני עשן</span><br />
     <span data-btn="btnMortar"><b>R</b> (בהחזקה) מרגמה, העכבר מזיז את העיגול</span><br />
     <span data-btn="btnSpin"><b>Q</b> מכת צריח</span><br />
-    <b>T</b> מעיל רוח, כשננעלים עליכם
+    <span data-btn="btnTrophy"><b>T</b> מעיל רוח, כשננעלים עליכם</span>
   </div>
   <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
   <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
