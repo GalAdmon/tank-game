@@ -12,7 +12,7 @@ export class Campaign {
     el.innerHTML = `<b>הטנק הושמד</b><p></p><button class="primary">נסו שוב</button>`; document.body.appendChild(el);
     el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); this.retry(); });
     addEventListener("keydown", (e) => { if (e.code === "Enter" && el.classList.contains("on")) this.retry(); });
-    G.hull.onLost.push(() => { this.wait = 2.6; document.body.classList.add("lost"); });
+    G.hull.onLost.push(() => { this.wait = 2.6; document.body.classList.add("lost"); G.sight.toggle(false); });
     G.ambush.onEnd = (how, r) => this._after(how, r);
     G.supplied = () => { if (this.off) return; if (this.stage === "ambush") G.ambush.next(0.3); else G.squad.next(); };
     G.teamGone = () => { if (this.off) return; if (++this.teams < TEAMS) G.squad.next(); else { this.stage = "ambush"; G.ambush.next(25); } };
@@ -36,7 +36,7 @@ export class Campaign {
   }
   update(dt) {
     if (this.wait > 0 && (this.wait -= dt) <= 0) {
-      this.el.querySelector("p").textContent = this.game.ambush.busy ? "הצריח והתובה ספגו יותר מדי. הם יורים לצדדים ומאחור: הפנו אליהם את החזית" : "הפנו את החזית אל מי שיורה, והפעילו מעיל רוח"; this.el.classList.add("on");
+      this.el.querySelector("p").textContent = this.game.ambush.busy ? "הם יורים לצדדים ומאחור. הפנו אליהם את החזית, ואל תעמדו במקום" : "הפנו את החזית אל מי שיורה, והפעילו מעיל רוח"; this.el.classList.add("on");
     }
     if (this.later > 0 && (this.later -= dt) <= 0 && !this.off) this._drop();
   }
