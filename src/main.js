@@ -35,6 +35,7 @@ import { Supply } from "./supply.js";
 import { Thief } from "./thief.js";
 import { Halo } from "./halo.js";
 import { DriveMarks } from "./drivemarks.js";
+import { Foe } from "./foe.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -516,6 +517,7 @@ scene.onBeforeRenderObservable.add(() => {
   tank.setAim(wantYaw, wantGun); refreshGun();
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, gunPose); refreshGun();
+  foe.update(dt, hit, mortar.aiming || spin.active || document.body.classList.contains("lobby"));
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
@@ -548,6 +550,7 @@ tank.root.computeWorldMatrix(true);
 brood = G.brood = new Brood(scene, terrain, tank, weapons, G);
 shadowGen.addShadowCaster(brood.mesh, false);
 weapons.targets.push(brood);
+const foe = (G.foe = new Foe(scene, camera, G)); // a faint red outline round the enemy the gun points at
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {

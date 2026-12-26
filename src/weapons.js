@@ -229,8 +229,12 @@ export class Weapons {
   }
 
   _targetOn(a, b) {
-    for (const tg of this.targets) { const h = tg.hitTest(a, b); if (h) { h.onTarget = true; return h; } }
-    return null;
+    let best = null, bd = Infinity; // the nearest one: what stands in front is what gets hit
+    for (const tg of this.targets) {
+      const h = tg.hitTest(a, b), d = h ? Vector3.DistanceSquared(a, h) : Infinity;
+      if (d < bd) { bd = d; best = h; h.onTarget = true; h.target = tg; h.unit = tg._hit || null; } // unit: which one of a brood
+    }
+    return best;
   }
 
   // ---------- main gun ----------
