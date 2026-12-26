@@ -22,7 +22,7 @@ export const CREDITS = [
     changes: "Made to sound like an old music radio: mono, less bass and treble, warmer, faint static; quieter.",
   },
   {
-    what: "Pointing hand and mouse icons in the opening tutorial",
+    what: "Mouse icon in the opening tutorial (computers)",
     by: "Phosphor Icons",
     source: "https://phosphoricons.com (via the npm package @phosphor-icons/core)",
     license: "MIT, Copyright (c) 2023 Phosphor Icons", licenseUrl: "https://opensource.org/license/mit",

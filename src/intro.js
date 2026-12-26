@@ -27,9 +27,10 @@ export class Intro {
     document.body.classList.add("unarmed");
     const el = (id, html = "") => { const d = document.createElement("div"); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
     this.shade = el("introShade");
-    this.hand = el("introHand", `<i class="streak"></i><i class="tip"></i>${this.touch ? ICONS.hand : ICONS.mouse}`);
+    this.hand = el("introHand", `<i class="streak"></i>${this.touch ? ICONS.hand : ICONS.mouse}`);
     this.hand.classList.toggle("mouse", !this.touch);
-    this.streak = this.hand.firstChild; this.tip = this.streak.nextSibling; this.icon = this.hand.lastChild;
+    this.streak = this.hand.firstChild; this.icon = this.hand.lastChild;
+    this.parts = [".touch", ".toLeft", ".toRight"].map((q) => this.icon.querySelector(q)); // the mouse has none of them
   }
 
   _shade(level, hole = null) { // hole: the element left in the light
@@ -76,7 +77,9 @@ export class Intro {
     const seen = Math.min(1, t / 0.3) * (1 - ease((t - 3.55) / 0.4)), press = ease((t - 0.2) / 0.25) * (1 - ease((t - 3.2) / 0.3));
     this.hand.style.setProperty("--seen", seen.toFixed(2));
     this.icon.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(1.12 - 0.12 * press).toFixed(3)})`;
-    this.tip.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(0.5 + 0.5 * press).toFixed(3)})`; this.tip.style.opacity = press.toFixed(2);
+    // at rest both arrows show; on the move the one behind gives way to the streak
+    const moved = Math.min(1, len / 30), [touch, left, right] = this.parts;
+    if (touch) { touch.style.opacity = press.toFixed(2); left.style.opacity = (x > from ? 1 - moved : 1).toFixed(2); right.style.opacity = (x < from ? 1 - moved : 1).toFixed(2); }
     // the streak: thin and clear where the finger was, thick and white at the finger
     // it starts at the edge of the ring round the fingertip, so the finger itself stays a clean outline
     const back = x >= from ? -1 : 1;
