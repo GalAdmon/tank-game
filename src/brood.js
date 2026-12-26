@@ -114,12 +114,24 @@ export class Brood {
     const bm = new StandardMaterial("broodBlobMat", scene); bm.diffuseTexture = tex; bm.opacityTexture = tex; bm.disableLighting = true; bm.emissiveColor = new Color3(0.25, 0.22, 0.18); bm.zOffset = -2;
     this.blob = MeshBuilder.CreateGround("broodBlob", { width: 1.7, height: 2.1 }, scene); this.blob.material = bm; this.blob.isPickable = false; this.blob.alwaysSelectAsActiveMesh = true;
     this.sb = new Float32Array(16 * MAX * 2); this.blob.thinInstanceSetBuffer("matrix", this.sb, 16, false);
+    const o = this.one = buildMesh(scene), flat = new StandardMaterial("broodOutline", scene);
+    flat.disableLighting = true; flat.emissiveColor = Color3.White(); flat.fogEnabled = false; flat.backFaceCulling = false; new LegsPlugin(flat);
+    o.material = flat; o.isPickable = false; o.alwaysSelectAsActiveMesh = true; o.layerMask = 0; // never on the screen itself
+    this.oneM = new Float32Array(16); this.oneB = new Float32Array(4); o.thinInstanceSetBuffer("matrix", this.oneM, 16, false); o.thinInstanceSetBuffer("bug", this.oneB, 4, false);
+    flat.forceCompilation(o, undefined, { useInstances: true });
     this._show(0);
     const sp = this.splat = new ParticleSystem("broodSplat", 260, scene); // pale body fluid, as the giant's
     sp.particleTexture = weapons.puff; sp.emitter = new Vector3(0, -100, 0); sp.color1 = new Color4(0.75, 0.72, 0.42, 1); sp.color2 = new Color4(0.55, 0.5, 0.3, 1); sp.colorDead = new Color4(0.5, 0.45, 0.3, 0);
     sp.minSize = 0.07; sp.maxSize = 0.26; sp.minLifeTime = 0.3; sp.maxLifeTime = 0.8; sp.direction1 = new Vector3(-3, 1, -3); sp.direction2 = new Vector3(3, 5, 3); sp.minEmitPower = 0.6; sp.maxEmitPower = 1.4;
     sp.gravity = new Vector3(0, -G, 0); sp.blendMode = ParticleSystem.BLENDMODE_STANDARD; sp.emitRate = 0; sp.start();
     this._slots();
+  }
+
+  // a single one of them, standing exactly as it is drawn now: for the red outline (foe.js)
+  outline(x) {
+    this.oneM.set(this.mb.subarray(x.i * 16, x.i * 16 + 16)); this.oneB.set(this.bb.subarray(x.i * 4, x.i * 4 + 4));
+    this.one.thinInstanceBufferUpdated("matrix"); this.one.thinInstanceBufferUpdated("bug");
+    return this.one;
   }
 
   _show(n) { for (const x of [this.mesh, this.blob]) { x.thinInstanceCount = n; x.setEnabled(n > 0); } }
@@ -354,7 +366,7 @@ export class Brood {
         Quaternion.RotationYawPitchRollToRef(x.yaw, x.pitch || 0, x.tumble, q);
         Matrix.ComposeToRef(sv.set(x.size * (2 - x.flat) * (x.flat < 1 ? 0.75 : 1), x.size * x.flat, x.size), q, pv.set(x.p.x, x.p.y + back, x.p.z), m);
       }
-      m.copyToArray(this.mb, i * 16); this.bb.set([x.gait, x.effort, x.curl, 0], i * 4); i++;
+      m.copyToArray(this.mb, i * 16); this.bb.set([x.gait, x.effort, x.curl, 0], i * 4); x.i = i; i++;
       if (x.mode !== "on" && x.p.y > -500 && x.flat > 0.5) {
         const gy = this.terrain.heightAt(x.p.x, x.p.z); if (x.p.y < gy - 0.3) continue;
         const k = x.size * clamp(1 - (x.p.y - gy) * 0.3, 0.2, 1);
