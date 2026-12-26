@@ -36,6 +36,7 @@ import { Thief } from "./thief.js";
 import { Halo } from "./halo.js";
 import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
+import { GunSight } from "./gunsight.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -130,13 +131,14 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
+const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
 document.addEventListener("pointerlockchange", () => { hint.style.opacity = document.pointerLockElement ? 0 : 1; });
 addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (G.mortar?.aiming) { G.mortar.drag(e.movementX * 0.6, e.movementY * 0.6); return; } // R held: the mouse moves the circle
-  const f = G.focus?.steady(view.yaw) ?? 1; // near a far or small target the aim gets finer
+  const f = fineness(); // near a far or small target, and in the gunner's view, the aim gets finer
   view.yaw -= e.movementX * 0.0025 * f;
   tiltAim(-e.movementY * 0.001 * f);
 });
@@ -150,9 +152,10 @@ const JOY_R = 55;
 // The ring has one fixed place, where the left thumb naturally rests. It never follows the finger: it used to, and an
 // aiming thumb that strayed just left of the middle dragged the ring onto the gun sight (Gal 2026-12-24).
 const joyHome = () => ({ x: Math.max(90, innerWidth * 0.13), y: innerHeight - Math.max(90, innerHeight * 0.3) });
-const inDriveZone = (x, y) => { const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
+const inDriveZone = (x, y) => { if (document.body.classList.contains("sight")) return false; const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
 const joyPlace = () => {
   const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
+  document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the gunner's view button sits above the ring
   document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // mirror of the ring's gap to the left edge
   document.body.style.setProperty("--btnsBottom", `${Math.max(90, innerHeight * 0.3) + 55 - (joyBase.offsetHeight || 114)}px`); // fire column ends level with the ring (by numbers: the ring is hidden in the lobby, so it cannot be measured then)
 };
@@ -180,7 +183,7 @@ addEventListener("pointermove", (e) => {
     const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
     touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
-    const f = G.focus?.steady(view.yaw) ?? 1;
+    const f = fineness();
     view.yaw -= (e.clientX - touch.lx) * 0.006 * f;
     tiltAim(-(e.clientY - touch.ly) * 0.002 * f);
     touch.lx = e.clientX; touch.ly = e.clientY;
@@ -236,6 +239,7 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyR" && !e.repeat) mortar.hold();
   if (e.code === "KeyQ" && !e.repeat) spin.start();
   if (e.code === "KeyT" && !e.repeat) trophy.arm();
+  if (e.code === "KeyZ" && !e.repeat) sight.toggle();
 });
 canvas.addEventListener("mousedown", (e) => {
   if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
@@ -329,6 +333,7 @@ const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
 weapons.held = () => spin.active;
 const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little on far and small targets
+const sight = (G.sight = new GunSight(scene, camera, tank, G)); // the gunner's view, through the tank's screen
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
 const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races the player to it
@@ -350,7 +355,7 @@ const toScreen = (p) => {
   const k = canvas.clientWidth / engine.getRenderWidth(); // render pixels to page pixels
   // far shots land past the far clipping plane, so judge "in front of the camera" by direction, not depth
   const fwd = camera.getForwardRay(1).direction;
-  return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? { x: sp.x * k, y: sp.y * k } : null;
+  return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? sight.bent({ x: sp.x * k, y: sp.y * k }) : null;
 };
 const pointer = (G.pointer = new Pointer(camera, toScreen)); // the green arrow: "this one"
 
@@ -446,7 +451,7 @@ scene.onBeforeRenderObservable.add(() => {
   spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
-  driveMarks.update(dt, state, vL, vR);
+  driveMarks.update(dt, state, sight.inside ? 0 : vL, sight.inside ? 0 : vR); // not on the gunner's screen
 
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
@@ -473,6 +478,11 @@ scene.onBeforeRenderObservable.add(() => {
   flaps.update(dt, state.speed, acc);
   if (Q.frame % Q.detailEvery === 0) antennas.update(dt * Q.detailEvery, Scalar.Clamp(acc, -8, 8), sideAcc); // rebuilt less often on slower levels
 
+  // the gunner's view: steps outside by itself for what cannot be seen from in there
+  const lobby = document.body.classList.contains("lobby");
+  if (lobby && sight.on) sight.toggle(false);
+  sight.update(dt, lobby || mortar.aiming || spin.active || spider.mode === "grab");
+
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
   const lift = LIFT + (0.42 - LIFT) * mortar.view; // aiming the mortar: a little higher and further back, so circle and arc are seen
@@ -491,17 +501,18 @@ scene.onBeforeRenderObservable.add(() => {
   const elev = view.elev + view.held, gunY = state.y + 2.2, reach = view.dist + 7 * mortar.view;
   const look = -Math.atan2(reach * Math.sin(lift), reach * Math.cos(lift) + 4) + (elev - AIM_REST) * (1 - mortar.view);
   const ahead = eye.add(new Vector3(Math.sin(view.yaw), Math.tan(look), Math.cos(view.yaw)).scale(16));
-  focus.update(dt, state.pos, gunY, { yaw: view.yaw, elev }, state.speed, mortar.aiming || spin.active || document.body.classList.contains("lobby"));
+  focus.update(dt, state.pos, gunY, { yaw: view.yaw, elev }, state.speed, sight.on || mortar.aiming || spin.active || lobby);
   if (focus.z > 0.001) {
     const flat = Math.hypot(ahead.x - camPos.x, ahead.z - camPos.z), axis = Math.atan2(ahead.y - camPos.y, flat);
     const sight = Math.atan2(gunY + focus.dist * Math.tan(elev) - camPos.y, focus.dist + view.dist * Math.cos(lift));
     const tip = sight - Math.atan(Math.tan(sight - axis) / focus.mag);
     ahead.y = camPos.y + flat * Math.tan(tip);
   }
+  sight.place(camera.position, ahead, target.set(state.pos.x, gunY, state.pos.z), view.yaw, elev);
   camera.setTarget(ahead);
-  camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / focus.mag);
+  camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / (focus.mag * sight.mag));
 
-  halo.update(dt); // finds the tank for the player when smoke or dust hides it
+  halo.update(dt, sight.inside); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z);
@@ -534,7 +545,7 @@ scene.onBeforeRenderObservable.add(() => {
   tank.setAim(wantYaw, wantGun); refreshGun();
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, gunPose); refreshGun();
-  foe.update(dt, hit, mortar.aiming || spin.active || document.body.classList.contains("lobby"));
+  foe.update(dt, hit, mortar.aiming || spin.active || lobby);
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
@@ -571,6 +582,7 @@ const foe = (G.foe = new Foe(scene, camera, G)); // a faint red outline round th
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
+  sight.toggle(false);
   G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
   if (kind === "range") { // set up afresh, every target standing
