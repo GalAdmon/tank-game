@@ -11,6 +11,7 @@ import { ICONS } from "./icons.js";
 const AIMED = 0.14;           // rad the player has to move the aim (about 8 deg): a nudge by mistake is not enough
 const REACH = 118;            // px the hand slides to each side
 const STREAK = 0.34;          // s of movement the streak keeps
+const RING = 15;              // px from the fingertip to the ring round it
 const LOOP = 4.3;             // s for one round of the hand
 const MARK_FIRST = 1.3;       // s the mark on the ramps is seen before the rest goes dark
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -77,8 +78,10 @@ export class Intro {
     this.icon.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(1.12 - 0.12 * press).toFixed(3)})`;
     this.tip.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(0.5 + 0.5 * press).toFixed(3)})`; this.tip.style.opacity = press.toFixed(2);
     // the streak: thin and clear where the finger was, thick and white at the finger
-    this.streak.style.width = `${len.toFixed(1)}px`;
-    this.streak.style.transform = `translate(${x.toFixed(1)}px, 0) scaleX(${x >= from ? -1 : 1})`;
+    // it starts at the edge of the ring round the fingertip, so the finger itself stays a clean outline
+    const back = x >= from ? -1 : 1;
+    this.streak.style.width = `${Math.max(0, len - RING).toFixed(1)}px`;
+    this.streak.style.transform = `translate(${(x + back * RING).toFixed(1)}px, 0) scaleX(${back})`;
   }
 
   _drive(moving) {

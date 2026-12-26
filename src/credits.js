@@ -17,7 +17,7 @@ export const CREDITS = [
     source: "https://phosphoricons.com (via the npm package @phosphor-icons/core)",
     license: "MIT, Copyright (c) 2023 Phosphor Icons", licenseUrl: "https://opensource.org/license/mit",
     why: "MIT: the copyright notice and the licence must travel with the icons (licenses/phosphor-LICENSE.txt).",
-    changes: "Recoloured, given a dark outline and animated.",
+    changes: "Recoloured and animated.",
   },
   {
     what: "Ammunition crates and cans (Wooden Military Crate, Old Military Crate, Ammo Box)",
