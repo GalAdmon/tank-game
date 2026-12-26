@@ -351,7 +351,7 @@ export class CamelSpider {
     // state
     this.pos = new Vector3(0, 0, 0); this.vel = new Vector3(); this.yaw = 0; this.y = 0;
     this.pitch = 0; this.roll = 0; this.bodyH = 3.0;
-    this.count = 0; this.spitWait = 1e9; this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
+    this.count = 0; this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
     this.pose = { rear: 0, palpUp: 0, jawOpen: 0, bite: 0, crouch: 0 };
     this.weave = new Weave(); this.nerve = new Nerve([0.35, 0.8], [1.8, 4.2]); this.dash = 0; this.dashSide = 1; this.stalk = 0; this.arc = 0; this.veer = 0; // evasion (evade.js)
     this.bitesDone = 0; this.stepSound = 0; this.hissT = 0;
@@ -430,8 +430,7 @@ export class CamelSpider {
     this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     // a shot gives the tank away: it knows where the shot came from, even through smoke
     this.aggro = true; this.known = 4; this.lastSeen.copyFrom(this.game.state.pos);
-    if (n >= 5 && this.spitWait > 1.5) this.spitWait = 1.5; // once hurt it turns to spitting from a distance
-    if (this.hp <= 0) { this._go("dying"); if (this.game.brood) this.game.brood.wait = 9; this.game.sound?.spider?.("die", p); return; }
+    if (this.hp <= 0) { this._go("dying"); if (this.game.brood) this.game.brood.wait = 9; this.game.squad?.next(); this.game.sound?.spider?.("die", p); return; }
     if (big) {
       const push = new Vector3(v.x, 0, v.z).normalize();
       this.vel.addInPlace(push.scale(7));
@@ -476,7 +475,7 @@ export class CamelSpider {
     this.pos.set(tankPos.x + Math.sin(a) * d, 0, tankPos.z + Math.cos(a) * d);
     this.yaw = Math.atan2(tankPos.x - this.pos.x, tankPos.z - this.pos.z);
     this.y = this.terrain.heightAt(this.pos.x, this.pos.z) + this.bodyH;
-    this.spitWait = this.count++ ? rnd(3, 6) : 1e9; // the first one only spits after it has been hurt
+    this.count++;
     this.vel.set(0, 0, 0); this.hp = 100; this.flinch = 0; this.sink = 0;
     this.run = rnd(2.5, 4); this.pause = 0; this.aggro = false; this.known = 0; this.lastSeen.copyFrom(tankPos);
     this.weave.reset(); this.nerve.reset(); this.dash = 0;
@@ -517,7 +516,7 @@ export class CamelSpider {
         // so nothing piles up waiting outside; the first spider comes only after the tank has driven out
         if (inCompound(tp.x, tp.z)) return;
         // nor before the range tutorial is over or the player has driven away from it (range.js, Gal 2026-12-25)
-        if (this.game.holdEnemies?.()) return;
+        if (this.game.holdEnemies?.() || this.game.squad?.busy) return; // and an anti-tank team is enough at one time
         this.wait -= dt;
         if (this.wait <= 0) this._spawn(tp, view.yaw);
         return;
@@ -564,8 +563,6 @@ export class CamelSpider {
           wantSpeed = 14 * this.weave.pace;
         }
         wantDir = turned(dirLast, seen ? this.weave.angle : clamp(this.weave.angle, -0.15, 0.15));
-        this.spitWait -= dt;
-        if (seen && this.dash <= 0 && this.spitWait <= 0 && dist > 20 && dist < 85) { this._go("spit"); break; }
         if (seen && dist < 34 && this.stalk <= 0 && this.dash <= 0) this._go("threat");
         else if (!seen && lastDist < 12) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); }
         break;
@@ -577,22 +574,6 @@ export class CamelSpider {
         wantDir = toGoal.normalize(); wantSpeed = (this.t % 3) < 2 ? 4 : 0;
         if (seen) this._go("hunt");
         else if (this.t > 30) { this.aggro = false; this._go("wander"); } // gives up
-        break;
-      }
-      case "spit": { // stops, rears up, abdomen pumping, then throws: one gob, or three when badly hurt
-        goal.rear = 0.8; goal.palpUp = 0.55; goal.jawOpen = 1;
-        if (this.t < dt * 1.5) { this.shots = 0; this.game.sound?.spider?.("hiss", this.pos, 1.3); this.game.learn?.on("spit"); }
-        const n = this.hp <= 50 ? 3 : 1;
-        // takes aim first: long enough to see the alert and reach the button, longer still the very first times
-        if (this.t < dt * 1.5) { this.windup = this.game.learn?.has("trophy") ? 1.9 : 3; this.game.trophy?.lockOn(this.pos, this.windup + n * 0.5); }
-        if (this.shots < n && this.t > this.windup + this.shots * 0.5) {
-          this.shots++; P.bite = 0.8; this.flinch = 0.5;
-          const mouth = Vector3.TransformCoordinates(new Vector3(0, 0.1 * S, 5.6 * S), this.root.getWorldMatrix());
-          const T = Vector3.Distance(mouth, this.lastSeen) / 30, lead = seen ? 0.6 * T * state.speed : 0; // aims a little ahead, not enough for a fast tank
-          const h = state.heading;
-          this.game.spit?.launch(mouth, new Vector3(this.lastSeen.x + Math.sin(h) * lead + rnd(-1, 1), state.y + 1.7, this.lastSeen.z + Math.cos(h) * lead + rnd(-1, 1)));
-        }
-        if (this.t > this.windup + 0.35 + n * 0.5) { this.spitWait = rnd(7, 11); this._go("hunt"); this.run = rnd(2, 3.5); this.pause = 0.3; }
         break;
       }
       case "reel": // knocked silly: staggers, head down, open to another hit
@@ -653,7 +634,7 @@ export class CamelSpider {
         break;
     }
 
-    // the gun rests on it: it jumps aside. Rearing up, spitting, biting or stunned it cannot, and that is when to shoot
+    // the gun rests on it: it jumps aside. Rearing up, biting or stunned it cannot, and that is when to shoot
     const loose = this.mode === "hunt" || (this.mode === "retreat" && this.t > 0.5);
     if (loose && seen && this.dash <= 0 && this.nerve.feels(dt, this.game, this.pos, 3.5)) this._dodge(dirTank);
     this.dash = Math.max(0, this.dash - dt); if (this.dash > 0) wantDir = dirTank;
@@ -725,8 +706,6 @@ export class CamelSpider {
     this.root.position.set(this.pos.x, this.y, this.pos.z);
     Quaternion.RotationYawPitchRollToRef(this.yaw, this.pitch, this.roll, this.root.rotationQuaternion);
     this.root.computeWorldMatrix(true);
-    const pump = this.mode === "spit" ? 1 + 0.07 * Math.sin(this.t * 16) * Math.min(1, this.t) : 1; // squeezing before it spits
-    this.abdomen.scaling.set(pump, pump, 2 - pump);
     // abdomen sways and breathes behind
     this.abdomenNode.rotation.x = -0.05 + Math.sin(performance.now() * 0.002) * 0.02 + P.rear * 0.18;
     this.abdomenNode.rotation.y = Math.sin(performance.now() * 0.004) * 0.03 * Math.min(1, speed / 4);

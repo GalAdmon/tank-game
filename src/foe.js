@@ -64,7 +64,6 @@ export class Foe {
     this._rect = new Vector4(); this._px = new Vector2(); this._p = new Vector3(); this._c = new Vector3();
     for (const m of game.spider.meshes) this._ready(m);
     game.thief.ready.then(() => { for (const m of [game.thief.mesh, game.thief.wheels]) if (m) this._ready(m); });
-    game.soldiers.ready.then(() => { if (game.soldiers.one) this._ready(game.soldiers.one); });
     this._show(true); // drawn invisibly for the first moments, so it causes no hitch when first needed
   }
 

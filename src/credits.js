@@ -54,6 +54,14 @@ export const CREDITS = [
     changes: "Compressed; wheels, tracks and turret split so they move; repainted Sinai grey with dust; added chains, mud flaps with markings, chevron, tow cables and tied antennas.",
   },
   {
+    what: "RPG launch and rocket motor (rpg launcher three shots, Rocket Launch)",
+    by: "klangfabrik and qubodup, via Freesound",
+    source: "https://freesound.org/s/249298/ and https://freesound.org/s/840511/",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "One shot cut out of each, faded out, played together.",
+  },
+  {
     what: "Heavy chain rattle (chains hanging on the turret)",
     by: "lepainmaudit, via Freesound",
     source: "https://freesound.org/s/791907/",

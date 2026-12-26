@@ -151,9 +151,6 @@ export class Brood {
     this.slots = [];
     for (const [x, z] of [[0.7, 0.35], [-0.75, 0.75], [0.35, 1.25], [0.75, -1.9], [-0.1, -2.1], [-0.95, -1.9], [0.1, -0.7]]) { const p = top(this.tank.turret, x, z); if (p) this.slots.push({ node: this.tank.turret, turret: true, p, yaw: rnd(-3, 3) }); }
     for (const [x, z] of [[1.0, 3.3], [-1.1, 3.1], [1.2, -3.5], [-1.1, -3.6]]) { const p = top(this.tank.root, x, z); if (p) this.slots.push({ node: this.tank.root, turret: false, p, yaw: rnd(-3, 3) }); }
-    // the goo needs to know how high the turret roof is at any point: a coarse table of the same measurement
-    const N = 8, tab = []; for (let i = 0; i <= N; i++) { tab.push([]); for (let j = 0; j <= N; j++) tab[i].push(top(this.tank.turret, -1.5 + (3 * i) / N, -2 + (3.3 * j) / N)?.y ?? 0.95); }
-    this.game.roofAt = (x, z) => tab[clamp(Math.round(((x + 1.5) / 3) * N), 0, N)][clamp(Math.round(((z + 2) / 3.3) * N), 0, N)];
   }
 
   get alive() { return this.list.filter((b) => !["dead", "flat"].includes(b.mode)); }

@@ -1,14 +1,15 @@
 // How the player meets the new abilities, one at a time (learning curve):
 //  1. the first giant spider: driving, cannon, machine gun, smoke, as before
-//  2. once hurt, it takes aim and spits from a distance: the alert with the Trophy button comes up, only then
-//  3. after it dies, its brood comes: run them over, shake them off; the mortar button appears
+//  2. after it dies, its brood comes: run them over, shake them off; the mortar button appears
+//  3. then an anti-tank team: a man takes aim with an RPG and the alert with the Trophy button comes up, only then
 // A hint is one short line, shown once ever, at the moment it is useful, and never two together.
 const KEY = "tankLearned";
 const HINTS = { // event -> [text, seconds, how urgent]
   mortar: ["מרגמה: החזיקו את הכפתור, החליקו להזזת העיגול ושחררו", 6.5, 3],
-  spit: ["היא מכוונת אליכם! לחצו על מעיל רוח", 3.2, 4],
+  squad: ["חוליית RPG! הם מסתתרים מאחורי תלוליות החול", 4, 3],
+  rpg: ["מכוונים עליכם RPG! לחצו על מעיל רוח", 3.2, 4],
   trophy: ["יורט! לחיצה אחת, ומעיל רוח עושה את השאר", 4.5, 2],
-  goo: ["רוק דביק! הצריח איטי לכמה שניות", 4, 2],
+  rpgHit: ["פגיעת RPG! הצריח איטי לכמה שניות", 4, 2],
   grab: [(g) => (g.spin?.unlocked ? "היא תפסה אתכם! כפתור הסיבוב מכה בה" : "היא תפסה אתכם! סובבו את הצריח כדי להכות בה"), 4, 4], // the button only comes with the brood
   retreat: ["סעו עליה במלוא המהירות ונגחו בה", 4.5, 1],
   brood: ["עכבישונים! ירי מקלע מרחוק, דריסה מקרוב", 5, 3],
