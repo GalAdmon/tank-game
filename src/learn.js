@@ -25,8 +25,10 @@ export class Learn {
   reset() { this.seen.clear(); this._save(); }
   done(e) { if (this.showing === e && this.left > 0) this.left = 0.01; } // the player has just done it
   again(e) { if (this.left <= 0) { this.seen.delete(e); this.on(e); } } // say it once more
+  knows(e) { this.seen.add(e); this._save(); } // learned some other way: no need to say it
   has(e) { return this.seen.has(e); }
   on(e) {
+    if ((e === "brood" || e === "riders") && this.game.spinLesson?.done === false) return; // the turret spin's own lesson speaks first (spinlesson.js)
     if (!HINTS[e] || this.seen.has(e) || this.queue.some((q) => q.e === e) || document.body.classList.contains("lobby")) return;
     this.queue.push({ e, age: 0 });
   }

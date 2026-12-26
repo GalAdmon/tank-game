@@ -29,6 +29,7 @@ import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
 import { Intro } from "./intro.js";
 import { Pointer } from "./pointer.js";
+import { SpinLesson } from "./spinlesson.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
 import { Supply } from "./supply.js";
@@ -358,6 +359,7 @@ const toScreen = (p) => {
   return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? sight.bent({ x: sp.x * k, y: sp.y * k }) : null;
 };
 const pointer = (G.pointer = new Pointer(camera, toScreen)); // the green arrow: "this one"
+const spinLesson = (G.spinLesson = new SpinLesson(G)); // the turret spin, taught when the first small spiders come
 
 // ---------- driving ----------
 const MAX_FWD = 16;     // m/s (~58 km/h)
@@ -533,6 +535,7 @@ scene.onBeforeRenderObservable.add(() => {
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
   // the turret spin joins in when the first small spiders come out of the sand (Gal 2026-12-25)
   if (!spin.unlocked && (G.unlockAll || brood?.waves)) spin.unlocked = true;
+  spinLesson.update(dt);
   intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
