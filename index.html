@@ -221,8 +221,6 @@
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
     /* smoke sits at the bottom of the screen, right of the hull and turret marker and level with its middle (Gal 2026-12-26) */
     body.touch #btns #btnSmoke { position: fixed !important; left: calc(50% + 50px); right: auto !important; bottom: 17px !important; }
-    body.touch #btns #btnSpin.fresh { animation: newBtn 1.2s ease-out 4; }
-    @keyframes newBtn { 0% { border-color: #7dff9a; } 100% { border-color: rgba(255,250,235,.5); } }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
     /* Trophy alert: only while something is locked on to the tank. The whole strip is the button. */
     #trophyAlert { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); height: 58px; transform: translate(-50%, 80px); z-index: 5; opacity: 0; pointer-events: none;
@@ -254,6 +252,7 @@
     body.touch #btns.teach button.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; } /* the green of the arrow on its target: this button, that target */
     @keyframes cueBtn { from { box-shadow: 0 0 0 1px rgba(125,255,154,.5), 0 0 8px 2px rgba(125,255,154,.35); } to { box-shadow: 0 0 0 2px rgba(125,255,154,.9), 0 0 18px 6px rgba(125,255,154,.6); } }
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
+    body.touch #btns.teach button.cue.now { animation-duration: .32s; } /* now is the moment to press it */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
     /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the small spiders */
     body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
