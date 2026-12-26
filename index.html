@@ -117,7 +117,7 @@
     #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
     #dial .hull .body { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
     #dial .turret circle { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .turret path { stroke: #fffaf0; stroke-width: 2.4; stroke-linecap: round; }
-    #dialSpeed { position: absolute; left: 84px; top: 28px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0; white-space: nowrap; } #dialSpeed b { font-size: 17px; }
+    #dialSpeed { position: absolute; right: 84px; /* left of the marker (Gal 2026-12-26) */ top: 28px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0; white-space: nowrap; } #dialSpeed b { font-size: 17px; }
     #speed { display: none !important; }
     body.touch.tilt #tiltBar { bottom: 80px; }
     /* buttons: dark glass, white icon, count underneath, reload ring */
@@ -219,6 +219,8 @@
     body.touch #btns #btnMortar { position: absolute !important; right: calc(100% + 12px) !important; bottom: 0 !important; touch-action: none; }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
+    /* smoke sits at the bottom of the screen, right of the hull and turret marker and level with its middle (Gal 2026-12-26) */
+    body.touch #btns #btnSmoke { position: fixed !important; left: calc(50% + 50px); right: auto !important; bottom: 17px !important; }
     body.touch #btns #btnSpin.fresh { animation: newBtn 1.2s ease-out 4; }
     @keyframes newBtn { 0% { border-color: #7dff9a; } 100% { border-color: rgba(255,250,235,.5); } }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
@@ -234,6 +236,9 @@
     #trophyAlert > svg:last-child { width: 38px; height: 38px; } #trophyAlert .where { width: 34px; height: 34px; }
     #trophyAlert .where circle { fill: none; stroke: rgba(255,250,235,.5); stroke-width: 2; } #trophyAlert .where path { fill: #ff6a3d; }
     #trophyAlert.armed .where path { fill: #7dff9a; }
+    /* phone: the strip ends where the marker ends, so the smoke button beside it stays free while something is locked on */
+    body.touch #trophyAlert { left: auto; right: calc(50% - 38px); transform: translate(0, 80px); }
+    body.touch #trophyAlert.lock, body.touch #trophyAlert.armed, body.touch #trophyAlert.empty { transform: none; }
     #dial { transition: opacity .15s; } body.alert #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
