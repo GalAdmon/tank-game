@@ -126,7 +126,7 @@ P,F=box(np.array([0,1.27,-cast([backT],np.array([0,1.27,0.]),np.array([0,0,-1.])
 # the sling's strap across the back
 pts=[];
 for t in np.linspace(0,1,6):
-    x=.10-.23*t;y=1.47-.36*t;r=max(filter(None,[cast([z],np.array([x,y,0.]),np.array([0,0,-1.])) for z in(torsoT,backT)]),default=.12);pts.append(np.array([x,y,-max(r,.15 if .1<t<.75 else 0)-.012]))
+    x=.10-.23*t;y=1.47-.36*t;r=max(filter(None,[cast([z],np.array([x,y,0.]),np.array([0,0,-1.])) for z in(torsoT,backT)]),default=.12);pts.append(np.array([x,y,-max(r,.205 if .1<t<.8 else 0)-.012]))
 P=[];g=(pts[-1]-pts[0])/np.linalg.norm(pts[-1]-pts[0]);X=np.cross(g,[0,0,1]);
 for p in pts:P+= [p+X*.022,p-X*.022]
 P=np.array(P);F=flip(P,[[2*i,2*i+1,2*i+3,2*i+2] for i in range(5)],mid);P,F,_=thick(P,F,None,.012);add('WeaponSling',P,F,'web',near(P,tor))

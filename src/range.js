@@ -8,6 +8,7 @@
 // round its button and the other buttons a little dimmer. Nothing is blocked, and one hit is enough to go on to the next
 // weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
+import { cue } from "./cue.js";
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "@babylonjs/core";
 import { rampHeight, RAMP_BOUNDS, RAMPS, RAMP, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
@@ -222,9 +223,7 @@ export class FiringRange {
   _line(st) { return document.body.classList.contains("touch") ? st.text : st.keys; }
   // the weapon being taught: its button (on a computer, its row in the list of keys) glows, the others dim a little
   _cue(id) {
-    if (this.cued === id) return; this.cued = id;
-    for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id);
-    for (const el of document.querySelectorAll("#btns button, #hud [data-btn]")) el.classList.toggle("cue", !!id && (el.dataset.btn || el.id) === id);
+    if (this.cued === id) return; this.cued = id; cue(id);
   }
 
   update(dt, tankPos) {
