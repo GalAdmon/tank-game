@@ -296,6 +296,12 @@
     body.touch.started #btnSight { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
       width: 58px; height: 58px; margin: -173px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
       border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
+    /* the thermal sight, right under it: only in the gunner's view, where the drive ring's place is free */
+    #btnThermal { display: none; } #btnThermal svg { width: 52%; height: 52%; }
+    body.touch.started.sight #btnThermal { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
+      width: 58px; height: 58px; margin: -103px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
+      border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
+    body.touch.started.sight #btnThermal.on { border-color: #7dff9a; color: #7dff9a; } body.lobby #btnThermal, body.unarmed #btnThermal, body.lost #btnThermal { display: none !important; }
     #btnSight svg { width: 54%; height: 54%; } body.touch #btnSight.on { border-color: #7dff9a; color: #7dff9a; }
     body.lobby #btnSight, body.unarmed #btnSight { display: none !important; }
     #joy, #dial, #hud, .objMark { transition: opacity .25s; }
@@ -390,11 +396,13 @@
     <span data-btn="btnSmoke"><b>G</b> רימוני עשן</span><br />
     <span data-btn="btnMortar"><b>R</b> (בהחזקה) מרגמה, העכבר מזיז את העיגול</span><br />
     <span data-btn="btnSight"><b>Z</b> מבט תותחן</span><br />
+    <span data-btn="btnSight"><b>X</b> ראייה טרמית, במבט תותחן</span><br />
     <span data-btn="btnSpin"><b>Q</b> מכת צריח</span><br />
     <span data-btn="btnTrophy"><b>T</b> מעיל רוח, כשננעלים עליכם</span>
   </div>
   <div id="joy"><svg id="joyArrows" viewBox="0 0 100 100" aria-hidden="true"><path d="M42 14 L50 6 L58 14 M42 86 L50 94 L58 86 M14 42 L6 50 L14 58 M86 42 L94 50 L86 58"/></svg><i id="joyKnob"></i></div>
   <button id="btnSight" aria-label="מבט תותחן"></button>
+  <button id="btnThermal" aria-label="ראייה טרמית"></button>
   <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
   <div id="aim"></div>
   <div id="gunStatus" dir="rtl"></div>
