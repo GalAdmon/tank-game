@@ -223,7 +223,7 @@ export class Ambush {
       }
       case "cover": {
         if (m.role === "mortar") { this._clip(m, m.serve > 0 ? "idle" : "crouch"); m.serve = Math.max(0, (m.serve || 0) - dt); turn(this.spot.yaw + Math.PI, 3); break; }
-        turn(face, 3); this._clip(m, "crouch"); if (this.phase === "set") break;
+        turn(face, 3); if (this.phase === "set") { this._lookout(m, dt, now); break; } if (m.peek) { m.peek = false; S.play(u, "duck", "crouch"); } this._clip(m, "crouch");
         if ((m.check -= dt) <= 0) { m.check = rnd(0.9, 1.5); if (E && this.lost < 2 && m.pinned < 1 && !this.site.hides(u.x, u.z, E)) { if (this._shift(m)) break; } } // the tank has come round: this place is no good any more
         if (m.pinned > 0) break;
         if (m.role === "rpg") {
@@ -253,6 +253,13 @@ export class Ambush {
         break;
     }
     m.role === "rpg" && u.down && this.game.trophy.unlock(m);
+  }
+  // while they wait, they take turns looking over their cover for the tank: hard to see in the haze, but a warm head and
+  // shoulders in the thermal sight give the ambush away before the tank is in it (Gal 2026-12-27)
+  _lookout(m, dt, now) {
+    m.look = (m.look ?? rnd(0, 6)) - dt; if (m.look > 0 && !(m.peek && now < 45)) return;
+    m.peek = !m.peek && now > 45 && now < 260; m.look = m.peek ? rnd(2.5, 4) : rnd(5, 9);
+    if (m.peek) this.game.soldiers.play(m.u, "rise", "idle"); else if (m.u.clip !== "crouch") this.game.soldiers.play(m.u, "duck", "crouch");
   }
   _down(m) { this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover"); m.wait = m.role === "sniper" ? rnd(...SHOT) : rnd(3, 7); }
   _gone(m) { m.gone = true; this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); }
