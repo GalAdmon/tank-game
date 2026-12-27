@@ -5,7 +5,7 @@
 // Coordinates are the model's (front = +Z, left = +X, up = +Y), in metres.
 import {
   Vector3, Color3, Color4, Quaternion, Matrix, Axis, MeshBuilder, StandardMaterial, PBRMaterial,
-  DynamicTexture, RawTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
+  DynamicTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
 } from "@babylonjs/core";
 
 // The Sinai grey paint itself is already in the model's pictures (model-tools/tank-lite.mjs).
