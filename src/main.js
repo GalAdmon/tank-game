@@ -356,6 +356,7 @@ const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site);
 weapons.ridges = () => site.on;
 const hull = (G.hull = new Hull(scene, G)); // what being hit does to the tank
 const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets.push(ambush);
+weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
