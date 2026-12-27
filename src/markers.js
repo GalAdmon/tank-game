@@ -1,5 +1,6 @@
-// Objective markers (Gal, 2026-12-21): a flat hexagon drawn over the world, golden border and pink fill
-// sampled from Gal's reference photo, with a Hebrew letter in the border colour. They mark places on the
+// Objective markers (Gal, 2026-12-21): a flat hexagon drawn over the world with a Hebrew letter or an icon in it.
+// Look (Gal, 2026-12-27): outline and icon in the green of the gun sight, glowing, as if projected onto the view like a
+// head-up display and not standing in the world. This replaced the golden border and pink fill. They mark places on the
 // horizon the player should head for. A marker that is off to the side or behind stays pinned to the
 // screen edge on that side, so the player always knows which way to turn.
 //   __game.markers.add("א", x, z)   ->  id      __game.markers.remove(id)
@@ -9,9 +10,7 @@ import { Vector3, Matrix } from "@babylonjs/core";
 import { ICONS } from "./icons.js";
 import { canvasSize } from "./canvassize.js";
 
-const BORDER = "rgb(205,142,72)"; // sampled border (the photo is blurred, lifted a touch)
-const FILL = "rgba(242,172,174,.82)"; // sampled fill
-const INK = "rgb(120,66,28)"; // weapon icons: the border colour, darker, so thin lines still read
+const GREEN = "#7dff9a"; // the gun sight's green
 const W = 46, H = 40, EDGE = 30;
 
 export class Markers {
@@ -20,7 +19,7 @@ export class Markers {
     this.list = new Map(); this.next = 1;
     const st = document.createElement("style");
     st.textContent = `.objMark { position: fixed; left: 0; top: 0; width: ${W}px; height: ${H}px; margin: ${-H / 2}px 0 0 ${-W / 2}px;
-      pointer-events: none; z-index: 4; will-change: transform; }
+      pointer-events: none; z-index: 4; will-change: transform; color: ${GREEN}; filter: var(--hudGlow); }
       body.lobby .objMark { display: none; }`;
     document.head.appendChild(st);
   }
@@ -31,10 +30,10 @@ export class Markers {
     el.className = "objMark";
     // flat hexagon: points left and right, like the reference
     el.innerHTML = `<svg viewBox="0 0 46 40" width="${W}" height="${H}"><polygon points="12,2 34,2 44,20 34,38 12,38 2,20"
-      fill="${FILL}" stroke="${BORDER}" stroke-width="2" stroke-linejoin="round"/>
-      <text x="23" y="21" text-anchor="middle" dominant-baseline="central" fill="${BORDER}"
+      fill="none" stroke="${GREEN}" stroke-width="2" stroke-linejoin="round"/>
+      <text x="23" y="21" text-anchor="middle" dominant-baseline="central" fill="${GREEN}"
       style="font: 700 24px 'Handjet', system-ui, sans-serif"></text></svg>`;
-    if (icon) el.insertAdjacentHTML("beforeend", `<span style="position:absolute;left:10px;top:7px;width:26px;height:26px;color:${INK}">${ICONS[icon]}</span>`);
+    if (icon) el.insertAdjacentHTML("beforeend", `<span style="position:absolute;left:10px;top:7px;width:26px;height:26px">${ICONS[icon]}</span>`);
     const t = el.querySelector("text");
     t.textContent = letter;
     document.body.appendChild(el);
