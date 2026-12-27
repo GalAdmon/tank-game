@@ -195,7 +195,7 @@ export class Soldiers {
   // pulling a wounded man along: the walk played backwards, bent low over him, both arms straight down to his shoulders
   _drag(res, mesh, g, rows) {
     const sk = mesh.skeleton, node = (n) => sk.bones.find((b) => b.name === n)?.getTransformNode(), at = (n) => n.getAbsolutePosition().clone(), step = 2, from = Math.round(g.from), count = Math.round((g.to - from) / step) + 1;
-    const bend = [["spine_01", 0.42], ["spine_02", 0.34], ["spine_03", 0.2], ["neck_01", -0.3], ["head", -0.35]].map(([n, a]) => [node(n), a]);
+    const bend = [["spine_01", 0.6], ["spine_02", 0.44], ["spine_03", 0.2], ["neck_01", -0.4], ["head", -0.45]].map(([n, a]) => [node(n), a]);
     this.clips.drag = { start: rows.length, count, back: true }; g.start(false, 1, g.from, g.to); g.pause();
     for (let i = 0; i < count; i++) {
       g.goToFrame(from + i * step); for (const a of g.animatables) a._animate?.(0);

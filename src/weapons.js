@@ -1,5 +1,6 @@
 // The Merkava 4's weapons: the 120 mm main gun, the coaxial 7.62 mm machine gun and the smoke grenade launchers.
 // Shells fly on a real ballistic path, land on the sand and explode; everything kicks up the fine powder.
+import { addCloud, ageClouds, blowAway } from "./smokewind.js";
 import { Q } from "./quality.js";
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, MeshBuilder, StandardMaterial, DynamicTexture, ParticleSystem,
@@ -697,10 +698,10 @@ export class Weapons {
   // How a tank smoke grenade works: a small charge throws it 30-40 m out; about a second later it bursts
   // a few metres above the ground and scatters dozens of burning phosphorus pellets in a dome. Each pellet
   // burns white-hot and trails thick white smoke as it falls, and keeps smoking on the ground for a while.
-  // Within two or three seconds the trails merge into a white wall that hides the tank, then slowly drifts
-  // away on the wind and thins out over about a minute.
+  // Within two or three seconds the trails merge into a white wall that hides the tank, and then the wind takes
+  // it apart (smokewind.js).
   _smokeBurst(p) {
-    (this.smokeClouds ||= []).push({ p: p.clone(), born: performance.now() / 1000 }); // the spider can't see through these
+    const cloud = addCloud(this, p); // the enemies can't see through these
     const s = this.scene;
     // the burst flash
     this._pooledFlash(p, 3, 0.12);
@@ -717,7 +718,7 @@ export class Weapons {
     }
     this.pellets.push(...pellets);
     // white smoke pouring from every pellet, in the air and on the ground
-    const trail = smokePS("wpTrail", 600, s); // ~35 a second for 11 s, most still alive at the end
+    const trail = smokePS("wpTrail", 300, s); blowAway(trail, cloud);
     trail.emitter = p.clone();
     trail.startPositionFunction = (wm, pos) => {
       const alive = pellets.filter((q) => q.burn > 0);
@@ -731,15 +732,15 @@ export class Weapons {
     trail.addColorGradient(0.6, new Color4(1.60, 1.60, 1.58, 0.43)); trail.addColorGradient(1, new Color4(1.58, 1.58, 1.56, 0));
     trail.addSizeGradient(0, 3); trail.addSizeGradient(0.1, 12); trail.addSizeGradient(1, 30);
     trail.minLifeTime = 25; trail.maxLifeTime = 45;
-    trail.emitRate = 35 * Q.particles;
+    trail.emitRate = 55 * Q.particles; // closes fast: that is when it is needed
     trail.addDragGradient(0, 0.6); trail.addDragGradient(1, 0.98);
     trail.gravity = WIND.scale(0.4).add(new Vector3(0, 0.12, 0)); // hot smoke rises a little, then drifts away
     trail.minAngularSpeed = -0.25; trail.maxAngularSpeed = 0.25;
     trail.blendMode = ParticleSystem.BLENDMODE_STANDARD;
-    trail.targetStopDuration = 11; trail.disposeOnStop = true;
+    trail.targetStopDuration = 4; trail.disposeOnStop = true; // on the puffs' own slow clock: about 7 s of the game
     trail.start();
     // a dense puff right at the burst point
-    const core = smokePS("wpCore", 120, s);
+    const core = smokePS("wpCore", 120, s); blowAway(core, cloud);
     core.emitter = p.clone();
     core.minEmitBox = new Vector3(-0.5, -0.5, -0.5); core.maxEmitBox = new Vector3(0.5, 0.5, 0.5);
     core.direction1 = new Vector3(-3, -1, -3); core.direction2 = new Vector3(3, 3, 3);
@@ -758,6 +759,7 @@ export class Weapons {
   update(dt, mgHeld) {
     const cam = this.scene.activeCamera;
     if (cam) fadeFarClouds(cam.globalPosition);
+    ageClouds(this, dt);
     if (this.charge && (this.charge.t += dt) >= this.charge.dur) this._release();
     if (this.lastShot) this.lastShot.t += dt;
     // the hull rides forward and back on its suspension (metres along the gun's direction)

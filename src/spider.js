@@ -15,6 +15,7 @@
 //
 // Built here in code (no model file) so the walk can plant every foot on the sand in real time,
 // and so it stays light on phones: every part is a bone of ONE mesh (one draw call), coloured by vertex colours.
+import { smokeSize } from "./smokewind.js";
 import { inYard, inCompound, YARD } from "./berms.js";
 const COMPOUND_C = { x: (YARD.x0 + YARD.x1) / 2, z: (YARD.z0 + YARD.z1) / 2 };
 import {
@@ -42,17 +43,11 @@ function outOfTank(p, state, margin, minHeight = -1) {
   return true;
 }
 // is there a white smoke cloud between these two points? (also used by the brood)
-// a smoke cloud as it stands now: it grows, hangs, then scatters, and drifts with the breeze
-export function smokeSize(c, a = performance.now() / 1000 - c.born) {
-  return { r: a < 3 ? 14 * a / 3 : a < 25 ? 14 : Math.max(0, 14 * (1 - (a - 25) / 17)), x: c.p.x + 1.6 * 0.35 * a, z: c.p.z + 0.55 * 0.35 * a };
-}
 export function smokeBetween(w, from, to) {
   if (!w?.smokeClouds?.length) return false;
-  const now = performance.now() / 1000;
-  w.smokeClouds = w.smokeClouds.filter((c) => now - c.born < 42);
   const dx = to.x - from.x, dz = to.z - from.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
   for (const c of w.smokeClouds) {
-    const { r, x: cx, z: cz } = smokeSize(c, now - c.born);
+    const { r, x: cx, z: cz } = smokeSize(c);
     if (r <= 1) continue;
     const t = clamp((cx - from.x) * ux + (cz - from.z) * uz, 0, L);
     const px = from.x + ux * t - cx, pz = from.z + uz * t - cz;

@@ -47,14 +47,15 @@ export class TrackDust {
       // the sprite sheet is shaded grey, so the colour is pushed above 1 to come out pale sand
       // powder dust: thick and pale, billows up and hangs in the air for a long time
       ps.addColorGradient(0, new Color4(1.40, 1.27, 1.04, 0.0));
-      ps.addColorGradient(0.05, new Color4(1.40, 1.27, 1.04, front ? 0.45 : 0.62));
-      ps.addColorGradient(0.4, new Color4(1.46, 1.34, 1.12, 0.32));
+      ps.addColorGradient(0.05, new Color4(1.40, 1.27, 1.04, front ? 0.36 : 0.54));
+      ps.addColorGradient(0.4, new Color4(1.46, 1.34, 1.12, 0.24));
       ps.addColorGradient(1, new Color4(1.50, 1.40, 1.20, 0.0));
-      if (side) { ps.addSizeGradient(0, 1.2); ps.addSizeGradient(0.3, 4); ps.addSizeGradient(1, 8); }
+      if (side) { ps.addSizeGradient(0, 1.2); ps.addSizeGradient(0.3, 3.6); ps.addSizeGradient(1, 7); }
       else if (front) { ps.addSizeGradient(0, 0.6); ps.addSizeGradient(0.3, 2.2); ps.addSizeGradient(1, 4); }
-      else { ps.addSizeGradient(0, 1.0); ps.addSizeGradient(0.25, 3.8); ps.addSizeGradient(1, 9); }
-      // video: the cloud stays low and wide and hangs for 5-10 s before the breeze thins it
-      ps.minLifeTime = front ? 1.5 : 4.5; ps.maxLifeTime = front ? 3 : 9;
+      else { ps.addSizeGradient(0, 1.0); ps.addSizeGradient(0.25, 3.6); ps.addSizeGradient(1, 8); }
+      // video: the cloud stays low and wide and hangs for 5-10 s. Less here, in time and in amount: at full strength it
+      // got in the way of the game (Gal 2026-12-27)
+      ps.minLifeTime = front ? 1.2 : 3; ps.maxLifeTime = front ? 2.4 : 6.5;
       ps.addDragGradient(0, 0.0); ps.addDragGradient(0.3, 0.6); ps.addDragGradient(1, 0.9); // thrown hard, then hangs
       ps.gravity = new Vector3(1.6, 0.25, 0.55); // breeze carries it off; warm, fine dust even rises a little
       ps.minAngularSpeed = -0.5; ps.maxAngularSpeed = 0.5;
@@ -86,7 +87,7 @@ export class TrackDust {
       // dust comes off the end of the track that is moving away: the rear going forward, the front in reverse
       const lead = s.front ? (sv < 0 ? 1 : 0.35) : (sv > 0 ? 1 : 0.35);
       const minV = s.front ? 2.5 : s.side ? 1.5 : 0.15;
-      s.ps.emitRate = v < minV ? 0 : (s.side ? (v - minV) * 3.5 : s.front ? (v - minV) * 9 : 7 + v * 9.2) * (s.side ? 1 : lead) * Q.particles;
+      s.ps.emitRate = v < minV ? 0 : (s.side ? (v - minV) * 2.4 : s.front ? (v - minV) * 6 : 5 + v * 6.4) * (s.side ? 1 : lead) * Q.particles;
       if (s.side) {
         // rolls out low from the skirt, mostly sideways, trailing a little behind
         const out = right.scale(s.left ? 1 : -1);

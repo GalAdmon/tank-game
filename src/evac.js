@@ -12,7 +12,7 @@ import { PACE } from "./soldiers.js";
 const RUN = 4.8;            // m/s to him
 const GRAB = 1.3;           // s to take hold of him
 const DRAG = [1.35, 2];     // m/s, one man pulling, two
-const HEAD = 1.75;          // m from the feet he stood on to the hands under his shoulders
+const HEAD = 1.62;          // m from the feet he stood on to the hands under his shoulders
 const TRIES = 2;            // how often somebody goes out for the same man
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

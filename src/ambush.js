@@ -22,6 +22,7 @@
 import { Vector3, Color4, ParticleSystem, Mesh, MeshBuilder, StandardMaterial, Color3, Matrix } from "@babylonjs/core";
 import { smokeBetween } from "./spider.js";
 import { smokePS } from "./weapons.js";
+import { addCloud, blowAway } from "./smokewind.js";
 import { PACE, RPG_LOOKS, RIFLE_LOOKS } from "./soldiers.js";
 import { roadU } from "./ambushland.js";
 import { inCompound } from "./berms.js";
@@ -337,10 +338,10 @@ export class Ambush {
   // ---------- smoke, the mortar, the charges
   _smoke(from, E) {
     if (this.smokeLeft <= 0) return; this.smokeLeft--; const dx = E.x - from.x, dz = E.z - from.z, d = Math.hypot(dx, dz) || 1, k = Math.min(12, d * 0.35), x = from.x + (dx / d) * k, z = from.z + (dz / d) * k, p = new Vector3(x, this.terrain.heightAt(x, z) + 1, z);
-    (this.game.weapons.smokeClouds ||= []).push({ p: p.clone(), born: performance.now() / 1000 - 1 }); this.game.sound?.smokeBurn?.();
-    const s = smokePS("theirSmoke", 170, this.scene); s.emitter = p; s.minEmitBox = new Vector3(-1.5, -0.6, -1.5); s.maxEmitBox = new Vector3(1.5, 0.4, 1.5); s.direction1 = new Vector3(-2.6, 0.2, -2.6); s.direction2 = new Vector3(2.6, 1.3, 2.6); s.minEmitPower = 0.5; s.maxEmitPower = 1.1;
+    const cloud = addCloud(this.game.weapons, p, 1); this.game.sound?.smokeBurn?.();
+    const s = smokePS("theirSmoke", 170, this.scene); blowAway(s, cloud); s.emitter = p; s.minEmitBox = new Vector3(-1.5, -0.6, -1.5); s.maxEmitBox = new Vector3(1.5, 0.4, 1.5); s.direction1 = new Vector3(-2.6, 0.2, -2.6); s.direction2 = new Vector3(2.6, 1.3, 2.6); s.minEmitPower = 0.5; s.maxEmitPower = 1.1;
     s.addColorGradient(0, new Color4(1.3, 1.29, 1.26, 0)); s.addColorGradient(0.08, new Color4(1.32, 1.31, 1.28, 0.6)); s.addColorGradient(0.65, new Color4(1.34, 1.33, 1.3, 0.4)); s.addColorGradient(1, new Color4(1.36, 1.35, 1.32, 0)); s.addSizeGradient(0, 2); s.addSizeGradient(0.2, 8); s.addSizeGradient(1, 17);
-    s.minLifeTime = 11; s.maxLifeTime = 19; s.addDragGradient(0, 0.4); s.addDragGradient(1, 0.97); s.gravity = new Vector3(0.6, 0.06, 0.2); s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.emitRate = 13 * Math.max(0.6, Q.particles); s.targetStopDuration = 11; s.disposeOnStop = true; s.start();
+    s.minLifeTime = 11; s.maxLifeTime = 19; s.addDragGradient(0, 0.4); s.addDragGradient(1, 0.97); s.gravity = new Vector3(0.6, 0.06, 0.2); s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.emitRate = 13 * Math.max(0.6, Q.particles); s.targetStopDuration = 6; s.disposeOnStop = true; s.start();
   }
   _mortar(dt, st) {
     const crew = this.up((m) => m.role === "mortar" && m.mode === "cover" && !m.pinned);
