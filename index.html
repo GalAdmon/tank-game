@@ -283,9 +283,9 @@
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
     /* the gunner's view (src/gunsight.js): its button sits above the drive ring, one of the same set. In there only the sight,
        the fire buttons and this button (the way back) are on the screen */
-    #btnSight { display: none; }
+    #btnSight { display: none; } /* a whole button's width clear of the ring: the thumb driving forward rests above the ring, and pressed it by mistake (Gal 2026-12-27) */
     body.touch.started #btnSight { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
-      width: 58px; height: 58px; margin: -128px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
+      width: 58px; height: 58px; margin: -173px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
       border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
     #btnSight svg { width: 54%; height: 54%; } body.touch #btnSight.on { border-color: #7dff9a; color: #7dff9a; }
     body.lobby #btnSight, body.unarmed #btnSight { display: none !important; }
