@@ -48,8 +48,8 @@ export class Hud {
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
     // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
-    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><circle r="9"/><path d="M-10 -15L0 -28L10 -15Z"/></svg>
-      <span><b></b><i></i></span>${ICONS.trophy}</button>`);
+    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><path d="M0 -27L20 23L0 12L-20 23Z"/></svg>
+      <span><b></b><i></i></span><em class="act">${ICONS.trophy}</em></button>`);
     this.alertT = this.alert.querySelector("b"); this.alertS = this.alert.querySelector("i"); this.where = this.alert.querySelector(".where path");
     // icons and counters on the phone buttons
     this.btn = {};
@@ -136,7 +136,7 @@ export class Hud {
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
       this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
-      const [t, u] = { lock: ["ננעלו עליכם!", "לחצו: מעיל רוח"], armed: ["מעיל רוח", "מיירט…"], empty: ["ננעלו עליכם!", "מעיל רוח נטען. זוזו!"] }[al] || ["", ""];
+      const [t, u] = { lock: ["ננעלו עליכם!", document.body.classList.contains("touch") ? "לחצו: מעיל רוח" : "הקישו T: מעיל רוח"], armed: ["מעיל רוח", "מיירט…"], empty: ["ננעלו עליכם!", "מעיל רוח נטען. זוזו!"] }[al] || ["", ""];
       if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
     }
     if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
