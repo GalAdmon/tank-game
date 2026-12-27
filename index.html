@@ -223,20 +223,26 @@
     body.touch #btns #btnSmoke { position: fixed !important; left: calc(50% + 50px); right: auto !important; bottom: 17px !important; }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
     /* Trophy alert: only while something is locked on to the tank. The whole strip is the button. */
-    #trophyAlert { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); height: 58px; transform: translate(-50%, 80px); z-index: 5; opacity: 0; pointer-events: none;
-      display: flex; align-items: center; gap: 10px; padding: 0 16px 0 12px; border-radius: 29px; border: 1.5px solid #ff6a3d; background: rgba(30,26,20,.42); color: #fffaf0;
+    #trophyAlert { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); height: 70px; box-sizing: border-box; transform: translate(-50%, 80px); z-index: 5; opacity: 0; pointer-events: none;
+      display: flex; align-items: center; gap: 10px; padding: 0 14px 0 5px; border-radius: 0 /* square (Gal 2026-12-27) */; border: 1.5px solid #ff6a3d; background: rgba(30,26,20,.42); color: #fffaf0;
       font: 600 15px "Handjet", system-ui, sans-serif; white-space: nowrap; touch-action: none; cursor: pointer; transition: transform .16s ease-out, opacity .16s; }
     #trophyAlert.lock, #trophyAlert.armed, #trophyAlert.empty { transform: translate(-50%, 0); opacity: 1; }
     #trophyAlert.lock { pointer-events: auto; animation: lockOn .5s ease-in-out infinite alternate; }
     @keyframes lockOn { to { background: rgba(255,106,61,.42); } }
     #trophyAlert.armed { border-color: #7dff9a; } #trophyAlert.empty { border-color: rgba(255,250,235,.5); }
     #trophyAlert span { display: grid; min-width: 112px; line-height: 1.05; text-align: right; } #trophyAlert b { font-size: 21px; } #trophyAlert i { font-style: normal; opacity: .85; font-size: 16px; }
-    #trophyAlert > svg:last-child { width: 38px; height: 38px; } #trophyAlert .where { width: 34px; height: 34px; }
+    /* the round button in it is one of the action buttons: players saw the alert but not that it is there to be pressed
+       (Gal 2026-12-27). The whole strip still takes the press */
+    #trophyAlert .act { flex: none; width: 58px; height: 58px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #fffaf0; background: rgba(20,16,10,.5);
+      display: flex; align-items: center; justify-content: center; transition: transform .1s, opacity .2s; }
+    #trophyAlert .act svg { width: 62%; height: 62%; } #trophyAlert.lock:active .act { transform: scale(.92); }
+    #trophyAlert.armed .act { border-color: #7dff9a; color: #7dff9a; } #trophyAlert.empty .act { opacity: .4; }
+    #trophyAlert .where { width: 34px; height: 34px; }
     #trophyAlert .where circle { fill: none; stroke: rgba(255,250,235,.5); stroke-width: 2; } #trophyAlert .where path { fill: #ff6a3d; }
     #trophyAlert.armed .where path { fill: #7dff9a; }
     /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
        something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
-    body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 148px; }
+    body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 160px; }
     #dial { transition: opacity .15s; } body.alert:not(.touch) #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
@@ -298,7 +304,7 @@
     body.sight #gunMark { width: 76px; height: 76px; margin: -38px 0 0 -38px; }
     body.sight #aimRing path, body.sight #gunMark path { vector-effect: non-scaling-stroke; stroke-width: 1.3; }
     body.sight #aimRing .lbl { left: 62%; top: 80%; font-size: 17px; }
-    body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 80px; }
+    body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 90px; }
     /* only the cannon and the machine gun in there: the mortar and the spin would throw the player out of the view (Gal 2026-12-27) */
     body.sight #btns #btnMortar, body.sight #btns #btnSmoke, body.sight #btns #btnSpin { display: none !important; }
     /* sound catalog (src/catalog.js) */
