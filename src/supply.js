@@ -7,10 +7,11 @@
 // which go as they are loaded: long wooden crates = shells, small green crates = mortar bombs, steel cans = machine-gun
 // rounds, fibre tubes = smoke grenades.
 // One mesh for the whole pile and one for its shadow (draw calls are tight), parts moved by rewriting their own vertices.
-import { SceneLoader, Texture, Mesh, MeshBuilder, VertexData, VertexBuffer, StandardMaterial, MaterialPluginBase, Color3, Vector3, Matrix } from "@babylonjs/core";
-import dropUrl from "./assets/supply-drop.glb?inline";
-import lootUrl from "./assets/supply-loot.glb?inline";
-import picUrl from "./assets/supply.webp?inline";
+import { Texture, Mesh, MeshBuilder, VertexData, VertexBuffer, StandardMaterial, MaterialPluginBase, Color3, Vector3, Matrix } from "./babylon.js";
+import { openModel } from "./files.js";
+import dropUrl from "./assets/supply-drop.glb?url";
+import lootUrl from "./assets/supply-loot.glb?url";
+import picUrl from "./assets/supply.webp?url";
 import { Posed, Patch } from "./debris.js";
 import { sunDirection } from "./lighting.js";
 import { inCompound, extraHeight } from "./berms.js";
@@ -48,7 +49,7 @@ class SandOnTop extends MaterialPluginBase {
 }
 
 async function open(scene, url) { // -> { data, groups: { name: { start, count } } }
-  const res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + url.split(",")[1], scene, null, ".glb");
+  const res = await openModel(url, scene);
   const pos = [], nor = [], uv = [], idx = [], groups = {}, v = new Vector3();
   for (const m of res.meshes) {
     const n = m.getTotalVertices(); if (!n) continue;

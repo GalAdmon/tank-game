@@ -2,7 +2,7 @@
 // the green arrow on the nearest one, the button glowing, one short line. The blow only reaches the length of the barrel,
 // so there are two lines: let them come, and then "now". A spin that hits nobody is told why.
 // Learned once a spin has hit or shaken off at least one. If they all die some other way, the next brood teaches it.
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 import { inCompound } from "./berms.js";
 import { cue } from "./cue.js";
 

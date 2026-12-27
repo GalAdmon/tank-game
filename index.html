@@ -12,6 +12,12 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <title>מרכבה</title>
+  <!-- the tank and what unpacks it are asked for at once, side by side with the script instead of after it (src/tank.js) -->
+  <script>
+    window.tankFile = fetch(matchMedia("(pointer: coarse)").matches ? "./tank-lite.glb" : "./tank-web.glb");
+    window.tankFile.catch(() => {});
+  </script>
+  <link rel="preload" href="./draco/draco_decoder_gltf.wasm" as="fetch" crossorigin />
   <meta name="claude:search" content="A 3D tank driving game in the browser. You drive a Merkava tank across an endless pale powder-sand desert with dust clouds and track marks. Keyboard and mouse on a computer, thumb controls on a phone." />
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #cdbd9f; font-family: "Handjet", system-ui, sans-serif; font-size: 17px; }

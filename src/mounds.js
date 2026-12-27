@@ -5,7 +5,7 @@
 // What an experienced crew looks for (Gal 2026-12-27): the wind makes the heaps, so they all lie the same way, and bushes grow
 // low, where the water runs. In one group out of five men have been at work: heaps that lie across the wind, or with a bush
 // stuck on the very top. That is where the RPG teams hide (squad.js), though not every such place has somebody in it.
-import { Mesh, VertexData, StandardMaterial, Color3 } from "@babylonjs/core";
+import { Mesh, VertexData, StandardMaterial, Color3 } from "./babylon.js";
 import { sunDirection } from "./lighting.js";
 import { land, landClears, landHump, wadi, toLocal, toWorld, roadU, BLOWN, DUG_HEAPS } from "./ambushland.js";
 import { extraHeight, inCompound } from "./berms.js";

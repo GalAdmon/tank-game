@@ -11,7 +11,7 @@
 // How: the heat is drawn into a small picture of its own. Red is how hot, green is "something solid is here". The ground and
 // the walls are drawn into it cold, so they cover what is behind them. gunsight.js lays it over the grey picture. It is
 // drawn only while the thermal sight is on.
-import { Color3, Color4, Constants, MaterialPluginBase, MeshBuilder, RenderTargetTexture, StandardMaterial } from "@babylonjs/core";
+import { Color3, Color4, Constants, MaterialPluginBase, MeshBuilder, RenderTargetTexture, StandardMaterial } from "./babylon.js";
 import { smokeSize } from "./smokewind.js";
 
 // ---- how hot, 0..1. The ground itself shows as about 0.3 ----

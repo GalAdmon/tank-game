@@ -7,7 +7,7 @@
 // The crew puts right what it can, slowly. Several hits through the armour, and it burns.
 //
 // strength: 100 = whole, 0 = destroyed. parts: what is out of order, and for how many seconds more.
-import { Vector3, Color4, ParticleSystem } from "@babylonjs/core";
+import { Vector3, Color4, ParticleSystem } from "./babylon.js";
 import { smokePS } from "./weapons.js";
 import { Q } from "./quality.js";
 

@@ -4,7 +4,9 @@
 import { extraHeight } from "./berms.js";
 import { moundHeight, moundShade } from "./mounds.js";
 import { landHeight, landShade } from "./ambushland.js";
-import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "@babylonjs/core";
+import shadeUrl from "./assets/sand-shade.webp?url";
+import reliefUrl from "./assets/sand-relief.webp?url";
+import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "./babylon.js";
 
 const CELL = 2;          // metres between grid points
 const CELLS = 240;       // grid points per side -> 480 m of ground, far past the dust wall
@@ -65,75 +67,12 @@ function makeSandTexture(scene) {
   return tex;
 }
 
-// Big-scale relief: old tank ruts criss-crossing the training ground (soft troughs with
-// pushed-up powder on both sides), plus soft lumps. Returns a shade map and a bump (normal) map.
+// Big-scale relief: old tank ruts criss-crossing the training ground (soft troughs with pushed-up powder on both sides), plus soft
+// lumps, as a shade map and a bump (normal) map. They used to be painted here at every start, always the same, and took a third of
+// the loading time; model-tools/ruts.js paints them once and they are kept as pictures. (The blur it needs is missing in older iPhones, too.)
 const RUT_TILE = 72; // metres covered by one tile
 function makeRutMaps(scene) {
-  const S = 1024, px = S / RUT_TILE;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = S;
-  const c = cv.getContext("2d");
-  c.fillStyle = "rgb(128,128,128)";
-  c.fillRect(0, 0, S, S);
-  let seed = 3;
-  const rnd = () => hash(seed++, 77, 5);
-  // each old path: two parallel ruts, 3 m apart, gently curving; drawn 9 times so the tile wraps
-  const paths = [];
-  for (let n = 0; n < 9; n++) {
-    const x0 = rnd() * S, y0 = rnd() * S, ang = rnd() * Math.PI, len = (0.5 + rnd()) * S;
-    const bend = (rnd() - 0.5) * 0.9;
-    const pts = [];
-    for (let t = 0; t <= 1.0001; t += 0.05) {
-      const a = ang + bend * (t - 0.5) * 2;
-      const prev = pts.length ? pts[pts.length - 1] : [x0, y0, a];
-      pts.push(pts.length ? [prev[0] + Math.cos(a) * len * 0.05, prev[1] + Math.sin(a) * len * 0.05, a] : [x0, y0, a]);
-    }
-    paths.push({ pts, age: 0.35 + rnd() * 0.65 }); // older paths are softer
-  }
-  const strokeAll = (width, color, blur, off) => {
-    c.filter = `blur(${blur}px)`;
-    c.lineCap = "round"; c.lineJoin = "round";
-    for (const { pts, age } of paths) {
-      c.strokeStyle = color(age); c.lineWidth = width;
-      for (let ox = -S; ox <= S; ox += S) for (let oy = -S; oy <= S; oy += S) {
-        for (const side of [-1, 1]) {
-          c.beginPath();
-          pts.forEach(([x, y, a], i) => {
-            const sx = x + ox - Math.sin(a) * side * off * px, sy = y + oy + Math.cos(a) * side * off * px;
-            i ? c.lineTo(sx, sy) : c.moveTo(sx, sy);
-          });
-          c.stroke();
-        }
-      }
-    }
-  };
-  strokeAll(1.4 * px, (a) => `rgba(170,170,170,${0.5 * a})`, 0.35 * px, 1.5); // pushed-up powder (berms)
-  strokeAll(0.75 * px, (a) => `rgba(70,70,70,${0.55 * a})`, 0.3 * px, 1.5);  // the troughs
-  c.filter = "none";
-  const data = c.getImageData(0, 0, S, S).data;
-  const H = new Float32Array(S * S);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const u = x / S, v = y / S;
-    const lumps = tnoise(u, v, 18, 21) * 0.6 + tnoise(u, v, 60, 22) * 0.4; // soft wind-shaped lumps
-    H[y * S + x] = (data[(y * S + x) * 4] - 128) / 128 + (lumps - 0.5) * 0.5;
-  }
-  const at = (x, y) => H[((y + S) % S) * S + ((x + S) % S)];
-
-  const shade = new DynamicTexture("sandShade", { width: S, height: S }, scene, true);
-  const normal = new DynamicTexture("sandBump", { width: S, height: S }, scene, true);
-  const si = shade.getContext().createImageData(S, S), ni = normal.getContext().createImageData(S, S);
-  const strength = 3.2;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const i = (y * S + x) * 4, h = at(x, y);
-    // troughs are packed and a bit darker; berms a bit lighter
-    const k = Math.max(0, Math.min(255, 238 + h * 42));
-    si.data[i] = si.data[i + 1] = si.data[i + 2] = k; si.data[i + 3] = 255;
-    const dx = (at(x + 1, y) - at(x - 1, y)) * strength, dy = (at(x, y + 1) - at(x, y - 1)) * strength;
-    const inv = 1 / Math.hypot(dx, dy, 1);
-    ni.data[i] = (-dx * inv * 0.5 + 0.5) * 255; ni.data[i + 1] = (-dy * inv * 0.5 + 0.5) * 255; ni.data[i + 2] = (inv * 0.5 + 0.5) * 255; ni.data[i + 3] = 255;
-  }
-  shade.getContext().putImageData(si, 0, 0); shade.update();
-  normal.getContext().putImageData(ni, 0, 0); normal.update();
+  const shade = new Texture(shadeUrl, scene), normal = new Texture(reliefUrl, scene);
   for (const t of [shade, normal]) {
     t.wrapU = t.wrapV = Texture.WRAP_ADDRESSMODE;
     t.uScale = t.vScale = 7 / RUT_TILE; // ground uvs are in units of 7 m

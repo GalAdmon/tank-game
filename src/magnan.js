@@ -1,7 +1,7 @@
 // The start compound ("magnan", Gal 2026-12-22): bulldozed sand berms around a tank laager, old track
 // marks leading out through the exit, and the wind lifting sand off the berm tops like off a dune crest.
 // Shape and sizes live in berms.js. Removed for good (with the camp) once the dust has swallowed it.
-import { Mesh, VertexData, MeshBuilder, ParticleSystem, DynamicTexture, Texture, StandardMaterial, Color3, Color4, Vector3, Matrix, Quaternion } from "@babylonjs/core";
+import { Mesh, VertexData, MeshBuilder, ParticleSystem, DynamicTexture, Texture, StandardMaterial, Color3, Color4, Vector3, Matrix, Quaternion } from "./babylon.js";
 import { bermHeight, SEGMENTS, BOUNDS, BERM_H, removeBerms, RAMPS } from "./berms.js";
 import { sunDirection } from "./lighting.js";
 import { treadMaterial } from "./effects.js";
@@ -101,7 +101,7 @@ export class Magnan {
     veil.color1 = new Color4(0.92, 0.87, 0.76, 0.12); veil.color2 = new Color4(0.88, 0.82, 0.7, 0.07); veil.colorDead = new Color4(0.9, 0.85, 0.72, 0);
     veil.emitRate = 12; start(veil); this.veil = veil;
     // real drifting-dust frames (the smoke sheet the other dust uses) instead of a drawn dot, which left dark fringes
-    veil.particleTexture = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    veil.particleTexture = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
     veil.spriteCellWidth = veil.spriteCellHeight = 128; veil.startSpriteCellID = 0; veil.endSpriteCellID = 63;
     veil.spriteRandomStartCell = true; veil.spriteCellChangeSpeed = 0.25; veil.spriteCellLoop = true;
     this.t = 0;

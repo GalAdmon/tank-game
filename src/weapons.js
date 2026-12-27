@@ -5,7 +5,7 @@ import { Q } from "./quality.js";
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, MeshBuilder, StandardMaterial, DynamicTexture, ParticleSystem,
   PointLight, Mesh, TransformNode, Scalar, Texture,
-} from "@babylonjs/core";
+} from "./babylon.js";
 
 const G = 9.81;
 const CHARGE = 0.32;          // s of wind-up before the shot
@@ -62,7 +62,7 @@ export function keepTexture(ps) {
   ps.dispose = () => dispose(false);
 }
 export function smokePS(name, capacity, scene) {
-  if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+  if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
   const ps = new ParticleSystem(name, capacity, scene, null, true);
   ps.particleTexture = sheetTex;
   keepTexture(ps);
@@ -100,7 +100,7 @@ export class Weapons {
     this.scene = scene; this.tank = tank; this.terrain = terrain; this.onKick = onKick;
     this.targets = []; // things that can be hit (the spider): hitTest(a, b) -> point or null, onHit(point, big, velocity)
     this.puff = puffTexture(scene);
-    if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene); // load now, not on first shot
+    if (!sheetTex) sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene); // load now, not on first shot
     // warm-up: draw each kind of smoke once, out of sight, so its shader is ready before the first shot
     for (const blend of [ParticleSystem.BLENDMODE_ONEONE, ParticleSystem.BLENDMODE_STANDARD]) {
       const w = smokePS("warmup", 4, scene);

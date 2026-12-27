@@ -2,7 +2,7 @@
 // barrel clubs everything within its reach. Ordinary traverse only aims; this is the blow.
 // A real Merkava turret needs several seconds for a full turn. This one takes under a second: dramatised, like the shots.
 // The aim itself never moves: the spin is an angle added on top of it, so the gun ends exactly where it pointed.
-import { Vector3, Color3, Mesh, VertexData, DynamicTexture, StandardMaterial } from "@babylonjs/core";
+import { Vector3, Color3, Mesh, VertexData, DynamicTexture, StandardMaterial } from "./babylon.js";
 
 const TIME = 0.95, COOL = 4; // s for the full turn, s until the next one
 const REACH = 0.6;           // m the barrel's blow carries past its tip

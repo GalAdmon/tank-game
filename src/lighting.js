@@ -7,7 +7,7 @@ import { Q } from "./quality.js";
 import {
   Vector3, Color3, Color4, ShadowGenerator, MaterialPluginBase, Matrix, MeshBuilder, StandardMaterial,
   DynamicTexture, Mesh, Quaternion,
-} from "@babylonjs/core";
+} from "./babylon.js";
 
 const SUN_ELEVATION = 50, SUN_AZIMUTH = 255; // degrees; azimuth clockwise from north
 

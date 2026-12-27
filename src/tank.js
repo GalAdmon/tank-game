@@ -1,8 +1,7 @@
 // Loads the Merkava model and wires up its moving parts:
 // 20 spinning wheels, two scrolling tracks, a turning turret and a gun that tilts.
 // Coordinates are the model's own (scene is right-handed): front = +Z, left = +X, up = +Y.
-import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder, Mesh } from "@babylonjs/core";
-import "@babylonjs/loaders/glTF";
+import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder, Mesh } from "./babylon.js";
 
 // unpack the compressed model with our own copy of the decoder (no internet needed)
 const base = new URL("draco/", document.baseURI).href;
@@ -24,19 +23,19 @@ const TRACK_UV_PER_M = 1.55;
 export const LITE = matchMedia("(pointer: coarse)").matches;
 const MODEL = LITE ? "tank-lite.glb" : "tank-web.glb";
 
-// download a text file, reporting progress
-async function fetchText(url, onProgress) {
-  const r = await fetch(url);
-  const total = (!r.headers.get("content-encoding") && +r.headers.get("content-length")) || (LITE ? 5.5e6 : 10.4e6);
-  const reader = r.body.getReader(), parts = [];
-  let got = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    parts.push(value); got += value.length;
-    onProgress?.(Math.min(1, got / total));
+// index.html has already asked for it, before this script arrived: here it is only read, reporting progress
+async function fetchModel(onProgress) {
+  for (let left = 4; ; left--) {
+    try {
+      const r = await (left === 4 && window.tankFile || fetch(MODEL)); if (!r.ok) throw new Error(r.status);
+      const total = +r.headers.get("content-length") || (LITE ? 2.1e6 : 4.5e6), reader = r.body.getReader(), parts = [];
+      for (let got = 0; ;) {
+        const { done, value } = await reader.read(); if (done) break;
+        parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total));
+      }
+      return new Uint8Array(await new Blob(parts).arrayBuffer());
+    } catch (e) { if (!left) throw e; await new Promise((k) => setTimeout(k, (5 - left) * 1500)); } // the connection dropped: again
   }
-  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
 }
 
 export class Tank {
@@ -48,15 +47,7 @@ export class Tank {
 
   async _load(scene, onProgress) {
     this.root = new TransformNode("tank", scene);
-    const progress = (e) => { if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total); };
-    let res;
-    if (import.meta.env.PROD) {
-      // the hosted (phone) build keeps the model as text, since the host only serves web file types
-      const b64 = await fetchText(MODEL + ".txt", onProgress);
-      res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + b64, scene, null, ".glb");
-    } else {
-      res = await SceneLoader.ImportMeshAsync("", "./", MODEL, scene, progress);
-    }
+    const res = await SceneLoader.ImportMeshAsync("", "", await fetchModel(onProgress), scene, null, ".glb");
     const modelRoot = res.meshes[0];
     modelRoot.parent = this.root;
     modelRoot.position.y = 0.03; // track bottoms sit on the ground

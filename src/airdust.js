@@ -12,7 +12,7 @@
 //   - veils: large, faint, ragged puffs from ~20 m to ~260 m; overlapping in the distance they read
 //     as the dust wall, and they fade away as you get near, so it seems to thin out around you
 // The wind blows in gusts, and every speck also swirls a little on its own.
-import { Mesh, VertexData, ShaderMaterial, Effect, Vector2, Vector3, Vector4, Color3, Texture } from "@babylonjs/core";
+import { Mesh, VertexData, ShaderMaterial, Effect, Vector2, Vector3, Vector4, Color3, Texture } from "./babylon.js";
 import { Q } from "./quality.js";
 
 const WIND = new Vector3(1.6, 0, 0.55); // same breeze as the smoke and track dust
@@ -166,7 +166,7 @@ export class AirDust {
   constructor(scene, camera, toSun, weapons) {
     this.scene = scene; this.camera = camera; this.weapons = weapons;
     this.wind = new Vector3(); this.time = 0;
-    const sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    const sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
     this.motes = layer(scene, "airMotes", 2600, {});
     this.veils = layer(scene, "airVeils", 520, { lowBias: 2.2, shape: PUFF }); // more of them low down, thinning with height
     const common = (m) => {

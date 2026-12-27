@@ -6,7 +6,7 @@
 // The props are merged into a few meshes to save draw calls on a phone, so an object is a list of vertex ranges
 // inside those meshes. Breaking it moves those vertices (one rigid swing or squash about its foot) and keeps
 // the rest of the mesh as it is.
-import { Matrix, Vector3, Quaternion } from "@babylonjs/core";
+import { Matrix, Vector3, Quaternion } from "./babylon.js";
 
 const G = 9.81;
 const SINK = 0.08; // how deep a heavy thing presses into the poodra: about as deep as the tank's tracks

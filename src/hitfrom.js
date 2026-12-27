@@ -6,7 +6,7 @@
 // turned to the true direction. The ring it sits on is stretched away from the camera, where the tank would hide it, and
 // raised a little near the camera, where it would slip under the bottom of the screen.
 // In the gunner's view, and when aiming so high that the tank is out of the picture, there is no tank to put it beside: there it is drawn round the sight, up = where the gun looks.
-import { Constants, Effect, Mesh, ShaderMaterial, VertexBuffer, VertexData } from "@babylonjs/core";
+import { Constants, Effect, Mesh, ShaderMaterial, VertexBuffer, VertexData } from "./babylon.js";
 
 const MARKS = 4, COLS = 29, ROWS = 6;     // at most this many at once, and the grid of each, enough to lie on the bumps
 const HOLD = 1.7, FADE = 0.9, POP = 0.14; // s

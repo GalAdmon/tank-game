@@ -23,7 +23,7 @@
 // Where they hide is where an experienced crew would look: ruins, a stream bed by the road, heaps lying the wrong way (ambushland.js).
 // The commander knows only what one of his men can see at that moment. In smoke, or behind a wall, the tank is lost to them,
 // and they act on where it was. His orders take a second or two to arrive, longer once he is dead.
-import { Vector3, Color4, ParticleSystem, Mesh, MeshBuilder, StandardMaterial, Color3, Matrix } from "@babylonjs/core";
+import { Vector3, Color4, ParticleSystem, Mesh, MeshBuilder, StandardMaterial, Color3, Matrix } from "./babylon.js";
 import { smokeBetween } from "./spider.js";
 import { smokePS } from "./weapons.js";
 import { addCloud, blowAway } from "./smokewind.js";

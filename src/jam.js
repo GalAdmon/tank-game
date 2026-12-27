@@ -8,7 +8,7 @@
 //    red, green and blue parted (drone video support pages; three.js' DigitalGlitch, for the order of the steps)
 //
 // It is short and it moves the picture instead of flashing it: a strobing screen is unpleasant, and dangerous to some.
-import { Constants, Effect, PostProcess, Texture } from "@babylonjs/core";
+import { Constants, Effect, PostProcess, Texture } from "./babylon.js";
 
 const HOLD = 0.22;           // s at full strength
 const FADE = 0.3;            // s, how slowly it settles after that

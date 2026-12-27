@@ -3,7 +3,7 @@ import { initHaptics } from "./haptics.js";
 import {
   Engine, Scene, Vector3, Color3, Color4, HemisphericLight, DirectionalLight,
   UniversalCamera, Quaternion, Scalar, Ray, Matrix, ImageProcessingConfiguration, MeshBuilder, Mesh, StandardMaterial, DynamicTexture,
-} from "@babylonjs/core";
+} from "./babylon.js";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
 import { bermHeight, RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
@@ -15,7 +15,8 @@ import { AirDust } from "./airdust.js";
 import { Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
 import { Weapons, START } from "./weapons.js";
 import { tankShadows, castSimply, dustyTank, dustShadows, sunDirection } from "./lighting.js";
-import { initSound } from "./sound.js";
+import { initSound, SOUND_FILES } from "./sound.js";
+import { fetchAhead } from "./files.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
@@ -674,6 +675,8 @@ G.practice = (kind) => {
   if (kind === "thief") { thief.without = 9; supply._send("drop", 110); learn.say("הצנחת תחמושת. לנוע לסימון", 5, 2); }
 };
 initSound(window.__game);
+// the sounds are fetched once everything that is seen is here, so they are ready for the first touch or soon after
+Promise.allSettled([range.ready, soldiers.ready, supply.ready, thief.ready, site.ready]).then(() => fetchAhead(SOUND_FILES));
 initRadio(window.__game);
 initHaptics(window.__game);
 window.__game.canvas = canvas;

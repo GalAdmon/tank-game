@@ -5,7 +5,7 @@
 // The game starts at a level that suits the device, then watches the frame rate and steps down
 // or back up on its own, a little at a time (steps.js, governor.js). Where it settled is remembered for next time. Add ?quality=low|medium|high to the address to force a level,
 // and ?perf to open the detailed meter. Tap the FPS chip (or press P) to open or close it.
-import { SceneInstrumentation, ShadowGenerator } from "@babylonjs/core";
+import { SceneInstrumentation, ShadowGenerator } from "./babylon.js";
 import { Governor } from "./governor.js";
 import { STEPS } from "./steps.js";
 

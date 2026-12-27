@@ -8,7 +8,7 @@
 // The same press swings the gun onto the last man who fired (slew.js).
 // Any enemy can use it: call lockOn(position, seconds) while it takes aim, and register what it fires with addSource().
 // The launchers are the model's own: they were part of larger meshes, so they are cut out here and hung on a pivot.
-import { Vector3, Color4, Mesh, VertexData, TransformNode, ParticleSystem } from "@babylonjs/core";
+import { Vector3, Color4, Mesh, VertexData, TransformNode, ParticleSystem } from "./babylon.js";
 import { smokePS, keepTexture } from "./weapons.js";
 import { Q } from "./quality.js";
 

@@ -21,7 +21,7 @@ const COMPOUND_C = { x: (YARD.x0 + YARD.x1) / 2, z: (YARD.z0 + YARD.z1) / 2 };
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, Mesh, VertexData, StandardMaterial, TransformNode,
   ParticleSystem, Texture, MeshBuilder, DynamicTexture, Skeleton, Bone,
-} from "@babylonjs/core";
+} from "./babylon.js";
 import { Q } from "./quality.js";
 import { Weave, Nerve, turned } from "./evade.js";
 
@@ -309,7 +309,7 @@ export class CamelSpider {
     this.meshes = [this.mesh, this.eyes];
 
     // dust kicked up by the feet
-    const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
     const ps = new ParticleSystem("spiderDust", 900, scene, null, true);
     ps.particleTexture = sheet; ps.spriteCellWidth = ps.spriteCellHeight = 128;
     ps.startSpriteCellID = 0; ps.endSpriteCellID = 63; ps.spriteRandomStartCell = true; ps.spriteCellChangeSpeed = 0.3; ps.spriteCellLoop = true;
