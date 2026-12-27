@@ -220,13 +220,20 @@ export class Weapons {
       v.y -= G * dt;
       if (q.y <= this.terrain.heightAt(q.x, q.z)) return this._targetOn(seg, q) || q;
       if (i <= 24 && this.ridges?.()) { const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2, h = this.terrain.heightAt(mx, mz); if ((p.y + q.y) / 2 <= h) { const e = new Vector3(mx, h, mz); return this._targetOn(seg, e) || e; } }
-      if (i % 20 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return t; seg = q; }
+      if (i % 20 === 0 && i <= 60) { const t = this._targetOn(seg, q); if (t) return this._sandBefore(t) || t; seg = q; }
       p = q;
     }
     // Aimed level or above the horizon (e.g. on a firing ramp) the shell never lands within reach:
     // still show the sights, on the flight path far out, with no range number.
     p.far = true;
     return p;
+  }
+
+  // a low sand heap just in front of a target stops the shell, though the long steps above pass over it
+  _sandBefore(t) {
+    const m = this._gunWorld(this.muzzle), d = Vector3.Distance(m, t);
+    for (let k = Math.max(3, d - 30); k < d - 0.5; k += 1.5) { const q = Vector3.Lerp(m, t, k / d); if (q.y <= this.terrain.heightAt(q.x, q.z)) return q; }
+    return null;
   }
 
   _targetOn(a, b) {
@@ -811,8 +818,8 @@ export class Weapons {
       pr.v.y -= G * dt;
       pr.life -= dt;
       // the ground first, in short steps: a shell covers 20 m and more in a frame and used to fly right through a narrow ridge
-      const far = Vector3.Distance(pr.p, next), cam = this.scene.activeCamera?.globalPosition;
-      if (cam && far > 4 && Vector3.DistanceSquared(cam, pr.p) < 62500) for (let i = 1, n = Math.ceil(far / 3); i < n; i++) { const q = Vector3.Lerp(pr.p, next, i / n); if (q.y <= this.terrain.heightAt(q.x, q.z)) { next.copyFrom(q); break; } }
+      const far = Vector3.Distance(pr.p, next), cam = this.scene.activeCamera?.globalPosition; let over = pr.p; // over: the last spot known to be above the ground
+      if (cam && far > 4 && Vector3.DistanceSquared(cam, pr.p) < 62500) for (let i = 1, n = Math.ceil(far / 3); i < n; i++) { const q = Vector3.Lerp(pr.p, next, i / n); if (q.y <= this.terrain.heightAt(q.x, q.z)) { next.copyFrom(q); break; } over = q; }
       let struck = null, after = null, by = null, nearest = Infinity;
       for (const tg of this.targets) { const h = tg.hitTest(pr.p, next), d = h ? Vector3.DistanceSquared(pr.p, h) : Infinity; if (d < nearest) { nearest = d; struck = h; by = tg; } } // the nearest thing in the way stops it
       if (by) after = by.onHit(struck, pr.big, pr.v);
@@ -824,9 +831,9 @@ export class Weapons {
       const gy = this.terrain.heightAt(next.x, next.z);
       if (next.y <= gy) {
         // find the crossing point between this frame and the last
-        const a = pr.p.y - this.terrain.heightAt(pr.p.x, pr.p.z), b = next.y - gy;
+        const a = over.y - this.terrain.heightAt(over.x, over.z), b = next.y - gy;
         const t = a / Math.max(1e-6, a - b);
-        const hit = Vector3.Lerp(pr.p, next, Scalar.Clamp(t, 0, 1));
+        const hit = Vector3.Lerp(over, next, Scalar.Clamp(t, 0, 1));
         hit.y = this.terrain.heightAt(hit.x, hit.z);
         this._explode(hit, pr.big);
         if (pr.big) for (const tg of this.targets) tg.onBlast?.(hit, pr.v); // shells landing close still hurt

@@ -5,6 +5,7 @@
 // - the launcher on the threatened side (or the other one, if that side is empty) swings round and fires a tight pattern of small penetrators that breaks the
 //   threat up a few metres from the armour
 // - three charges a side, then a slow automatic reload. One press covers one attack, a volley of three included.
+// The same press swings the gun onto the last man who fired (slew.js).
 // Any enemy can use it: call lockOn(position, seconds) while it takes aim, and register what it fires with addSource().
 // The launchers are the model's own: they were part of larger meshes, so they are cut out here and hung on a pivot.
 import { Vector3, Color4, Mesh, VertexData, TransformNode, ParticleSystem } from "@babylonjs/core";
@@ -14,6 +15,7 @@ import { Q } from "./quality.js";
 export const CHARGES = 3;
 const GAP = 0.4, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per charge, m: passes further out than this
 const SLEW = 11; // rad/s
+const FRESH = 3; // s after a shot that the one who fired matters more than the next one taking aim
 const BURST = 17; // m from the tank: a threat this close is shot down. The real one does it nearer still, but then a phone would hardly show it
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };
@@ -70,7 +72,7 @@ export function cutLaunchers(scene, tank) {
 export class Trophy {
   constructor(scene, launchers, weapons, game) {
     Object.assign(this, { scene, launchers, weapons, game });
-    this.stopped = 0; this.sources = []; this.locks = []; this.armed = false; this.quiet = 0; this.done = 0;
+    this.stopped = 0; this.sources = []; this.locks = []; this.armed = false; this.quiet = 0; this.done = 0; this.shooter = null; this.since = 0;
     const ps = this.sparks = new ParticleSystem("trophySparks", 90, scene); // the penetrators and hot bits
     ps.particleTexture = weapons.flashTex; ps.emitter = new Vector3(0, -100, 0); keepTexture(ps);
     ps.billboardMode = ParticleSystem.BILLBOARDMODE_STRETCHED;
@@ -90,8 +92,17 @@ export class Trophy {
   get charges() { return this.launchers.reduce((n, L) => n + L.charges, 0); }
   // the alert is up while something is locked on or on its way
   get alert() { return !!this.lock || this.threat !== null && this.threat !== undefined || this.quiet > 0; }
+  // somebody has fired at the tank: u, the man himself
+  fired(u) { this.shooter = u; this.since = 0; if (this.armed) this.game.slew?.also(u); }
+  // who the gun should turn to: the last one who fired in this attack, or, if nobody has for a while, the one taking aim now
+  _source() {
+    const s = this.shooter?.down ? null : this.shooter, aims = this.lock?.by?.u;
+    return s && (this.since < FRESH || !aims) ? s : aims || null;
+  }
   arm() {
-    if (!this.alert || this.armed || !this.charges) return false;
+    if (!this.alert) return false;
+    const u = this._source(); if (u) this.game.slew?.press(u); // even while the Trophy is loading, or armed already
+    if (this.armed || !this.charges) return false;
     this.armed = true; this.game.learn?.done("rpg"); this.game.sound?.latch?.(0.8); return true;
   }
 
@@ -134,13 +145,13 @@ export class Trophy {
 
   update(dt) {
     const st = this.game.state, aim = st.heading + st.turretYaw;
-    this.threat = null;
+    this.threat = null; this.since += dt;
     let near = null;
     for (const src of this.sources) for (const g of src.list()) { const t = this._threat(g); if (t && (!near || t.t < near.t)) { near = t; near.src = src; } }
     for (const l of this.locks) l.left -= dt; if (this.lock?.left <= 0) this.locks = this.locks.filter((l) => l.left > 0);
     const from = near ? near.g.p : this.lock?.p;
     if (from) { if (!this.quiet && !this.lock) this._alarm(); this.threat = Math.atan2(from.x - st.pos.x, from.z - st.pos.z); this.quiet = 0.7; } // compass bearing, for the alert's arrow
-    else if ((this.quiet = Math.max(0, this.quiet - dt)) === 0) this.armed = false; // over: the next attack needs a new press
+    else if ((this.quiet = Math.max(0, this.quiet - dt)) === 0) { this.armed = false; this.shooter = null; } // over: the next attack needs a new press
     for (const L of this.launchers) {
       L.wait = Math.max(0, L.wait - dt); L.hold = Math.max(0, L.hold - dt);
       if (L.charges < CHARGES && (L.load += dt / RELOAD) >= 1) { L.charges++; L.load = 0; if (L.charges === 1) this.game.sound?.latch?.(0.5); }

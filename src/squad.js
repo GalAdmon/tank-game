@@ -175,7 +175,7 @@ export class Squad {
     const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed; // he aims a little ahead, not enough for a fast tank
     const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + rnd(1.1, 2.1), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
-    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false;
+    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u);
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
     // the backblast: a grey-blue jet out of the rear of the tube, and the sand it lifts behind him
     const puff = (name, at, n, d1, d2, s0, s1, life, c0) => {

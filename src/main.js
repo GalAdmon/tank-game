@@ -22,6 +22,7 @@ import { setupLobby } from "./lobby.js";
 import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
 import { cutLaunchers, Trophy } from "./trophy.js";
+import { Slew } from "./slew.js";
 import { Squad } from "./squad.js";
 import { Ambush } from "./ambush.js";
 import { Hull } from "./hull.js";
@@ -144,6 +145,7 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
+const turnAim = (yaw, up) => { if (G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
 const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
@@ -152,8 +154,7 @@ addEventListener("mousemove", (e) => {
   if (document.pointerLockElement !== canvas) return;
   if (G.mortar?.aiming) { G.mortar.drag(e.movementX * 0.6, e.movementY * 0.6); return; } // R held: the mouse moves the circle
   const f = fineness(); // near a far or small target, and in the gunner's view, the aim gets finer
-  view.yaw -= e.movementX * 0.0025 * f;
-  tiltAim(-e.movementY * 0.001 * f);
+  turnAim(-e.movementX * 0.0025 * f, -e.movementY * 0.001 * f);
 });
 addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY * 0.01, 7, 30); }, { passive: true });
 
@@ -197,8 +198,7 @@ addEventListener("pointermove", (e) => {
     touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
     const f = fineness();
-    view.yaw -= (e.clientX - touch.lx) * 0.006 * f;
-    tiltAim(-(e.clientY - touch.ly) * 0.002 * f);
+    turnAim(-(e.clientX - touch.lx) * 0.006 * f, -(e.clientY - touch.ly) * 0.002 * f);
     touch.lx = e.clientX; touch.ly = e.clientY;
   }
 });
@@ -244,7 +244,7 @@ const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; }
 const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
 let mouseMg = false, touchMg = false;
 // pressed with nothing ready to fire: a dry click (a held key repeats itself: only the first press counts)
-const fireGun = (again) => { if (!intro.armed) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
+const fireGun = (again) => { if (!intro.armed || (!again && slew.wait())) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
 const fireSmoke = (again) => { if (!intro.armed) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
   if (e.code === "Space") fireGun(e.repeat);
@@ -340,6 +340,7 @@ const G = window.__game;
 const halo = (G.halo = new Halo(scene, tank, camera));
 const learn = (G.learn = new Learn(G));
 const trophy = (G.trophy = new Trophy(scene, launchers, weapons, G));   // shoots down what is fired at the tank
+const slew = (G.slew = new Slew(tank, weapons, G));                      // and the gun, onto whoever fired
 const mortar = (G.mortar = new Mortar(scene, tank, terrain, weapons, G));
 shadowGen.addShadowCaster(mortar.tube, false);
 let brood = null; // made below, once the tank stands in its place
@@ -483,12 +484,14 @@ scene.onBeforeRenderObservable.add(() => {
   marks.update(tank, state.heading, state.turn, dt);
   driveMarks.update(dt, state, sight.inside ? 0 : vL, sight.inside ? 0 : vR); // not on the gunner's screen
 
+  if (slew.on) refreshGun(); // it measures from where the gun is now
+  slew.update(dt, state, view, hull.turretRate * (brood?.turretDrag ?? 1), mortar.aiming || spin.active);
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
   const aimed = wrapAngle(state.turretYaw - spin.angle); // where it is aimed, leaving out a spin in progress: that is added on top
   const diff = window.__game?.freezeTurret || hull.lost ? 0 : wrapAngle(wantYaw - aimed);
   // a rocket hit slows the turret for a while, and small spiders clinging to it make it heavy
-  const turretSpeed = TURRET_SPEED * hull.turretRate * (brood?.turretDrag ?? 1);
+  const turretSpeed = Math.max(TURRET_SPEED, slew.speed) * hull.turretRate * (brood?.turretDrag ?? 1);
   spin.advance(dt);
   state.turretYaw = wrapAngle(aimed + Scalar.Clamp(diff, -turretSpeed * dt, turretSpeed * dt) + spin.angle);
   // the gun is stabilised: it holds its aim in the world while the hull pitches and rolls under it
@@ -496,7 +499,7 @@ scene.onBeforeRenderObservable.add(() => {
   const wantGun = Scalar.Clamp(view.elev + hullTilt, GUN_LOW, GUN_HIGH);
   view.lo = GUN_LOW - hullTilt; view.hi = GUN_HIGH - hullTilt;
   view.held += (wantGun - hullTilt - view.elev - view.held) * (1 - Math.exp(-dt * 6)); // the hull tips past what the gun can make up for: the camera eases after the gun
-  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * 2 * dt);
+  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * (slew.on ? 4 : 2) * dt);
   const prevTurret = tank.turretYaw;
   const gunPose = state.gunPitch * (1 - spin.level); // level while it spins
   tank.setAim(state.turretYaw, gunPose);
@@ -619,7 +622,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
-  sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); soldierDrill.stop();
+  slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;
