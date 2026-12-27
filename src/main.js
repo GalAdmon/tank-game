@@ -6,7 +6,7 @@ import {
 } from "@babylonjs/core";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
-import { bermHeight, RAMPS, FIRST_RAMP, restoreRamps } from "./berms.js";
+import { bermHeight, RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
@@ -47,6 +47,7 @@ import { DriveMarks } from "./drivemarks.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
 import { canvasSize } from "./canvassize.js";
+import { trained, setTrained } from "./progress.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true }, true);
@@ -319,7 +320,7 @@ windWisps(scene, wispCentre);
 // ---------- the enemy: a giant camel spider (spider.js). ?spider=0 turns it off ----------
 const spider = new CamelSpider(scene, terrain, window.__game = window.__game || {});
 spider.addShadows(shadowGen);
-const camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
+let camp = new Camp(scene, terrain, shadowGen); // start point: tent + Armored Corps flag, gone once lost in the dust
 window.__game.camp = camp;
 window.__game.antennas = antennas;
 const markers = new Markers(scene, camera, engine, canvas, terrain); window.__game.markers = markers;
@@ -360,9 +361,12 @@ const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
 const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
 G.armed = () => intro.armed;
-G.rangeDone = () => { if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled) supply.first(); };
+G.rangeDone = () => {
+  if (!drilled) { setTrained(); G.training = false; if (G.everything) G.unlockAll = true; }
+  if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled) supply.first();
+};
 const campaign = (G.campaign = new Campaign(G)); // practice, ammunition, then the ambush, and what follows it
-G.unlockAll = new URLSearchParams(location.search).has("all");
+G.unlockAll = G.everything = new URLSearchParams(location.search).has("all"); // everything: what the player asked for, unlockAll: what holds right now
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
 
 // a point in the world -> where it is on the page (null: behind the camera)
@@ -599,21 +603,50 @@ shadowGen.addShadowCaster(brood.mesh, false);
 weapons.targets.push(brood);
 const foe = (G.foe = new Foe(scene, camera, G)); // a faint red outline round the enemy the gun points at
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
-// Practice (Settings): straight into one situation, out in the open
-G.practice = (kind) => {
-  sight.toggle(false);
-  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); soldierDrill.stop(); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
-  if (drilled) range.end(); // straight to the enemy: no tutorial
-  if (kind === "range") { // set up afresh, every target standing
-    if (!range.gone) range.dispose(); restoreRamps();
-    range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
-  }
-  const at = kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3];
-  state.pos.set(at[0], 0, at[1]); state.heading = at[2]; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(at[0], at[1]);
-  view.yaw = at[2]; view.elev = AIM_REST; view.held = 0;
+// ---------- where a game begins: the first time in the compound, with the lessons; after that at the way out of the range ----------
+const CHECKPOINT = [8, 104, 0.5]; // x, z, heading: the range and the compound behind it, open desert ahead
+let begun = false; // something has been played since the page opened
+const park = ([x, z, yaw]) => {
+  state.pos.set(x, 0, z); state.heading = view.yaw = yaw; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(x, z);
+  view.elev = AIM_REST; view.held = 0;
+};
+// nothing left of whatever was going on, and the tank as it came
+const wipe = () => {
+  sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
-  spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; // a quiet minute for the drill, then the desert goes back to normal
+  spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;
+};
+const newRange = () => { // set up afresh, every target standing
+  if (!range.gone) range.dispose(); restoreRamps();
+  range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
+};
+const newGame = () => { wipe(); learn.clear(); campaign.reset(); spiders = drilled = false; begun = true; };
+// the first mission, for whoever has done the practice: just as it goes on when the practice ends
+const mission = () => {
+  newGame(); G.training = false; if (G.everything) G.unlockAll = true;
+  intro.skip(); drilled = true; range.end(); drilled = false; // the range stands there, but teaches nothing
+  park(CHECKPOINT); supply.first("תחמושת מוצנחת בדרך. סעו אליה");
+};
+// the practice from its first step: aiming, driving, the range
+G.train = () => {
+  if (begun) { // the compound and the range may be wrecked, or gone in the dust
+    newRange();
+    camp.dispose(); restoreBerms(); weapons.targets.splice(weapons.targets.indexOf(camp), 1);
+    camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
+  }
+  newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
+  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]);
+};
+// "פעל": carries on with a game already going. Whoever only went back to the practice goes on to the mission
+G.enter = () => { if (trained() && (!begun || G.training)) mission(); begun = true; };
+// Practice (Settings): straight into one situation, out in the open
+G.practice = (kind) => {
+  wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal
+  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  if (drilled) range.end(); // straight to the enemy: no tutorial
+  if (kind === "range") newRange();
+  park(kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3]);
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand
   if (kind === "brood") brood.wait = 1.5;

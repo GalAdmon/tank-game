@@ -1,4 +1,5 @@
-// Lobby: the first screen. Main action "Start playing", plus Settings and Credits (attribution).
+// Lobby: the first screen. "Start playing" and "Practice", and behind the menu button in the top left corner (Gal 2026-12-27)
+// the sound catalog, Credits (attribution) and Settings.
 // The live game runs behind it, with the camera slowly circling the tank.
 // The menu button (top left) during play comes back here.
 import { CREDITS } from "./credits.js";
@@ -34,7 +35,7 @@ export function setupLobby(game, { quality, touch }) {
     <div class="page main" dir="rtl">
       <h1 lang="he" class="glitch" aria-label="מרכבה"><svg class="gR" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gC" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gM" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><i class="noise" aria-hidden="true"></i></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
       <button class="primary" data-go="play">פעל</button>
-      <div class="row"><button data-go="sounds">קטלוג סאונד</button><button data-go="settings">הגדרות</button><button data-go="credits">קרדיטים</button></div>
+      <button data-go="train">אימון</button>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לוחצים על שיתוף, ואז <b>הוספה למסך הבית</b>, ופותחים את המשחק משם. את הבהירות מגבירים במרכז הבקרה.</p>` : ""}
     </div>
     <div class="page settings" dir="rtl">
@@ -57,7 +58,12 @@ export function setupLobby(game, { quality, touch }) {
         <div class="item">Everything else (the other sounds, sand, dust and sky) is made by the game itself.</div></div>
       <button class="back" data-go="main">Back</button>
     </div>`;
+  const BARS = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg>`;
+  el.insertAdjacentHTML("beforeend", `<button id="burger" aria-label="תפריט" aria-expanded="false" aria-controls="burgerList">${BARS}</button>
+    <div id="burgerList" dir="rtl"><button data-go="sounds">קטלוג סאונד</button><button data-go="credits">קרדיטים</button><button data-go="settings">הגדרות</button></div>`);
   document.body.appendChild(el);
+  const burger = el.querySelector("#burger");
+  const unfold = (on) => { el.classList.toggle("unfolded", on); burger.setAttribute("aria-expanded", on); };
   // title glitch bursts (Gal 2026-12-21): calm most of the time; every few seconds a short TV-style tear
   {
     const h = el.querySelector("h1.glitch"), main = h.querySelector(".gM"), R = h.querySelector(".gR"), C = h.querySelector(".gC");
@@ -96,7 +102,7 @@ export function setupLobby(game, { quality, touch }) {
   }
   const menuBtn = document.createElement("button");
   menuBtn.id = "menuBtn"; menuBtn.title = "תפריט"; menuBtn.setAttribute("aria-label", "תפריט");
-  menuBtn.innerHTML = `<svg viewBox="0 0 20 20"><path d="M3 5h14M3 10h14M3 15h14"/></svg>`;
+  menuBtn.innerHTML = BARS;
   document.body.appendChild(menuBtn);
 
   // apply saved settings
@@ -104,12 +110,14 @@ export function setupLobby(game, { quality, touch }) {
     quality.setForced(set.graphics === "auto" ? null : set.graphics);
     quality.showMeter(set.fps);
     game.sound?.setVolume?.(set.volume);
-    if (set.abilities === "all") game.unlockAll = true;
+    game.everything = new URLSearchParams(location.search).has("all") || set.abilities === "all";
+    if (game.everything && !game.training) game.unlockAll = true; // the practice shows its lessons all the same
   };
   applySettings();
 
   const catalog = setupCatalog(game, el.querySelector(".page.sounds"));
   const show = (page) => {
+    unfold(false); el.classList.toggle("home", page === "main");
     catalog.open(page === "sounds");
     for (const p of el.querySelectorAll(".page")) p.style.display = p.classList.contains(page) ? "flex" : "none";
   };
@@ -119,7 +127,8 @@ export function setupLobby(game, { quality, touch }) {
     game.freezeTurret = true; // the turret holds still while the camera circles
     document.exitPointerLock?.();
   };
-  const play = () => {
+  const play = (begin = game.enter) => {
+    begin?.(); // where the tank stands and what is going on (main.js)
     catalog.open(false);
     document.body.classList.remove("lobby"); el.style.display = "none";
     game.view.yaw = game.state.heading + game.state.turretYaw; // camera back behind the gun
@@ -136,9 +145,11 @@ export function setupLobby(game, { quality, touch }) {
   el.addEventListener("click", (e) => {
     if (e.target.closest("button:not(.snd)")) game.sound?.menu?.();
     const go = e.target.closest("[data-go]")?.dataset.go;
-    if (go === "play") play(); else if (go) show(go);
+    if (e.target.closest("#burger")) { unfold(!el.classList.contains("unfolded")); return; }
+    if (!go) unfold(false);
+    if (go === "play") play(); else if (go === "train") play(game.train); else if (go) show(go);
     const drill = e.target.closest("[data-try]")?.dataset.try;
-    if (drill) { play(); game.practice?.(drill); return; }
+    if (drill) { play(() => game.practice?.(drill)); return; }
     const again = e.target.closest("[data-hints]");
     if (again) { game.learn?.reset(); again.textContent = "הרמזים יופיעו שוב"; return; }
     const b = e.target.closest(".seg button");
@@ -160,7 +171,8 @@ export function setupLobby(game, { quality, touch }) {
   addEventListener("keydown", (e) => {
     if (!document.body.classList.contains("lobby")) return;
     e.stopImmediatePropagation();
-    if (e.code === "Enter" && el.querySelector(".main").style.display !== "none") play();
+    if (e.code === "Escape") unfold(false);
+    if (e.code === "Enter" && !e.target.closest?.("button") && el.querySelector(".main").style.display !== "none") play();
   }, true);
   game.scene.onBeforeRenderObservable.add(() => {
     if (document.body.classList.contains("lobby")) game.view.yaw += game.scene.getEngine().getDeltaTime() * 0.00012;

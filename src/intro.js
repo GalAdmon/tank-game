@@ -45,6 +45,11 @@ export class Intro {
   _hush() { if (this.said) this.game.learn?.hush(this.said); this.said = null; }
 
   _clear() { this._shade(""); document.body.classList.remove("showAim"); this.hand.classList.remove("on"); this._hush(); }
+  // from the top, with the tank back in its place in the compound (the "אימון" button)
+  restart() {
+    this._clear(); Object.assign(this, { step: "aim", t: 0, turned: 0, armed: false, last: null, shown: undefined, dark: false });
+    document.body.classList.add("unarmed");
+  }
   // a practice scenario, or everything unlocked: straight to the weapons
   skip() { this._clear(); this.step = "done"; this._arm(); }
   _arm() { if (this.armed) return; this.armed = true; document.body.classList.remove("unarmed"); this.onArmed?.(); }

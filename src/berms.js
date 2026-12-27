@@ -26,6 +26,7 @@ export const BOUNDS = { x0: cx0 - HALF_BASE - 1, x1: cx1 + HALF_BASE + 1, z0: cz
 
 let on = true; // the compound is taken away for good once the dust has swallowed it (see Magnan)
 export function removeBerms() { on = false; }
+export function restoreBerms() { on = true; } // the practice starts over
 
 // lumpy like a real dozer pile: the crest rises and dips, the sides bulge in and out
 const lump = (u) => 0.5 * Math.sin(u * 0.21) + 0.3 * Math.sin(u * 0.53 + 1.7) + 0.2 * Math.sin(u * 1.31 + 0.4);

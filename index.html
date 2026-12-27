@@ -353,10 +353,17 @@
     #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
     /* (Gal, later the same day) one vertical column, all buttons the same size, light see-through fill, text in the
        sights' green; only the main button "פעל" has a border */
-    #lobby .main .row { flex-direction: column; gap: 2vh; }
     #lobby .main button { width: 21vw; height: 12vh; padding: 0; font-size: 5vh; margin: 0;
       background: rgba(255,250,235,.16); color: #7dff9a; border: 1.5px solid transparent; }
     #lobby .main button.primary { border-color: #7dff9a; margin-bottom: 2vh; }
+    /* everything that is not playing, behind one button in the corner: the same place and look as the menu button during play (Gal 2026-12-27) */
+    #burger, #burgerList { display: none; position: absolute; left: env(safe-area-inset-left); }
+    #lobby.home #burger { display: block; } #lobby.home.unfolded #burgerList { display: flex; }
+    #lobby #burger { top: 0; width: 56px; height: 50px; padding: 0; border: 0; border-radius: 0 0 10px 0; background: rgba(255,250,235,.16); }
+    #burger svg { width: 24px; height: 24px; display: block; margin: auto; } #burger path { stroke: #fffaf0; stroke-width: 1.8; stroke-linecap: round; }
+    #burgerList { top: 58px; flex-direction: column; gap: 4px; }
+    #lobby #burgerList button { min-width: 170px; min-height: 46px; padding: 0 18px; text-align: right; font-size: max(20px, 4vh); color: #7dff9a; border: 0; background: rgba(30,26,20,.55); }
+    #lobby #burger:focus-visible, #lobby #burgerList button:focus-visible { outline: 2px solid #7dff9a; outline-offset: -2px; }
     #lobby .tip { margin-top: 18px; font-size: 12px; opacity: .8; max-width: 330px; line-height: 1.45; }
   </style>
 </head>
