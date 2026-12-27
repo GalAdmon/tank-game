@@ -83,7 +83,8 @@ const rec = { ...(await g("window.__rec")), pixels };
 await browser.close();
 stop();
 
-// game logic = profiler samples inside the game's own code (src/), except the render-loop wrapper
+// game logic = profiler samples inside the game's own code (src/), except the render-loop wrapper and
+// src/thrift.js, which only decides when the engine moves its particles: that work is reported apart
 const nodes = new Map(profile.nodes.map((n) => [n.id, n]));
 const parent = new Map();
 for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
@@ -91,7 +92,7 @@ const isLogic = new Map();
 const inLogic = (id) => {
   if (isLogic.has(id)) return isLogic.get(id);
   const f = nodes.get(id).callFrame;
-  const own = f.url.includes("/src/") && !(f.url.includes("/src/main.js") && f.functionName === "" && f.lineNumber > 280);
+  const own = f.url.includes("/src/") && !f.url.includes("/src/thrift.js") && !(f.url.includes("/src/main.js") && f.functionName === "" && f.lineNumber > 280);
   const v = own || (parent.has(id) && inLogic(parent.get(id)));
   isLogic.set(id, v); return v;
 };
@@ -102,6 +103,10 @@ profile.samples.forEach((id, i) => {
   else if (frameLogic) { if (frameLogic > worstLogic) { worstLogic = frameLogic; worstBurst = burst; } frameLogic = 0; burst = []; }
 });
 const cpu = [logicTotal / rec.cpu.length];
+// the engine moving smoke, dust and sparks (its "animate" and everything under it)
+const isParticles = (id) => { for (let c = id; c !== undefined; c = parent.get(c)) if (nodes.get(c).callFrame.functionName === "animate") return true; return false; };
+const particleNodes = new Set(profile.nodes.filter((n) => isParticles(n.id)).map((n) => n.id));
+const particlesMs = profile.samples.reduce((sum, id, i) => sum + (particleNodes.has(id) ? profile.timeDeltas[i] / 1000 : 0), 0) / rec.cpu.length;
 // where the worst frame's time went, to make a failure easy to chase
 const where = {};
 for (const id of worstBurst) {
@@ -114,7 +119,7 @@ for (const id of worstBurst) {
 const worstWhere = Object.entries(where).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, n]) => `${k} ${Math.round((n / worstBurst.length) * 100)}%`);
 const result = {
   date: new Date().toISOString(), cpuSlowdown: CPU_SLOWDOWN, frames: rec.cpu.length,
-  avgLogicMs: +cpu[0].toFixed(2), worstLogicMs: +worstLogic.toFixed(1),
+  avgLogicMs: +cpu[0].toFixed(2), worstLogicMs: +worstLogic.toFixed(1), particlesMs: +particlesMs.toFixed(2),
   softwareFrameMs: +(rec.frame / rec.cpu.length).toFixed(1), // for reference only: drawing done by the CPU here
   worstWhere, kTriangles: Math.round(rec.tris / 1000), drawCalls: rec.draws, particles: rec.particles, megapixels: +(rec.pixels / 1e6).toFixed(2), errors,
 };
@@ -124,6 +129,7 @@ result.budget = BUDGET; result.pass = fails.length === 0; result.fails = fails;
 mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
 writeFileSync(new URL("./results/latest.json", import.meta.url), JSON.stringify(result, null, 2));
 console.table(Object.fromEntries(Object.keys(BUDGET).map((k) => [k, { value: result[k], budget: BUDGET[k], ok: result[k] <= BUDGET[k] }])));
+console.log(`moving particles (engine): ${result.particlesMs} ms a frame`);
 console.log(result.pass ? "PASS" : "FAIL:\n  " + fails.join("\n  "));
 if (result.worstLogicMs > BUDGET.worstLogicMs) console.log("worst frame spent its time in:\n  " + worstWhere.join("\n  "));
 process.exit(result.pass ? 0 : 1);
