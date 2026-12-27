@@ -237,8 +237,9 @@
       display: flex; align-items: center; justify-content: center; transition: transform .1s, opacity .2s; }
     #trophyAlert .act svg { width: 62%; height: 62%; } #trophyAlert.lock:active .act { transform: scale(.92); }
     #trophyAlert.armed .act { border-color: #7dff9a; color: #7dff9a; } #trophyAlert.empty .act { opacity: .4; }
-    #trophyAlert .where { width: 34px; height: 34px; }
-    #trophyAlert .where circle { fill: none; stroke: rgba(255,250,235,.5); stroke-width: 2; } #trophyAlert .where path { fill: #ff6a3d; }
+    #trophyAlert .where { flex: none; width: 40px; height: 40px; overflow: visible; }
+    /* where the threat is: one sharp red arrow the size of an icon (Gal 2026-12-27); the icons' white line keeps it clear of the red strip */
+    #trophyAlert .where path { fill: #f0200c; stroke: #fffaf0; stroke-width: 2.4; stroke-linejoin: miter; }
     #trophyAlert.armed .where path { fill: #7dff9a; }
     /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
        something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
