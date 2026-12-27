@@ -27,9 +27,26 @@ Effect.ShadersStore.gunScreenFragmentShader = `
 precision highp float;
 varying vec2 vUV;
 uniform sampler2D textureSampler, heat;
-uniform float aspect, level, bend, time, grid, blip, flash, thermal;
+uniform float aspect, level, bend, time, grid, blip, flash, thermal, hurt;
 uniform vec2 px;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float lumps(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y); }
+// what the snipers have done to it (hull.js). hurt 1: noise that stays, over a picture that can still be used. hurt 2: also
+// dead pixels, in clumps and whole columns, so that little is left to aim by
+vec3 damaged(vec3 d) {
+  float now = floor(time * 12.0), line = floor(vUV.y * 80.0);
+  float bad = step(1.0 - 0.09 * hurt, hash(vec2(line, 5.0))) * step(0.3, hash(vec2(line, now)));  // always the same lines, flickering
+  d = mix(d, vec3(hash(vec2(floor(gl_FragCoord.x / (grid * 2.0)), line + now * 3.0))), bad * 0.6);
+  d += (hash(floor(gl_FragCoord.xy / (grid * 0.75)) + now * 11.0) - 0.5) * 0.13 * hurt;
+  float drift = fract(vUV.y - time * 0.23); d *= 1.0 - 0.2 * smoothstep(0.0, 0.05, drift) * smoothstep(0.13, 0.08, drift);
+  if (hurt < 1.5) return d;
+  vec2 dot2 = floor(gl_FragCoord.xy / (grid * 2.0));
+  float clump = smoothstep(0.34, 0.8, lumps(vUV * vec2(aspect, 1.0) * 5.0 + 7.0) * 0.65 + lumps(vUV * vec2(aspect, 1.0) * 14.0) * 0.35);
+  float dead = step(1.0 - 0.1 - 0.85 * clump, hash(dot2 + 3.0)), stuck = hash(dot2 + 91.0);
+  dead = max(dead, step(0.972, hash(vec2(dot2.x, 8.0))));
+  vec3 left = stuck > 0.96 ? vec3(0.9, 0.15, 0.12) : stuck > 0.92 ? vec3(0.15, 0.85, 0.25) : stuck > 0.89 ? vec3(0.2, 0.35, 0.95) : stuck > 0.87 ? vec3(0.9) : vec3(0.035);
+  return mix(d, left, dead);
+}
 // white is hot: the grey ground, a cold dark sky, and over it whatever gives off heat, with a soft glow (thermal.js)
 float seen(vec2 uv) {
   vec3 c = texture2D(textureSampler, uv).rgb * 0.4;
@@ -51,6 +68,7 @@ void main() {
   float r2 = dot(q, q);
   vec2 s = p * (1.0 + bend * r2) / (1.0 + bend);
   float row = floor(gl_FragCoord.y / (grid * 4.0));
+  s.x += (hash(vec2(row, floor(time * 12.0))) - 0.5) * 0.05 * step(1.0 - 0.05 * hurt, hash(vec2(row, 21.0)));  // a damaged sight: some lines never sit still
   s.x += (hash(vec2(row, floor(time * 30.0))) - 0.5) * 0.05 * blip;          // the lines tear for a moment as the screen comes on
   vec2 uv = s * 0.5 + 0.5, fringe = p * (0.0006 + 0.0022 * r2) * level;      // colours part a little towards the edges
   vec3 c = vec3(texture2D(textureSampler, uv + fringe).r, texture2D(textureSampler, uv).g, texture2D(textureSampler, uv - fringe).b);
@@ -70,6 +88,7 @@ void main() {
   d *= 1.0 + 0.035 * smoothstep(0.0, 0.22, band) * smoothstep(0.34, 0.22, band); // the refresh, slowly rolling
   d += (hash(gl_FragCoord.xy + fract(time) * 917.0) - 0.5) * (0.04 + 0.25 * blip);
   d += blip * 0.12 + flash;
+  if (hurt > 0.5) d = damaged(d);
   vec2 edge = (1.0 - abs(p)) * vec2(aspect, 1.0);                            // square corners: each side darkens by itself
   d *= mix(0.76, 1.0, smoothstep(0.0, 0.24, edge.x) * smoothstep(0.0, 0.24, edge.y));
   gl_FragColor = vec4(mix(c, d, level), 1.0);
@@ -81,14 +100,14 @@ export class GunSight {
     this.on = false; this.t = 0; this.k = 0; this.time = 0; this.blip = 0; this.flash = 0; this.hidden = null; this.aspect = 1; this.bend = 0;
     this.eye = new Vector3(); this.dir = new Vector3();
     const engine = scene.getEngine();
-    const pp = this.pp = new PostProcess("gunScreen", "gunScreen", ["aspect", "level", "bend", "time", "grid", "blip", "flash", "thermal", "px"], ["heat"], 1, null, Texture.BILINEAR_SAMPLINGMODE, engine, false, null, Constants.TEXTURETYPE_UNSIGNED_BYTE);
+    const pp = this.pp = new PostProcess("gunScreen", "gunScreen", ["aspect", "level", "bend", "time", "grid", "blip", "flash", "thermal", "hurt", "px"], ["heat"], 1, null, Texture.BILINEAR_SAMPLINGMODE, engine, false, null, Constants.TEXTURETYPE_UNSIGNED_BYTE);
     this.heat = new Thermal(scene, camera, game); this.thermal = false;
     pp.samples = Math.min(4, engine.getCaps().maxMSAASamples || 1); // edges as smooth as outside
     pp.onApply = (fx) => {
       const k = engine.getRenderWidth() / (canvasSize(engine.getRenderingCanvas()).w || engine.getRenderWidth());
       fx.setFloat("aspect", this.aspect); fx.setFloat("level", this.level); fx.setFloat("bend", this.bend); fx.setFloat("time", this.time % 600);
       fx.setFloat("grid", Math.max(3, Math.round(2 * k))); fx.setFloat("blip", this.blip); fx.setFloat("flash", this.flash);
-      fx.setFloat("thermal", this.thermal ? 1 : 0); fx.setFloat2("px", k / engine.getRenderWidth(), k / engine.getRenderHeight()); fx.setTexture("heat", this.heat.rtt);
+      fx.setFloat("thermal", this.thermal ? 1 : 0); fx.setFloat("hurt", Math.max(0, Math.min(2, this.game.hull.sights - 1))); fx.setFloat2("px", k / engine.getRenderWidth(), k / engine.getRenderHeight()); fx.setTexture("heat", this.heat.rtt);
     };
     const b = this.button = document.getElementById("btnSight"); b.innerHTML = ICONS.sight;
     b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); });
@@ -102,6 +121,7 @@ export class GunSight {
 
   toggle(on = !this.on) {
     if (on === this.on || (on && !this.game.armed())) return;
+    if (on && this.game.hull.sightGone) { this.game.sound?.dry?.(); this.game.learn?.say("הכוונת מושבתת עד שהטנק יתוקן", 2.6, 3); return; }
     this.on = on; this.button.classList.toggle("on", on); this.game.sound?.menu?.();
     if (!on) this._thermal(false); // a mode of this view: it goes out with it
     if (on && !this.told && !document.body.classList.contains("touch")) { this.told = true; this.game.learn?.say("Z: חזרה למבט מבחוץ", 3.5, 1); }
@@ -113,6 +133,8 @@ export class GunSight {
 
   // away: something is going on that has to be seen from outside. The view steps out and comes back by itself afterwards
   update(dt, away) {
+    const gone = this.game.hull.sightGone; if (gone !== this.gone) { this.gone = gone; this.button.classList.toggle("dead", gone); }
+    this.dying = gone && this.on ? (this.dying || 0) + dt : 0; if (this.dying > 0.55) this.toggle(false); // shot out: the picture falls apart, and the player is back outside
     const want = this.on && !away;
     this.t = Math.max(0, Math.min(1, this.t + (want ? dt / IN : -dt / OUT)));
     const before = this.k; this.k = smooth(0, 1, this.t); this.time += dt;

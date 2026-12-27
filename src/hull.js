@@ -14,19 +14,24 @@ import { Q } from "./quality.js";
 const HIT = { // strength lost: [front, side, rear] of the hull, then of the turret
   rpg: { hull: [8, 17, 27], turret: [6, 14, 19] }, charge: { hull: [20, 25, 28], turret: [20, 25, 28] },
 };
-const MEND = { track: 11, engine: 16, turret: 7, gun: 14, sight: 12, fire: 6, crew: 15 }; // s until the crew has it going again
-export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", sight: "הכוונות נסדקו", fire: "אש בחלק האחורי! הצוות מכבה", crew: "אנשי צוות נפגעו! הכול נעשה לאט יותר" };
+const MEND = { track: 11, engine: 16, turret: 7, gun: 14, fire: 6, crew: 15 }; // s until the crew has it going again
+export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", fire: "אש בחלק האחורי! הצוות מכבה", crew: "אנשי צוות נפגעו! הכול נעשה לאט יותר" };
+// The gunner's sight is electronic. Each bullet a sniper puts into it leaves it worse, and it stays so until the tank is
+// repaired (Gal 2026-12-27): 1 = it breaks up and comes back, 2 = noise stays on it, 3 = dead pixels too, hardly of use,
+// 4 = gone, and only the outside view is left (gunsight.js draws it, jam.js breaks up the picture at each hit)
+export const SIGHT_GONE = 4;
+const SIGHT = [null, "צלף פגע בכוונת האלקטרונית", "הכוונת נפגעה שוב, יש בה הפרעות", "הכוונת כמעט מושבתת! חסלו את הצלף", "הכוונת הושבתה. כוונו מהמבט הרגיל עד לתיקון"];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 export class Hull {
   constructor(scene, game) { Object.assign(this, { scene, game }); this.onLost = []; this.reset(); }
-  reset() { this.strength = 100; this.parts = {}; this.pull = 0; this.quiet = 99; this.lost = false; this.count = 0; this.ease = 1; this.floor = 0; this.saves = 0; this._smoke(null); }
+  reset() { this.strength = 100; this.parts = {}; this.sights = 0; this.pull = 0; this.quiet = 99; this.lost = false; this.count = 0; this.ease = 1; this.floor = 0; this.saves = 0; this._smoke(null); }
 
   // ---- what the rest of the game asks
   get drive() { return this.lost ? 0 : (this.parts.track ? 0.36 : 1) * (this.parts.engine ? 0.6 : 1) * (this.strength < 25 ? 0.85 : 1); }
   get turretRate() { return (this.parts.turret ? 0.5 : 1) * (this.parts.crew ? 0.75 : 1); }
   get gunRate() { return (this.parts.gun ? 0.6 : 1) * (this.parts.crew ? 0.6 : 1); }
-  get blind() { return !!this.parts.sight; }
+  get sightGone() { return this.sights >= SIGHT_GONE; }
 
   // which way the armour is facing at p: 0 front, 1 side, 2 rear, and whether it is the turret
   zone(p) {
@@ -45,8 +50,8 @@ export class Hull {
       if (z.turret) { if (f || Math.random() < 0.3) out("turret"); else if (Math.random() < 0.45) out("gun"); }
       else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < 0.55) out("track"); } else { if (Math.random() < 0.6) out("fire"); out("crew"); } // the crew sits at the back, behind the thinnest armour
     } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
-    else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; if (near < 1 && Math.random() < 0.6) out("sight"); else if (near < 4 && Math.random() < 0.2) out("sight", 0.6); }
-    else if (kind === "sniper") { d = 0; out("sight"); }
+    else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; }
+    else if (kind === "sniper") { this.game.jam?.hit(); if (this.sights < SIGHT_GONE) this.game.learn?.say(SIGHT[++this.sights], 3.2, 3); }
     const st = this.game.state, w = o.from || { x: p.x - st.pos.x, z: p.z - st.pos.z }; this.game.hitFrom?.show(w.x, w.z, d);
     if (d) this._lose(d * this.ease * (this.floor ? (this.strength < 30 ? 0.45 : this.strength < 60 ? 0.75 : 1) : 1));
     return d;
@@ -64,7 +69,7 @@ export class Hull {
     G.sound?.tankLost?.(p); G.haptic?.(1); this._smoke("lost"); for (const f of this.onLost) f();
   }
   // everything put right (an ammunition drop brings spare parts too)
-  mend(to = 100) { this.strength = Math.max(this.strength, to); this.parts = {}; this.pull = 0; }
+  mend(to = 100) { this.strength = Math.max(this.strength, to); this.parts = {}; this.sights = 0; this.pull = 0; }
 
   update(dt) {
     if (this.lost) { this._place(); return; }

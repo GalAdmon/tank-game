@@ -157,7 +157,7 @@ export class Ambush {
     const c = this.chief; if (c) this.game.sound?.whistle?.(new Vector3(c.u.x, c.u.y + 1.6, c.u.z), 1);
     this.say(why === "found" ? "גיליתם אותם! מארב נ״ט, הם פותחים באש" : "מארב! אש מכמה כיוונים", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
-    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 6; } // the first one is meant to be survived, only just
+    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 9; } // the first one is meant to be survived, only just
     const ready = G.filter((m) => this._angle(m, this.seen) > FRONT && this.site.shows(m.u.x, m.u.z, this.seen)), side = (m) => this.site.local(m.u.x, m.u.z).u > s.u, first = ready.filter((m) => m.team !== "C"), two = first.find((m) => side(m) !== side(first[0])); // one from each flank if there is
     const go = two ? [first[0], two] : ready.slice(0, 2); if (go.length > 1) this._volley(go, why === "found" ? 1.2 : 0.4);
     this.tick = 4.5; this.bomb = 5; this.stage = s.v;
@@ -190,7 +190,7 @@ export class Ambush {
     if (this.clock < (this.volley || 0) + 1) return; // one thing at a time
     const all = this._able(guns, E), armed = guns.filter((m) => m.rockets > 0), since = this.clock - (this.volley || 0), hurt = this.game.hull.strength;
     if (this.game.trophy.stopped - this.stopped >= 2 && !this.learned && guns.length > 1) { this.learned = true; this.say("הם הבינו: יורים יותר רקטות יחד כדי לגבור על מעיל הרוח", 3.4, 3); }
-    let list = [], wait = this.level < 2 && hurt < 40 ? 7 : this.level ? 1 : 3; // (the first ambush of all: they leave a crew in its first fight a moment to breathe, and do not press a tank that is nearly done)
+    let list = [], wait = this.level < 2 && hurt < 40 ? (this.level ? 7 : 11) : this.level ? 1 : 3; // (the first ambush of all: they leave a crew in its first fight a moment to breathe, and do not press a tank that is nearly done)
     if (this.plan === "cripple") list = all; else if (this.plan === "finish") { const rear = all.filter((m) => this._angle(m, E) > REAR); if (rear.length || this.clock - this.planned > 5) list = [...rear, ...all.filter((m) => !rear.includes(m))]; }
     if (list.length < 2 && !(armed.length === 1 && list.length && since > ALONE)) list = []; // never one alone, unless there is only one left
     if (list.length && since > wait) {
@@ -299,7 +299,7 @@ export class Ambush {
           }
           break;
         }
-        if (this.phase === "leave") break; m.wait -= dt * (m.role === "sniper" ? (this.plan === "cripple" ? 0.5 : 1.6) : 1); if (m.wait > 0 || this.lost > 0.8 || !this.site.shows(u.x, u.z, E)) break;
+        if (this.phase === "leave") break; m.wait -= dt * (m.role === "sniper" ? (this.plan === "cripple" ? 0.5 : 1.25) : 1); if (m.wait > 0 || this.lost > 0.8 || !this.site.shows(u.x, u.z, E)) break;
         if (m.role === "sniper") { S.play(u, "rise", "aim"); this._go(m, "aim", 1.7); m.glint = false; } else { S.play(u, "rise", "aim"); this._go(m, "aim", rnd(0.6, 1.3)); m.bursts = (m.support > this.clock ? 3 : 1) + ((Math.random() * 3) | 0); }
         break;
       }
@@ -329,9 +329,9 @@ export class Ambush {
   _down(m) { this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover"); m.wait = m.role === "sniper" ? rnd(...SHOT) : rnd(3, 7); }
   _gone(m) { m.gone = true; this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); }
 
-  _snipe(m, st) { // he cannot hurt the armour, but he can break the glass the crew looks through
+  _snipe(m, st) { // he cannot hurt the armour, but he can take out the electronic sight, hit by hit (hull.js)
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), W = this.game.weapons, from = new Vector3(u.x + s * 0.9, u.y + 1.5, u.z + c * 0.9), at = new Vector3(st.pos.x + rnd(-0.8, 0.8), st.y + 2.5, st.pos.z + rnd(-0.8, 0.8)); W._pooledFlash(from, 1, 0.07, 6); this.game.sound?.sniper?.(from);
-    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); if (Math.random() < 0.45 && !this.game.hull.blind) { this.game.sound?.glass?.(at); this.game.hull.hit("sniper", at, { from: { x: -s, z: -c } }); } }
+    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); this.game.hull.hit("sniper", at, { from: { x: -s, z: -c } }); }
   }
 
   // ---------- smoke, the mortar, the charges
@@ -345,7 +345,7 @@ export class Ambush {
   _mortar(dt, st) {
     const crew = this.up((m) => m.role === "mortar" && m.mode === "cover" && !m.pinned);
     if (this.fighting && this.plan !== "cripple" && this.bomb !== null && crew.length && (this.bomb -= dt) <= 0) {
-      this.fired = this.fired || 0; const E = this.seen, own = E && this.up().some((m) => m.role !== "mortar" && dist(m.u, E) < 13); this.bomb = rnd(...BOMB_EVERY) * (crew.length > 1 ? 1 : 1.6) * (this.level ? 0.85 : 1);
+      this.fired = this.fired || 0; const E = this.seen, own = E && this.up().some((m) => m.role !== "mortar" && dist(m.u, E) < 13); this.bomb = rnd(...BOMB_EVERY) * (crew.length > 1 ? 1 : 1.6) * (this.level ? 0.85 : this.game.hull.strength < 40 ? 1.8 : 1);
       if (E && !own && this.fired < BOMBS + this.level * 2 && this.phase === "fight") {
         if (!this.range || dist(this.range, E) > 20) this.range = { x: E.x, z: E.z, e: 15 }; else { if (this.lost < 3) { this.range.e = Math.max(2.2, this.range.e * 0.55); this.range.x = E.x; this.range.z = E.z; } } // somebody watches where they fall and corrects: a tank that stands still is found
         const r = this.range, a = rnd(0, 6.28), q = r.e * rnd(0.45, 1), at = new Vector3(r.x + Math.cos(a) * q, 0, r.z + Math.sin(a) * q); at.y = this.terrain.heightAt(at.x, at.z); this.fired++;
