@@ -14,8 +14,8 @@ import { Q } from "./quality.js";
 const HIT = { // strength lost: [front, side, rear] of the hull, then of the turret
   rpg: { hull: [8, 17, 27], turret: [6, 14, 19] }, charge: { hull: [20, 25, 28], turret: [20, 25, 28] },
 };
-const MEND = { track: 11, engine: 16, turret: 7, gun: 14, sight: 12, fire: 6 }; // s until the crew has it going again
-export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", sight: "הכוונות נסדקו", fire: "אש בחלק האחורי! הצוות מכבה" };
+const MEND = { track: 11, engine: 16, turret: 7, gun: 14, sight: 12, fire: 6, crew: 15 }; // s until the crew has it going again
+export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", sight: "הכוונות נסדקו", fire: "אש בחלק האחורי! הצוות מכבה", crew: "אנשי צוות נפגעו! הכול נעשה לאט יותר" };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 export class Hull {
@@ -24,8 +24,8 @@ export class Hull {
 
   // ---- what the rest of the game asks
   get drive() { return this.lost ? 0 : (this.parts.track ? 0.36 : 1) * (this.parts.engine ? 0.6 : 1) * (this.strength < 25 ? 0.85 : 1); }
-  get turretRate() { return this.parts.turret ? 0.5 : 1; }
-  get gunRate() { return this.parts.gun ? 0.6 : 1; }
+  get turretRate() { return (this.parts.turret ? 0.5 : 1) * (this.parts.crew ? 0.75 : 1); }
+  get gunRate() { return (this.parts.gun ? 0.6 : 1) * (this.parts.crew ? 0.6 : 1); }
   get blind() { return !!this.parts.sight; }
 
   // which way the armour is facing at p: 0 front, 1 side, 2 rear, and whether it is the turret
@@ -43,7 +43,7 @@ export class Hull {
     if (kind === "rpg") {
       d = HIT.rpg[z.turret ? "turret" : "hull"][f] * rnd(0.85, 1.15);
       if (z.turret) { if (f || Math.random() < 0.3) out("turret"); else if (Math.random() < 0.45) out("gun"); }
-      else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < 0.55) out("track"); } else out("fire");
+      else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < 0.55) out("track"); } else { if (Math.random() < 0.6) out("fire"); out("crew"); } // the crew sits at the back, behind the thinnest armour
     } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
     else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; if (near < 1 && Math.random() < 0.6) out("sight"); else if (near < 4 && Math.random() < 0.2) out("sight", 0.6); }
     else if (kind === "sniper") { d = 0; out("sight"); }
@@ -70,7 +70,7 @@ export class Hull {
     if (this.lost) { this._place(); return; }
     this.quiet += dt; for (const k of Object.keys(this.parts)) {
       if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * this.ease * dt);
-      if ((this.parts[k] -= dt) <= 0) { delete this.parts[k]; if (k === "track") { this.pull = 0; this.game.learn?.say("הזחל תוקן, אפשר לנוע", 2.2, 2); } }
+      if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (k === "track") { this.pull = 0; this.game.learn?.say("הזחל תוקן, אפשר לנוע", 2.2, 2); } }
     }
     if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
     this._smoke(this.parts.fire ? "fire" : this.strength < 22 ? "bad" : this.strength < 45 ? "some" : null); this._place();
