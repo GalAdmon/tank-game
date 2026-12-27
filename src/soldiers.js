@@ -63,7 +63,7 @@ class LookPlugin extends MaterialPluginBase {
     };
   }
 }
-const SHELL = 6; // m: a tank shell this close kills. 5 until 2026-12-27: a man ducked behind a low sand heap is about 5.5 m from where the shell strikes it
+const SHELL = 6.5; // m: a tank shell this close kills. 5 until 2026-12-27: a man ducked behind a low sand heap is up to 6 m from where the shell strikes it
 export const PACE = { walk: 1.35, run: 3.6 }; // m/s at which the feet do not slide
 
 const IN = new Float32Array(16), S = "bakedVertexAnimationSettingsInstanced";
