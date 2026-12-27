@@ -136,7 +136,7 @@ export class Hud {
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
       this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
-      const [t, u] = { lock: ["ננעלו עליכם!", document.body.classList.contains("touch") ? "לחצו: מעיל רוח" : "הקישו T: מעיל רוח"], armed: ["מעיל רוח", "מיירט…"], empty: ["ננעלו עליכם!", "מעיל רוח נטען. זוזו!"] }[al] || ["", ""];
+      const [t, u] = { lock: ["ננעלו עליכם!", document.body.classList.contains("touch") ? "לחצו: מעיל רוח" : "הקישו T: מעיל רוח"], armed: ["מעיל רוח", "מיירט ומצודד ליורה"], empty: ["ננעלו עליכם!", "נטען. לחצו: צידוד ליורה"] }[al] || ["", ""];
       if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
     }
     if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
