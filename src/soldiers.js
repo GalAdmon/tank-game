@@ -63,6 +63,7 @@ class LookPlugin extends MaterialPluginBase {
     };
   }
 }
+const SHELL = 6; // m: a tank shell this close kills. 5 until 2026-12-27: a man ducked behind a low sand heap is about 5.5 m from where the shell strikes it
 export const PACE = { walk: 1.35, run: 3.6 }; // m/s at which the feet do not slide
 
 const IN = new Float32Array(16), S = "bakedVertexAnimationSettingsInstanced";
@@ -100,8 +101,8 @@ export class Soldiers {
     }
     return at;
   }
-  onHit(p, big) { const u = this._hit; this._hit = null; if (u) { this.game.hitMark?.(big); this.kill(u); } if (big) this._blast(p, 5); return { quiet: true }; }
-  onBlast(p, v, o) { this._blast(p, o?.radius ?? 5, !v); }
+  onHit(p, big) { const u = this._hit; this._hit = null; if (u) { this.game.hitMark?.(big); this.kill(u); } if (big) this._blast(p, SHELL); return { quiet: true }; }
+  onBlast(p, v, o) { this._blast(p, o?.radius ?? SHELL, !v); }
   // above: it came down on them (a mortar bomb). Otherwise a man with a wall or a bank between him and the burst is far safer
   _blast(p, r0, above = false) {
     let n = 0; 
