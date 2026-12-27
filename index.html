@@ -81,6 +81,8 @@
     body.touch #btnSmoke { right: 12px; bottom: 100px; }
     /* ---- HUD modelled on mobile tank games (src/hud.js) ---- */
     #aim, body.touch #gunStatus { display: none !important; }
+    /* light spilling from things projected over the world: markers and the green arrow (Gal 2026-12-27). Set on elements that only move, so it is painted once */
+    :root { --hudGlow: drop-shadow(0 0 1px rgba(20,190,80,.9)) drop-shadow(0 0 5px rgba(30,215,95,.7)); }
     #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
     #aimRing { width: 130px; height: 65px; margin: -32.5px 0 0 -65px; } /* smaller: Gal found it too big on a phone */
     #aimRing svg, #gunMark svg { width: 100%; height: 100%; overflow: visible; } /* no drop shadows on any HUD element (Gal 2026-12-21) */
@@ -276,9 +278,9 @@
     #introHand svg { position: absolute; left: -42px; top: -16px; width: 84px; height: 90px; color: #fff; overflow: visible; transform-origin: 42px 16px; }
     #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; transform-origin: 30px 14px; }
     #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
-    #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; } #pointer.on { display: block; }
-    #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; }
-    #pointer path { fill: rgba(125,255,154,.28); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
+    #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; will-change: transform; } #pointer.on { display: block; }
+    #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; filter: var(--hudGlow); }
+    #pointer path { fill: rgba(125,255,154,.06); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
     /* the gunner's view (src/gunsight.js): its button sits above the drive ring, one of the same set. In there only the sight,
        the fire buttons and this button (the way back) are on the screen */
