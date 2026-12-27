@@ -196,7 +196,7 @@ export class Squad {
     s.minLifeTime = 1.2; s.maxLifeTime = 3; s.addDragGradient(0, 0.5); s.addDragGradient(1, 0.95); s.gravity = new Vector3(0.8, 0.9, 0.3); s.manualEmitCount = Math.round(34 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
     st.speed *= 0.45; const twist = rnd(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1); st.heading += twist; view.yaw += twist; rock.v += rnd(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1);
     W.shake = Math.max(W.shake, 0.8);
-    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p); this.game.ambush?.scored?.();
+    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p, { from: back }); this.game.ambush?.scored?.();
   }
 
   // ---------- every frame

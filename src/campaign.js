@@ -34,7 +34,7 @@ export class Campaign {
   retry() {
     const G = this.game, A = G.ambush, st = G.state; if (!G.hull.lost) return; this.el.classList.remove("on"); document.body.classList.remove("lost"); this.wait = 0;
     let at = null; if (A.phase !== "off" && A.phase !== "over") { A.tries++; at = A.again(); } else G.squad.reset?.();
-    G.hull.reset(); G.squad.rockets.length = 0; G.weapons.rearm(); G.weapons.addShells?.(8); G.weapons.addMg?.(400); G.mortar.reload = 0; G.mortar.bombs = 10; for (const L of G.trophy.launchers) L.charges = 3; G.trophy.locks = [];
+    G.hull.reset(); G.hitFrom.clear(); G.squad.rockets.length = 0; G.weapons.rearm(); G.weapons.addShells?.(8); G.weapons.addMg?.(400); G.mortar.reload = 0; G.mortar.bombs = 10; for (const L of G.trophy.launchers) L.charges = 3; G.trophy.locks = [];
     if (at) { st.pos.set(at.x, 0, at.z); st.heading = G.view.yaw = at.yaw; }
     st.speed = st.turn = st.turretYaw = 0; st.y = G.terrain.heightAt(st.pos.x, st.pos.z);
     if (at) G.learn?.say(A.tries > 1 ? "נסו להסתיר את הצדדים, לפרוס עשן ולא לעצור" : "חוזרים אל הדרך. הפעם אתם יודעים שהם שם", 5, 4);
