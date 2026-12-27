@@ -41,6 +41,14 @@ export function tankShadows(scene, sun, tank, ground) {
   return sg;
 }
 
+// The tank's shadow is cast by the plain copy of its shape that the outline uses (halo.js: hull, turret and gun, details under 5 cm
+// left out): three draws for the whole shadow instead of about a hundred. One point of the shadow covers about 3 cm of sand, so it
+// looks the same. The antennas keep their own; the small chains lie inside the tank's shadow anyway.
+export function castSimply(sg, tank, shape) {
+  const map = sg.getShadowMap();
+  map.renderList = [...map.renderList.filter((m) => !m.isDisposed() && (!m.isDescendantOf(tank.root) || /^(whip|pennant)$/.test(m.name) || m.name === "mortarTube")), ...shape];
+}
+
 // ---------------------------------------------------------------- dust on the tank (material plugin)
 // Mixes fine powder into every painted surface: heaviest on the tracks, wheels and lower hull,
 // a layer on flat tops where dust settles, less on the steep sides, broken up by noise so it's uneven.

@@ -14,11 +14,11 @@ const step = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 const gust = (a) => GUST * step(HOLD - 1, HOLD - 1 + RISE, a);
 
 // a new cloud; age: s it has already been burning
-export function addCloud(w, p, age = 0) { const c = { p: p.clone(), age, dt: 0, moved: 0 }; (w.smokeClouds ||= []).push(c); return c; }
+export function addCloud(w, p, age = 0) { const c = { p: p.clone(), age, blown: 0, moved: 0 }; (w.smokeClouds ||= []).push(c); return c; }
 
 export function ageClouds(w, dt) {
   if (!w.smokeClouds?.length) return;
-  for (const c of w.smokeClouds) { c.age += dt; c.dt = dt; c.moved += (EASY + gust(c.age)) * dt; }
+  for (const c of w.smokeClouds) { c.age += dt; c.blown += gust(c.age) * dt; c.moved += (EASY + gust(c.age)) * dt; }
   w.smokeClouds = w.smokeClouds.filter((c) => c.age < GONE);
 }
 
@@ -31,10 +31,9 @@ export function smokeSize(c) {
 // the puffs of a cloud: carried off by the wind, the side it blows from first, each in its own time, so gaps open instead of
 // the whole cloud fading at once. A puff that is gone is taken away, so nothing unseen is drawn.
 export function blowAway(ps, c) {
-  const update = ps.updateFunction;
+  const update = ps.updateFunction; let last = c.blown; // the puffs do not move in every frame (thrift.js)
   ps.updateFunction = (list) => {
-    update(list); if (c.age < HOLD - 1) return;
-    const v = gust(c.age) * c.dt;
+    update(list); const v = c.blown - last; last = c.blown; if (c.age < HOLD - 1) return;
     for (const q of list) {
       const own = (q.id * 0.618) % 1, k = v * (0.6 + 0.8 * own), p = q.position;
       p.x += WIND.x * k; p.z += WIND.z * k; p.y += k * 0.12;

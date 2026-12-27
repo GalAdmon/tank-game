@@ -5,64 +5,10 @@
 // Coordinates are the model's (front = +Z, left = +X, up = +Y), in metres.
 import {
   Vector3, Color3, Color4, Quaternion, Matrix, Axis, MeshBuilder, StandardMaterial, PBRMaterial,
-  DynamicTexture, RawTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
+  DynamicTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
 } from "@babylonjs/core";
 
-const SINAI = [126, 124, 106];  // IDF "Sinai grey": a grey with a khaki-green cast
-const SAND = [224, 211, 186];
-
-// ---------------------------------------------------------------- paint and dust
-// Repaint the model's olive green as Sinai grey, keeping all of its detail, and dust it with powder.
-export async function repaint(tank, scene) {
-  const done = new Map();
-  const mats = new Set(tank.allMeshes.map((m) => m.material).filter((m) => m && m.albedoTexture));
-  for (const mat of mats) {
-    if (/track/.test(mat.name)) continue; // tracks keep their own scrolling textures
-    const tex = mat.albedoTexture;
-    if (!done.has(tex)) done.set(tex, recolour(tex, scene));
-    const out = await done.get(tex);
-    if (out) mat.albedoTexture = out;
-  }
-}
-
-async function recolour(tex, scene) {
-  await new Promise((r) => (tex.isReady() ? r() : tex.onLoadObservable.addOnce(r)));
-  const { width: w, height: h } = tex.getSize();
-  let px;
-  try { px = new Uint8Array((await tex.readPixels()).buffer); } catch { return null; }
-  if (!px || px.length < w * h * 4) return null;
-  // how bright the model's green paint is, so Sinai grey ends up as bright as the real thing
-  const lums = [];
-  for (let i = 0; i < px.length; i += 4 * 7) {
-    const r = px[i], g = px[i + 1], b = px[i + 2];
-    if (g >= r * 0.92 && g > b * 1.05) lums.push(0.3 * r + 0.59 * g + 0.11 * b);
-  }
-  if (lums.length < 50) return null; // not a painted part
-  lums.sort((a, b) => a - b);
-  const ref = lums[lums.length >> 1] || 80;
-  const out = new Uint8Array(px.length);
-  for (let i = 0, p = 0; i < px.length; i += 4, p++) {
-    let r = px[i], g = px[i + 1], b = px[i + 2];
-    const lum = 0.3 * r + 0.59 * g + 0.11 * b;
-    const green = g >= r * 0.92 && g > b * 1.05;
-    if (green) {
-      const k = Math.min(1.6, lum / ref);
-      r = SINAI[0] * k; g = SINAI[1] * k; b = SINAI[2] * k;
-    }
-    // a film of fine powder everywhere, heavier in patches
-    const x = p % w, y = (p / w) | 0;
-    const n = (Math.sin(x * 0.045 + y * 0.013) + Math.sin(y * 0.052 - x * 0.021) + Math.sin((x + y) * 0.11)) / 3;
-    const dust = 0.03 + 0.03 * n; // the main dust layer is added in the material (lighting.js)
-    out[i] = r + (SAND[0] - r) * dust; out[i + 1] = g + (SAND[1] - g) * dust; out[i + 2] = b + (SAND[2] - b) * dust;
-    out[i + 3] = px[i + 3];
-  }
-  const t = RawTexture.CreateRGBATexture(out, w, h, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  t.wrapU = tex.wrapU; t.wrapV = tex.wrapV;
-  t.coordinatesIndex = tex.coordinatesIndex;
-  t.uScale = tex.uScale; t.vScale = tex.vScale; t.uOffset = tex.uOffset; t.vOffset = tex.vOffset;
-  return t;
-}
-
+// The Sinai grey paint itself is already in the model's pictures (model-tools/tank-lite.mjs).
 // ---------------------------------------------------------------- small helpers
 function mat(scene, name, rgb, rough = 0.85, metal = 0) {
   const m = new PBRMaterial(name, scene);

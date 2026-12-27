@@ -6,8 +6,10 @@ const modelAsText = {
   name: "model-as-text",
   apply: "build",
   closeBundle() {
-    writeFileSync("dist/tank-web.glb.txt", readFileSync("public/tank-web.glb").toString("base64"));
-    rmSync("dist/tank-web.glb");
+    for (const f of ["tank-web.glb", "tank-lite.glb"]) {
+      writeFileSync(`dist/${f}.txt`, readFileSync(`public/${f}`).toString("base64"));
+      rmSync(`dist/${f}`);
+    }
   },
 };
 

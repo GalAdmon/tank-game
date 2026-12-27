@@ -98,6 +98,7 @@ export class Halo {
     flat.backFaceCulling = false;
     const shape = [["hull", tank.root], ["turret", tank.turret], ["gun", tank.gun]].map(([k, node]) => simplify("halo_" + k, node, parts[k], scene));
     for (const s of shape) s.material = flat;
+    this.shape = shape;
 
     const rtt = this.rtt = new RenderTargetTexture("haloMask", { ratio: 1 }, scene, { generateMipMaps: false, type: Constants.TEXTURETYPE_UNSIGNED_BYTE, generateDepthBuffer: false });
     rtt.renderList = shape; rtt.activeCamera = camera; rtt.clearColor = new Color4(0, 0, 0, 0);

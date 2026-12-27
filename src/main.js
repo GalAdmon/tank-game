@@ -12,15 +12,16 @@ import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
-import { repaint, Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
+import { Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
 import { Weapons, START } from "./weapons.js";
-import { tankShadows, dustyTank, dustShadows, sunDirection } from "./lighting.js";
+import { tankShadows, castSimply, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound } from "./sound.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
 import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
+import { calmParticles, settleMaterials } from "./thrift.js";
 import { cutLaunchers, Trophy } from "./trophy.js";
 import { Slew } from "./slew.js";
 import { Squad } from "./squad.js";
@@ -63,6 +64,7 @@ scene.onBeforeRenderObservable.add(() => { for (const ps of scene.particleSystem
 scene.useRightHandedSystem = true;
 scene.skipPointerMovePicking = true; // nothing in the game is picked with the pointer
 const quality = new Quality(engine, scene);
+calmParticles(scene);
 
 // ---------- the dusty air ----------
 const DUST = new Color3(0.80, 0.74, 0.63);
@@ -215,7 +217,6 @@ const tank = await Tank.load(scene, (p) => (loadbar.style.width = `${Math.round(
 
 
 // the details that make it a real IDF Merkava 4
-await repaint(tank, scene);
 const chains = new Chains(scene, tank);
 const flaps = new MudFlaps(scene, tank);
 turretMarkings(scene, tank);
@@ -612,6 +613,9 @@ brood = G.brood = new Brood(scene, terrain, tank, weapons, G);
 shadowGen.addShadowCaster(brood.mesh, false);
 weapons.targets.push(brood);
 const foe = (G.foe = new Foe(scene, camera, G)); // a faint red outline round the enemy the gun points at
+tank.join(); // everything that looks for parts of the tank by name is made by now
+castSimply(shadowGen, tank, halo.shape);
+settleMaterials(scene, quality);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // ---------- where a game begins: the first time in the compound, with the lessons; after that at the way out of the range ----------
 const CHECKPOINT = [8, 104, 0.5]; // x, z, heading: the range and the compound behind it, open desert ahead
