@@ -182,6 +182,9 @@ export class Terrain {
     this.update(0, 0, true);
   }
 
+  // The ground fills half the screen and has three pictures on it; how carefully they are read at a low angle is a large part of its cost.
+  sharpness(n) { const m = this.mesh.material; for (const t of [m.diffuseTexture, m.ambientTexture, m.bumpTexture]) t.anisotropicFilteringLevel = n; }
+
   // Exact height of the drawn ground at any world point (matches the triangles).
   heightAt(x, z) {
     const gx = x / CELL, gz = z / CELL;

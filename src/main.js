@@ -54,7 +54,7 @@ import { canvasSize } from "./canvassize.js";
 import { trained, setTrained } from "./progress.js";
 
 const canvas = document.getElementById("game");
-const engine = new Engine(canvas, true, { stencil: true }, true);
+const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance" }, true);
 const scene = new Scene(engine);
 // Dust and smoke are drawn last, after everything see-through (track marks, decals), keeping the depth so the
 // tank still hides them correctly. Before this, track marks showed through the dust and smoke (Gal's screenshots).
@@ -117,6 +117,9 @@ skyDome.material = skyMat;
 skyDome.isPickable = false;
 skyDome.infiniteDistance = true;
 skyDome.applyFog = false;
+// What is near is drawn first, then the ground, and the sky last: whatever is hidden is then skipped instead of painted over.
+const drawnLast = (sub) => { const m = sub.getMesh(); return m === skyDome ? 2 : m.name === "ground" ? 1 : 0; };
+scene.setRenderingOrder(0, (a, b) => drawnLast(a) - drawnLast(b));
 
 // ---------- camera ----------
 const camera = new UniversalCamera("cam", new Vector3(0, 6, -14), scene);
@@ -127,6 +130,7 @@ camera.inputs.clear();
 
 // ---------- ground ----------
 const terrain = new Terrain(scene);
+quality.onChange((q) => terrain.sharpness(q.sandSharp));
 
 // ---------- input ----------
 const keys = new Set();

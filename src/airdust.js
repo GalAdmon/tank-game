@@ -28,7 +28,7 @@ uniform float time, yBase;
 uniform vec4 fade;
 uniform vec3 shotStart, shotDir;
 uniform vec4 shot;
-uniform float stretch;
+uniform float stretch, opacity;
 varying vec2 vUv;
 varying float vAlpha, vSeed;
 varying vec3 vPos;
@@ -68,6 +68,7 @@ void main() {
 
   float minSize = abs(vp.z) * 0.0016;
   if (size < minSize) { vAlpha *= max(0.3, size / minSize); size = minSize; }
+  if (vAlpha * opacity < 0.003) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; } // too faint to see: not drawn at all
   vp.xy += corner * size * vec2(stretch, 1.0);
   gl_Position = projection * vp;
   vUv = corner * 0.5 + 0.5;
@@ -119,20 +120,30 @@ void main() {
   gl_FragColor = vec4(col, a);
 }`;
 
+// The outline each speck is drawn in. A puff in the smoke pictures never reaches the corners of its square, and drawing see-through
+// nothing costs as much as drawing smoke: an octagon just round all 64 puffs leaves out a third of the area.
+const SQUARE = [-1, -1, 1, -1, 1, 1, -1, 1];
+const PUFF = (() => { // how far the puffs reach in 8 directions, measured on the picture (both ways up), and where those edges meet
+  const reach = [0.93, 0.94, 0.93, 0.9, 0.9, 0.9, 0.93, 0.94], out = [], dir = (k) => [Math.cos((k * Math.PI) / 4), Math.sin((k * Math.PI) / 4)];
+  for (let k = 0; k < 8; k++) {
+    const [ax, ay] = dir(k), [bx, by] = dir(k + 1), a = reach[k], b = reach[(k + 1) % 8], det = ax * by - ay * bx;
+    out.push((a * by - b * ay) / det, (ax * b - bx * a) / det);
+  }
+  return out;
+})();
+
 function layer(scene, name, count, opts) {
-  const seeds = new Float32Array(count * 16), corners = new Float32Array(count * 8), idx = new Uint32Array(count * 6);
-  const C = [-1, -1, 1, -1, 1, 1, -1, 1];
+  const C = opts.shape || SQUARE, V = C.length / 2, I = (V - 2) * 3;
+  const seeds = new Float32Array(count * V * 4), corners = new Float32Array(count * V * 2), idx = new Uint32Array(count * I);
   for (let i = 0; i < count; i++) {
     const s = [Math.random(), Math.pow(Math.random(), opts.lowBias || 1), Math.random(), Math.random()];
-    for (let k = 0; k < 4; k++) {
-      seeds.set(s, (i * 4 + k) * 4);
-      corners[(i * 4 + k) * 2] = C[k * 2]; corners[(i * 4 + k) * 2 + 1] = C[k * 2 + 1];
-    }
-    idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+    for (let k = 0; k < V; k++) seeds.set(s, (i * V + k) * 4);
+    corners.set(C, i * V * 2);
+    for (let k = 0; k < V - 2; k++) idx.set([i * V, i * V + k + 1, i * V + k + 2], i * I + k * 3);
   }
   const mesh = new Mesh(name, scene);
   const vd = new VertexData();
-  vd.positions = new Float32Array(count * 12); // unused: the shader places everything
+  vd.positions = new Float32Array(count * V * 3); // unused: the shader places everything
   vd.indices = idx;
   vd.applyToMesh(mesh);
   mesh.setVerticesData("seed", seeds, false, 4);
@@ -148,7 +159,7 @@ function layer(scene, name, count, opts) {
   mat.alphaMode = 2; // ordinary blending
   mesh.material = mat;
   mesh.renderingGroupId = 0;
-  return { mesh, mat, count };
+  return { mesh, mat, count, per: I };
 }
 
 export class AirDust {
@@ -157,7 +168,7 @@ export class AirDust {
     this.wind = new Vector3(); this.time = 0;
     const sheetTex = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
     this.motes = layer(scene, "airMotes", 2600, {});
-    this.veils = layer(scene, "airVeils", 520, { lowBias: 2.2 }); // more of them low down, thinning with height
+    this.veils = layer(scene, "airVeils", 520, { lowBias: 2.2, shape: PUFF }); // more of them low down, thinning with height
     const common = (m) => {
       m.setVector3("toSun", toSun);
       m.setColor3("fogColor", scene.fogColor);
@@ -190,7 +201,7 @@ export class AirDust {
 
   applyQuality(q) {
     // fewer specks on slower phones: draw only the first part of each list
-    const n = (l, f) => { l.mesh.subMeshes[0].indexCount = Math.max(6, Math.round(l.count * f) * 6); };
+    const n = (l, f) => { l.mesh.subMeshes[0].indexCount = Math.max(1, Math.round(l.count * f)) * l.per; };
     n(this.motes, q.particles >= 1 ? 1 : q.particles >= 0.7 ? 0.55 : 0.3);
     n(this.veils, q.particles >= 1 ? 1 : q.particles >= 0.7 ? 0.7 : 0.45);
   }
