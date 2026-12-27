@@ -254,6 +254,7 @@ addEventListener("keydown", (e) => {
   }
   if (e.code === "KeyT" && !e.repeat) trophy.arm();
   if (e.code === "KeyZ" && !e.repeat) sight.toggle();
+  if (e.code === "KeyX" && !e.repeat) sight.toggleThermal();
 });
 canvas.addEventListener("mousedown", (e) => {
   if (document.pointerLockElement !== canvas) return; // the first click only grabs the mouse
@@ -346,6 +347,7 @@ const ram = new Ram(weapons, spider, wreckables, G);
 const spin = (G.spin = new Spin(scene, tank, weapons, spider, wreckables, G)); // one fast full turn of the turret, as a blow
 weapons.held = () => spin.active || G.hull?.lost;
 const focus = (G.focus = new Focus(G, terrain)); // the view closes in a little on far and small targets
+G.terrain = terrain;
 const sight = (G.sight = new GunSight(scene, camera, tank, G)); // the gunner's view, through the tank's screen
 let drilled = false; // a practice scenario from the settings was chosen: enemies are free to come
 const supply = (G.supply = new Supply(scene, terrain, G)); // ammunition drops and abandoned crates
@@ -358,6 +360,7 @@ weapons.ridges = () => site.on;
 const hull = (G.hull = new Hull(scene, G)); // what being hit does to the tank
 const hitFrom = (G.hitFrom = new HitFrom(scene, terrain)); // a red crescent on the side a hit came from
 const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets.push(ambush);
+weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
