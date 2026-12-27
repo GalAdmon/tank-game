@@ -357,7 +357,7 @@ const thief = (G.thief = new Thief(scene, terrain, G)); // a pickup that races t
 supply.onSent.push((site) => thief.sent(site)); weapons.targets.push(thief);
 const soldiers = (G.soldiers = new Soldiers(scene, terrain, G)); weapons.targets.push(soldiers); // the militia soldiers
 const squad = (G.squad = new Squad(scene, terrain, weapons, G)); // their anti-tank teams
-const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site); G.bushes = bushes; // the place of the anti-tank ambush
+const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site); G.bushes = bushes; bushes.taken = (u, v) => site.on && site._shut(u, v); // the place of the anti-tank ambush
 weapons.ridges = () => site.on;
 const hull = (G.hull = new Hull(scene, G)); // what being hit does to the tank
 const hitFrom = (G.hitFrom = new HitFrom(scene, terrain)); // a red crescent on the side a hit came from
