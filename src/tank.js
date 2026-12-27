@@ -1,7 +1,7 @@
 // Loads the Merkava model and wires up its moving parts:
 // 20 spinning wheels, two scrolling tracks, a turning turret and a gun that tilts.
 // Coordinates are the model's own (scene is right-handed): front = +Z, left = +X, up = +Y.
-import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder } from "@babylonjs/core";
+import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder, Mesh } from "@babylonjs/core";
 import "@babylonjs/loaders/glTF";
 
 // unpack the compressed model with our own copy of the decoder (no internet needed)
@@ -20,10 +20,14 @@ const GUN_PARTS = ["barrel", "barrel_2", "barrel_tip", "Object_4", "Object_5", "
 const SPLIT_PARTS = ["Object_20"];               // mixed hull+turret pieces, split by height
 const TRACK_UV_PER_M = 1.55;
 
-// download a text file, reporting progress (size known from the build: about 10.4 MB)
+// Phones get a lighter copy of the same tank: what it leaves out is smaller than one point of their screen (model-tools/tank-lite.mjs)
+export const LITE = matchMedia("(pointer: coarse)").matches;
+const MODEL = LITE ? "tank-lite.glb" : "tank-web.glb";
+
+// download a text file, reporting progress
 async function fetchText(url, onProgress) {
   const r = await fetch(url);
-  const total = +r.headers.get("content-length") || 10.4e6;
+  const total = (!r.headers.get("content-encoding") && +r.headers.get("content-length")) || (LITE ? 5.5e6 : 10.4e6);
   const reader = r.body.getReader(), parts = [];
   let got = 0;
   for (;;) {
@@ -48,10 +52,10 @@ export class Tank {
     let res;
     if (import.meta.env.PROD) {
       // the hosted (phone) build keeps the model as text, since the host only serves web file types
-      const b64 = await fetchText("tank-web.glb.txt", onProgress);
+      const b64 = await fetchText(MODEL + ".txt", onProgress);
       res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + b64, scene, null, ".glb");
     } else {
-      res = await SceneLoader.ImportMeshAsync("", "./", "tank-web.glb", scene, progress);
+      res = await SceneLoader.ImportMeshAsync("", "./", MODEL, scene, progress);
     }
     const modelRoot = res.meshes[0];
     modelRoot.parent = this.root;
@@ -120,6 +124,28 @@ export class Tank {
     this.turretYaw = 0;  // relative to hull
     this.gunPitch = 0;   // up = positive
     this.barrelTip = byName("barrel_tip");
+  }
+
+  // Parts that never move against each other and share a paint become one: every separate part costs the processor time
+  // in every frame, twice (picture and shadow). Call it once whoever looks for a part by its name has done so.
+  join() {
+    const moving = new Set(this.wheels.flatMap((w) => [w.node, ...w.node.getDescendants()])), groups = new Map();
+    for (const m of this.root.getChildMeshes(false)) {
+      if (!/^Object_|^barrel$/.test(m.name) || moving.has(m) || !m.isEnabled() || !m.isVisible || !m.getTotalVertices() || m.isAnInstance || m.hasThinInstances) continue;
+      let pivot = m.parent; while (pivot && pivot !== this.gun && pivot !== this.turret && pivot !== this.root && !/^trophy/.test(pivot.name)) pivot = pivot.parent;
+      const key = `${pivot.uniqueId}|${m.material.uniqueId}|${m.getVerticesDataKinds().sort()}`;
+      if (!groups.has(key)) groups.set(key, { pivot, list: [] });
+      groups.get(key).list.push(m);
+    }
+    const gone = new Map();
+    for (const { pivot, list } of groups.values()) {
+      if (list.length < 2) continue;
+      list.forEach((m) => m.computeWorldMatrix(true));
+      const { material, receiveShadows } = list[0], one = Mesh.MergeMeshes(list, false, true);
+      one.name = "tank_joined"; one.material = material; one.receiveShadows = receiveShadows; one.isPickable = false; one.setParent(pivot);
+      list.forEach((m) => { gone.set(m, one); m.dispose(); });
+    }
+    this.allMeshes = this.root.getChildMeshes(false); this.meshes = null;
   }
 
   // distance each track moved this frame (metres, forward positive)
