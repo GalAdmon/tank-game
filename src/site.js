@@ -6,7 +6,7 @@
 // Drawn as three meshes and one shadow. A wall falls to a shell or to the tank driving into it: then its part of the mesh is
 // pressed down to a stump and a heap of rubble comes up in its place.
 import { Mesh, VertexData, StandardMaterial, Texture, DynamicTexture, Color3, Vector3, Matrix, Quaternion } from "@babylonjs/core";
-import { land, setLand, clearLand, toWorld, toLocal, landArea, landHump, BOX, ROAD, roadU } from "./ambushland.js";
+import { land, setLand, clearLand, toWorld, toLocal, landArea, landHump, wadi, DUG_HEAPS, BOX, ROAD, roadU } from "./ambushland.js";
 import { forgetMounds } from "./mounds.js";
 import { Posed } from "./debris.js";
 import { sunDirection } from "./lighting.js";
@@ -36,7 +36,7 @@ const THINGS = [
   ...[-5.6, -3, -0.4, 2.2, 4.8].map((u, i) => ["barrier", u + 0.2, 53 + [0.1, 0.7, -0.3, 0.5, -0.1][i], [-0.22, 0.12, -0.1, 0.27, -0.16][i], 1.62, 0.05]),
   ["boulder3", 27, 53, 0.4, 1.5, 0.5], ["boulder2", 12.6, 52.6, 1.1, 1.45, 0.3], ["boulder3", 31.5, 60, 2.2, 1.7, 0.6], ["boulder5", 26, 59.5, 0.7, 1.9, 0.2],
   ["boulder3", -56, 44, 1.2, 2.1, 0.7], ["boulder2", -52, 49, 2.6, 2, 0.4], ["boulder3", -62, 35, 3.9, 1.7, 0.5], ["boulder2", 52, 22, 0.3, 1.8, 0.4], ["boulder3", 56, -8, 1.9, 1.9, 0.6], ["boulder3", 50, 44, 5, 1.8, 0.5],
-  ["boulder3", 30, 84, 0.8, 1.9, 0.5], ["boulder2", -28, 80, 2.1, 2, 0.4], ["boulder3", -34, 100, 4, 1.8, 0.5], ["boulder2", 36, 112, 5.2, 1.9, 0.4], ["boulder3", 14, 126, 1.5, 1.6, 0.5], ["boulder3", -60, -10, 0.2, 1.9, 0.6], ["boulder2", 47, -48, 1.4, 1.8, 0.4], ["boulder3", -40, -78, 2.8, 1.7, 0.5],
+  ["boulder3", 30, 84, 0.8, 1.9, 0.5], ["boulder2", -28, 80, 2.1, 2, 0.4], ["boulder3", -34, 100, 4, 1.8, 0.5], ["boulder2", 36, 112, 5.2, 1.9, 0.4], ["boulder3", 14, 126, 1.5, 1.6, 0.5], ["boulder3", -60, -10, 0.2, 1.9, 0.6], ["boulder2", 47, -48, 1.4, 1.8, 0.4], ["boulder3", -54, -86, 2.8, 1.7, 0.5],
   ["boulder5", 20, -34, 1, 1.5, 0.15], ["boulder5", -14, -58, 2.4, 1.6, 0.2], ["boulder5", 24, 6, 4.1, 1.4, 0.15], ["boulder5", -15, 24, 0.3, 1.3, 0.15],
   ["tyre", -7.6, 50.6, 0, 1.15, 0, "flat"], ["tyre", -7.5, 50.7, 1, 1.15, -0.18, "flat"], ["tyre", -8.7, 51.4, 2, 1.15, 0, "flat"], ["tyre", 7.4, 51.2, 0.5, 1.15, 0, "flat"], ["tyre", 7.4, 51.1, 0.9, 1.15, -0.18, "flat"], ["tyre", -29.4, 16, 0.4, 1.1, 0, "flat"],
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
@@ -231,6 +231,8 @@ export class Site {
     for (const p of this.panels) for (const e of [1, -1]) add(p.cx + p.nx * e * 1.05, p.cz + p.nz * e * 1.05, "wall");
     for (const o of this.things) if (o.r > 1) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; add(o.x + Math.cos(a) * (o.r + 0.55), o.z + Math.sin(a) * (o.r + 0.55), o.what === "car" ? "car" : "rock"); }
     for (let u = -80; u <= 80; u += 2) for (let v = -76; v <= 146; v += 3.5) { const p = toWorld(u + (Math.round(v / 3.5) % 2), v), h = landHump(u, v); if (h > 0.7 && h < 3) add(p.x, p.z, "slope"); }
+    for (let u = -90; u <= -20; u += 2) for (let v = -100; v <= 0; v += 2) if (wadi(u, v) > 1.2) { const p = toWorld(u, v); add(p.x, p.z, "wadi"); }
+    for (const [u, v] of DUG_HEAPS) for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; let r = 1; while (landHump(u + Math.cos(a) * r, v + Math.sin(a) * r) > 0.35 && r < 9) r += 0.25; const p = toWorld(u + Math.cos(a) * r, v + Math.sin(a) * r); add(p.x, p.z, "heap"); } // at the foot of the ones they made, all round
   }
 
   // ---------- finding the way
