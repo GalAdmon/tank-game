@@ -43,10 +43,9 @@ export class Hud {
     this.dial = el(`<div id="dial"><svg viewBox="-30 -30 60 60">
       <path class="view" d="M0 0L-9 -27A28 28 0 0 1 9 -27Z"/>
       <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path class="tl" d="M-8 -9v20"/><path class="tr" d="M8 -9v20"/><path class="en" d="M-4.5 -10.5H4.5"/><path class="fi" d="M-5 10.5H5"/></g>
-      <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg>
-      <span id="dialSpeed"><b>0</b> קמ״ש</span></div>`);
+      <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg></div>`);
     el(`<svg id="cracks" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice"><path d="M128 38L139 22L143 0M128 38L160 33L200 41M128 38L146 60L151 100M128 38L112 52L84 61L60 100M128 38L108 27L99 0M139 22L160 33L163 15M146 60L170 55M112 52L108 27M112 52L122 66L146 60M84 61L70 40M170 55L200 72"/><circle cx="128" cy="38" r="1.6"/></svg>`); // broken glass, in the gunner's view
-    this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret"); this.spd = this.dial.querySelector("b");
+    this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
     // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
     this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><circle r="9"/><path d="M-10 -15L0 -28L10 -15Z"/></svg>
@@ -76,7 +75,7 @@ export class Hud {
   }
 
   // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
-  update({ view, gun, range, weapons: w, kmh, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull }) {
+  update({ view, gun, range, weapons: w, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull }) {
     const show = (node, p) => {
       node.style.opacity = p ? 1 : 0;
       if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
@@ -130,7 +129,7 @@ export class Hud {
     if (this.last.mu !== mortar.unlocked) { this.last.mu = mortar.unlocked; o.el.classList.toggle("locked", !mortar.unlocked); }
     fill(o, mortar.reload > 0 || !mortar.bombs, mortar.bombs ? 1 - mortar.reload / MORTAR_RELOAD : 0);
     this._set("no", o.n, "textContent", String(mortar.bombs));
-    if (this.last.su !== spin.unlocked) { // the turret spin too: it turns up with the first small spiders, and its lesson lights it up (spinlesson.js)
+    if (this.last.su !== spin.unlocked) { // the turret spin too; its lesson lights it up when the first small spiders come (spinlesson.js)
       this.last.su = spin.unlocked; document.body.classList.toggle("noSpin", !spin.unlocked);
     }
     fill(this.btn.btnSpin, !spin.ready, spin.loading);
@@ -151,7 +150,6 @@ export class Hud {
     }
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
-    this._set("kmh", this.spd, "textContent", String(kmh));
     const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
     this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }

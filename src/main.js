@@ -544,7 +544,6 @@ scene.onBeforeRenderObservable.add(() => {
   // so ~350 m from the start the camera left the dome and its far side showed as a solid half-sphere on the horizon.
   wispCentre.set(state.pos.x - 20, state.y - 0.3, state.pos.z - 8); // upwind of the tank
 
-  kmh.textContent = Math.round(Math.abs(state.speed) * 3.6);
 
   dusty.update(dt, state.speed);
 
@@ -555,8 +554,8 @@ scene.onBeforeRenderObservable.add(() => {
   hull.update(dt); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
-  // the turret spin joins in when the first small spiders come out of the sand (Gal 2026-12-25)
-  if (!spin.unlocked && (G.unlockAll || brood?.waves)) spin.unlocked = true;
+  // the turret spin comes with the other weapons, on leaving the compound: Gal gave it a fixed place on the screen (2026-12-27)
+  if (!spin.unlocked && (G.unlockAll || intro.armed)) spin.unlocked = true;
   spinLesson.update(dt);
   intro.update(dt, state, view);
   camp.update(dt, state.pos);
@@ -577,14 +576,12 @@ scene.onBeforeRenderObservable.add(() => {
     view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
     hull, range: want && !want.far && !hull.blind ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
-    kmh: Math.round(Math.abs(state.speed) * 3.6),
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
     aimAngles: { view: { yaw: view.yaw, pitch: view.elev * 2 }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
   });
 });
 
-const kmh = document.getElementById("kmh");
 const hud = new Hud();
 { const b = document.getElementById("trophyAlert"); b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trophy.arm(); }); }
 // recompute the turret and gun matrices now (the parents first), so a trial aim can be measured
