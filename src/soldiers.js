@@ -9,7 +9,7 @@
 //    a small picture that the graphics chip reads (a "baked vertex animation"). A soldier costs one number per frame: which moment
 //  - close by the full model, further off lighter ones without a picture, in plain, bolder colours and with a taller headband
 // The model is built offline: see model-tools/soldier/.
-import { SceneLoader, Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Skeleton, Bone, BakedVertexAnimationManager, MaterialPluginBase, Constants } from "@babylonjs/core";
+import { SceneLoader, Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Quaternion, Skeleton, Bone, BakedVertexAnimationManager, MaterialPluginBase, Constants } from "@babylonjs/core";
 import { sunDirection } from "./lighting.js";
 import glb from "./assets/soldier.glb?inline";
 import pic from "./assets/soldier.webp?inline";
@@ -17,7 +17,7 @@ import pic from "./assets/soldier.webp?inline";
 const MAX = 32;                 // how many can be on the field together
 const FAR = [26, 62];           // m from the camera: up to here the full model, up to here the middle one
 const FPS = 30;
-const LOOPS = { idle: true, aim: true, walk: true, run: true, shoot: true, crouch: true, hit: false, death: false, rise: false, duck: false };
+const LOOPS = { idle: true, aim: true, walk: true, run: true, shoot: true, crouch: true, hit: false, death: false, rise: false, duck: false, drag: true };
 // the man with the launcher moves differently; the names stay the same for whoever gives the orders
 const RPG = { idle: "rpgaim", aim: "rpgaim", walk: "rpgrun", run: "rpgrun", shoot: "rpgfire", hit: "rpgcrouch", crouch: "rpgcrouch", rise: "rpgrise", duck: "rpgduck", death: "rpgdeath" };
 
@@ -74,7 +74,7 @@ export class Soldiers {
   }
 
   // ---------- putting them on the field
-  // clip: idle, aim, shoot, walk, run, crouch, rise, duck, hit, death. The others are for the game's own use -> the soldier, to be told play(...) later
+  // clip: idle, aim, shoot, walk, run, crouch, rise, duck, hit, death, drag (evac.js). The others are for the game's own use -> the soldier, to be told play(...) later
   // o: look (a number in LOOKS), rpg (carries the launcher)
   add(x, z, yaw = 0, clip = "idle", o = {}) {
     if (this.list.length >= MAX) return null;
@@ -129,7 +129,7 @@ export class Soldiers {
       m.fill(0); m[0] = q; m[2] = -s; m[5] = u.tall; m[8] = s; m[10] = q; m[12] = u.x; m[13] = u.y; m[14] = u.z; m[15] = 1;
       const d = Math.hypot(u.x - cam.x, u.z - cam.z) / zoom, L = d < FAR[0] ? 0 : d < FAR[1] ? 1 : 2, i = n[L]++;
       u.lod = L; u.i = i; this.mats[L].set(m, i * 16); this.sets[L].set([f, f, 0, 0], i * 4);
-      const pieces = u.look.pieces | (u.rpg ? (1 << P.launcher) | (1 << P.bag) | (u.loaded ? 1 << P.rocket : 0) : 1 << P.rifle), l = this._l; l[0] = pieces; l[1] = u.look.colour[0]; l[2] = u.look.colour[1]; l[3] = u.look.colour[2];
+      const pieces = u.look.pieces | (u.bare ? 0 : u.rpg ? (1 << P.launcher) | (1 << P.bag) | (u.loaded ? 1 << P.rocket : 0) : 1 << P.rifle), l = this._l; l[0] = pieces; l[1] = u.look.colour[0]; l[2] = u.look.colour[1]; l[3] = u.look.colour[2];
       this.looks[L].set(l, i * 4); this.shadeL.set(l, k * 4);
       // his shadow: the same shape pressed flat along the sunlight onto the sand he stands on
       const gx = h(u.x - 0.6, u.z) - h(u.x + 0.6, u.z), gz = h(u.x, u.z - 0.6) - h(u.x, u.z + 0.6), nx = gx / 1.2, nz = gz / 1.2, e = 1 / (nx * sun.x + sun.y + nz * sun.z), o = this.shadeM, w = k++ * 16;
@@ -184,11 +184,36 @@ export class Soldiers {
       }
       g.stop();
     }
+    this._drag(res, mesh, groups.find((g) => g.name === "walk"), rows);
     for (const [down, up] of [["duck", "rise"], ["rpgduck", "rpgrise"]]) this.clips[down] = { ...this.clips[up], back: true }; // the same, backwards
     const w = rows[0].length, all = new Float32Array(w * rows.length); rows.forEach((r, i) => all.set(r, i * w));
     const man = this.vat = new BakedVertexAnimationManager(this.scene);
     man.texture = RawTexture.CreateRGBATexture(all, w / 4, rows.length, this.scene, false, false, Texture.NEAREST_NEAREST, Constants.TEXTURETYPE_FLOAT); man.texture.name = "soldierMoves";
     const bare = this.bare = new Skeleton("soldier", "soldier", this.scene); for (let i = 0; i < sk.bones.length; i++) new Bone("b" + i, bare, i ? bare.bones[0] : null, Matrix.Identity()); // only tells the engine how many bones there are
+  }
+  // pulling a wounded man along: the walk played backwards, bent low over him, both arms straight down to his shoulders
+  _drag(res, mesh, g, rows) {
+    const sk = mesh.skeleton, node = (n) => sk.bones.find((b) => b.name === n)?.getTransformNode(), at = (n) => n.getAbsolutePosition().clone(), step = 2, from = Math.round(g.from), count = Math.round((g.to - from) / step) + 1;
+    const bend = [["spine_01", 0.42], ["spine_02", 0.34], ["spine_03", 0.2], ["neck_01", -0.3], ["head", -0.35]].map(([n, a]) => [node(n), a]);
+    this.clips.drag = { start: rows.length, count, back: true }; g.start(false, 1, g.from, g.to); g.pause();
+    for (let i = 0; i < count; i++) {
+      g.goToFrame(from + i * step); for (const a of g.animatables) a._animate?.(0);
+      const fresh = () => { for (const b of sk.bones) b.getTransformNode()?.computeWorldMatrix(true); }; fresh();
+      const l = at(node("upperarm_l")), r = at(node("upperarm_r")), across = l.subtract(r); across.y = 0; const axis = across.normalize(), ahead = Vector3.Cross(axis, Vector3.Up()); // his own left-right line
+      if (Vector3.Dot(at(node("ball_l")).subtract(at(node("foot_l"))), ahead) < 0) ahead.scaleInPlace(-1);
+      const fwd = Vector3.Dot(Vector3.Cross(axis, Vector3.Up()), ahead) > 0 ? 1 : -1; // which way round is "forward"
+      for (const [n, a] of bend) { this._spin(n, axis, a * fwd); fresh(); }
+      for (const s of ["l", "r"]) for (const [a, b] of [["upperarm_", "lowerarm_"], ["lowerarm_", "hand_"]]) { // each half of the arm turned to point down and a little ahead
+        const n = node(a + s), d = at(node(b + s)).subtract(at(n)).normalize(), to = ahead.scale(0.22).add(Vector3.Down()).normalize(), x = Vector3.Cross(d, to), k = x.length(); if (k > 1e-4) this._spin(n, x.scale(1 / k), Math.atan2(k, Vector3.Dot(d, to))); fresh();
+      }
+      sk.prepare(true); const M = Float32Array.from(sk.getTransformMatrices(mesh)); for (let b = 0; b < M.length; b += 16) for (const j of [1, 2, 3, 4, 8, 12]) M[b + j] = -M[b + j];
+      rows.push(M);
+    }
+    rows[rows.length - 1] = rows[this.clips.drag.start]; g.stop(); // the last one is the first again (the engine drops its hold on the movement at the very end)
+  }
+  _spin(n, axis, a) { // turns a bone about a line in the world, whatever its parents do
+    const w = Matrix.RotationAxis(axis, a), p = n.parent.getWorldMatrix().clone(); p.setTranslation(Vector3.Zero()); const m = n.rotationQuaternion.toRotationMatrix(new Matrix()), l = m.multiply(p).multiply(w).multiply(p.clone().invert());
+    const q = new Quaternion(); l.decompose(undefined, q); n.rotationQuaternion.copyFrom(q);
   }
   _mesh(name, from, room, colour = true) {
     const get = (k) => from.getVerticesData(k), P = Float32Array.from(get(VertexBuffer.PositionKind)), N = Float32Array.from(get(VertexBuffer.NormalKind)), I = Array.from(from.getIndices());
