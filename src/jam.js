@@ -14,7 +14,7 @@ const HOLD = 0.22;           // s at full strength
 const FADE = 0.3;            // s, how slowly it settles after that
 const AFTER = [0.62, 1.0];   // s after the hit: the picture catches, and slips again
 const STEPS = 15;            // times a second the damage changes: a stuck picture, not a shimmer
-const LIMP = [1.6, 3.4];     // s between small slips while the sights are out of order
+const LIMP = [null, null, [1.8, 3.4], [0.8, 1.7]]; // s between small slips in the gunner's view, by how badly its sight is damaged (hull.js)
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0.35 : 1;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -62,10 +62,9 @@ export class Jam {
     pp.onApply = (fx) => { fx.setFloat("amount", this.amount); fx.setFloat("seed", this.seed); fx.setFloat("aspect", engine.getRenderWidth() / engine.getRenderHeight()); };
     this.sights = [document.getElementById("aimRing"), document.getElementById("gunMark")];
   }
-  clear() { this.t = 99; this.power = 0; this.amount = 0; this.limp = rnd(...LIMP); this.slip = 0; this.tick = -1; this.seed = 1; this.time = 0; }
+  clear() { this.t = 99; this.power = 0; this.amount = 0; this.limp = 1.5; this.slip = 0; this.tick = -1; this.seed = 1; this.time = 0; }
 
-  // power: 1 = the sight is broken, less = the glass held
-  hit(power = 1) { this.t = 0; this.power = power; this.limp = rnd(...LIMP); }
+  hit() { this.t = 0; this.power = 1; this.limp = 1.5; }
 
   update(dt, off) {
     this.time += dt; this.t += dt;
@@ -73,7 +72,8 @@ export class Jam {
     const fade = (s, k) => (s < 0 ? 0 : k * Math.exp(-Math.max(0, s) / 0.09));
     let a = this.power * (this.t < HOLD ? 1 : Math.exp(-(this.t - HOLD) / FADE));
     for (const s of AFTER) a = Math.max(a, fade(this.t - s, 0.6 * this.power));
-    if (!off && this.game.hull.blind && this.t > 1.5 && (this.limp -= dt) <= 0) { this.limp = rnd(...LIMP); this.slip = rnd(0.3, 0.45); }
+    const every = this.game.sight.inside && LIMP[this.game.hull.sights]; // the outside view stays whole between hits
+    if (!off && every && this.t > 1.5 && (this.limp -= dt) <= 0) { this.limp = rnd(...every); this.slip = rnd(0.3, 0.45); }
     this.slip *= Math.exp(-dt / 0.12); a = Math.max(a, this.slip) * CALM;
     this.amount = a < 0.05 ? 0 : a;
     const tick = Math.floor(this.time * STEPS);

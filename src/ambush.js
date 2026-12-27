@@ -264,9 +264,9 @@ export class Ambush {
   _down(m) { this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover"); m.wait = m.role === "sniper" ? rnd(...SHOT) : rnd(3, 7); }
   _gone(m) { m.gone = true; this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); }
 
-  _snipe(m, st) { // he cannot hurt the armour, but he can break the glass the crew looks through
+  _snipe(m, st) { // he cannot hurt the armour, but he can take out the electronic sight, hit by hit (hull.js)
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), W = this.game.weapons, from = new Vector3(u.x + s * 0.9, u.y + 1.5, u.z + c * 0.9), at = new Vector3(st.pos.x + rnd(-0.8, 0.8), st.y + 2.5, st.pos.z + rnd(-0.8, 0.8)); W._pooledFlash(from, 1, 0.07, 6); this.game.sound?.sniper?.(from);
-    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); const broke = Math.random() < 0.45 && !this.game.hull.blind; this.game.jam?.hit(broke ? 1 : 0.75); if (broke) { this.game.sound?.glass?.(at); this.game.hull.hit("sniper", at); } }
+    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); this.game.hull.hit("sniper", at, { from: { x: -s, z: -c } }); }
   }
 
   // ---------- smoke, the mortar, the charges
@@ -292,7 +292,7 @@ export class Ambush {
     for (const b of this.bombs.slice()) {
       b.t += dt; b.v.y -= 9.81 * dt; b.p.addInPlaceFromFloats(b.v.x * dt, b.v.y * dt, b.v.z * dt); if (!b.heard && BOMB_FLIGHT - b.t < (this.game.sound?.FALL || 0)) { b.heard = true; this.game.sound.bombFall(b.at); }
       if (b.t < BOMB_FLIGHT) continue; this.bombs.splice(this.bombs.indexOf(b), 1); this.game.weapons._explode(b.at, true, 0.55); this.site.onBlast(b.at, null, { radius: 6 }); this.game.soldiers._blast(b.at, 5, true);
-      const c = Math.cos(st.heading), s = Math.sin(st.heading), dx = b.at.x - st.pos.x, dz = b.at.z - st.pos.z, near = Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - 3.8), Math.max(0, Math.abs(dx * c - dz * s) - 1.8)); if (near < 8) { this.game.hull.hit("mortar", new Vector3(b.at.x, st.y + 2.5, b.at.z), { near }); if (near < 4) { this.game.sound?.plink?.(b.at); this.game.haptic?.(0.5); } }
+      const c = Math.cos(st.heading), s = Math.sin(st.heading), dx = b.at.x - st.pos.x, dz = b.at.z - st.pos.z, near = Math.hypot(Math.max(0, Math.abs(dx * s + dz * c) - 3.8), Math.max(0, Math.abs(dx * c - dz * s) - 1.8)); if (near < 8) { this.game.hull.hit("mortar", new Vector3(b.at.x, st.y + 2.5, b.at.z), { near, from: { x: -b.v.x, z: -b.v.z } }); if (near < 4) { this.game.sound?.plink?.(b.at); this.game.haptic?.(0.5); } }
     }
     const b = this.bombs[this.bombs.length - 1]; this.bombMesh.setEnabled(!!b); if (b) this.bombMesh.position.copyFrom(b.p);
   }

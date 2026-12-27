@@ -44,6 +44,7 @@ import { Halo } from "./halo.js";
 import { Site } from "./site.js";
 import { landSteep } from "./ambushland.js";
 import { DriveMarks } from "./drivemarks.js";
+import { HitFrom } from "./hitfrom.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
 import { Jam } from "./jam.js";
@@ -358,7 +359,9 @@ const squad = (G.squad = new Squad(scene, terrain, weapons, G)); // their anti-t
 const site = (G.site = new Site(scene, terrain, G)); weapons.targets.push(site); G.bushes = bushes; // the place of the anti-tank ambush
 weapons.ridges = () => site.on;
 const hull = (G.hull = new Hull(scene, G)); // what being hit does to the tank
+const hitFrom = (G.hitFrom = new HitFrom(scene, terrain)); // a red crescent on the side a hit came from
 const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets.push(ambush);
+weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
@@ -539,6 +542,7 @@ scene.onBeforeRenderObservable.add(() => {
   camera.setTarget(ahead);
   camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / (focus.mag * sight.mag));
 
+  hitFrom.update(dt, state, view.yaw, sight.inside, camera);
   halo.update(dt, sight.inside); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
@@ -578,7 +582,7 @@ scene.onBeforeRenderObservable.add(() => {
   hud.update({
     view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
-    hull, range: want && !want.far && !hull.blind ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    hull, range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
     aimAngles: { view: { yaw: view.yaw, pitch: view.elev * 2 }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
@@ -615,7 +619,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
-  sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); jam.clear(); soldierDrill.stop();
+  sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;

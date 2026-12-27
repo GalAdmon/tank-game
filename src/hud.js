@@ -44,7 +44,6 @@ export class Hud {
       <path class="view" d="M0 0L-9 -27A28 28 0 0 1 9 -27Z"/>
       <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path class="tl" d="M-8 -9v20"/><path class="tr" d="M8 -9v20"/><path class="en" d="M-4.5 -10.5H4.5"/><path class="fi" d="M-5 10.5H5"/></g>
       <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg></div>`);
-    el(`<svg id="cracks" viewBox="0 0 200 100" preserveAspectRatio="xMidYMid slice"><path d="M128 38L139 22L143 0M128 38L160 33L200 41M128 38L146 60L151 100M128 38L112 52L84 61L60 100M128 38L108 27L99 0M139 22L160 33L163 15M146 60L170 55M112 52L108 27M112 52L122 66L146 60M84 61L70 40M170 55L200 72"/><circle cx="128" cy="38" r="1.6"/></svg>`); // broken glass, in the gunner's view
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
     // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
@@ -146,7 +145,7 @@ export class Hud {
     if (hull) {
       const hs = hull.lost ? "h4" : hull.strength > 75 ? "" : hull.strength > 50 ? "h1" : hull.strength > 25 ? "h2" : "h3", p = hull.parts, cls = [hs, p.track && (hull.pull > 0 ? "tl" : "tr"), p.engine && "en", p.fire && "fi", p.gun && "gu"].filter(Boolean).join(" ");
       if (this.last.hc !== cls) { this.last.hc = cls; this.dial.className = cls; }
-      if (this.last.bl !== hull.blind) { this.last.bl = hull.blind; document.body.classList.toggle("blindSight", hull.blind); }
+      if (this.last.si !== hull.sights) { this.last.si = hull.sights; document.body.classList.toggle("sightBroken", hull.sights >= 3); }
     }
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);

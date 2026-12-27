@@ -244,6 +244,10 @@
     /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
        something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
     body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 160px; }
+    /* where a hit came from, in the gunner's view (src/hitfrom.js; outside it is drawn round the tank): the red of the alert above */
+    #hitFrom { position: fixed; left: 50%; top: 50%; width: min(64vh, 64vw); height: min(64vh, 64vw); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; }
+    #hitFrom svg { width: 100%; height: 100%; overflow: visible; } body.lobby #hitFrom { display: none; }
+    #hitFrom path { opacity: 0; fill: rgba(255,106,61,.42); stroke: rgba(255,106,61,.8); stroke-width: 1; filter: drop-shadow(0 0 3px rgba(255,80,40,.75)); }
     #dial { transition: opacity .15s; } body.alert:not(.touch) #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
@@ -252,8 +256,6 @@
     #dial.h1 .hull .body { stroke: #ffe08a; } #dial.h2 .hull .body { stroke: #ff9d45; fill: rgba(255,157,69,.18); } #dial.h3 .hull .body { stroke: #ff4d36; fill: rgba(255,77,54,.32); animation: hurt 1s ease-in-out infinite; } #dial.h4 .hull .body { stroke: #6b625a; fill: rgba(30,26,20,.6); }
     #dial.tl .hull path.tl, #dial.tr .hull path.tr { stroke: #ff5a3c; stroke-width: 3; stroke-dasharray: 3 2; } #dial.gu .turret path { stroke: #ff5a3c; }
     @keyframes hurt { 50% { fill-opacity: .25; } }
-    #cracks { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; } #cracks path { fill: none; stroke: rgba(235,245,240,.5); stroke-width: .2; } #cracks circle { fill: rgba(235,245,240,.7); }
-    body.sight.blindSight #cracks { display: block; }
     #lostBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -40%); opacity: 0; pointer-events: none; transition: opacity .5s, transform .5s; z-index: 20; text-align: center; color: #fffaf0; background: rgba(30,26,20,.72); padding: 20px 34px 24px; border-radius: 0; max-width: 78vw; font-family: "Handjet", system-ui, sans-serif; }
     #lostBox b { font-size: 34px; } #lostBox p { margin: 6px 0 16px; font-size: 19px; } #lostBox button { font: 600 24px "Handjet", system-ui, sans-serif; color: #241d14; background: #ffb35c; border: 0; border-radius: 0; padding: 9px 34px; cursor: pointer; }
     #lostBox.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%); } body.lobby #lostBox { display: none; } body.lost #btns, body.lost #btnSight, body.lost #hintLine, body.lost #joy, body.lost #trophyAlert, body.lost #aimRing, body.lost #gunMark { visibility: hidden; }
@@ -303,6 +305,11 @@
       border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
     body.touch.started.sight #btnThermal.on { border-color: #7dff9a; color: #7dff9a; } body.lobby #btnThermal, body.unarmed #btnThermal, body.lost #btnThermal { display: none !important; }
     #btnSight svg { width: 54%; height: 54%; } body.touch #btnSight.on { border-color: #7dff9a; color: #7dff9a; }
+    /* shot out by snipers (src/hull.js): struck through in red until the tank is repaired */
+    body.touch.started #btnSight.dead { border-color: #ff5a3c; color: rgba(255,250,240,.4); animation: none; }
+    #btnSight.dead::after { content: ""; position: absolute; left: 50%; top: 50%; width: 46px; height: 2px; background: #ff5a3c; transform: translate(-50%, -50%) rotate(-45deg); }
+    /* nearly gone: the sight's own lines come through in pieces */
+    body.sight.sightBroken #aimRing path:not(.arc), body.sight.sightBroken #gunMark path { stroke-dasharray: 11 5 3 7; }
     body.lobby #btnSight, body.unarmed #btnSight { display: none !important; }
     #joy, #dial, #hud, .objMark { transition: opacity .25s; }
     body.sight #joy, body.sight #dial, body.sight #hud, body.sight #touchHelp, body.sight .objMark { opacity: 0 !important; }

@@ -1,8 +1,11 @@
 // Anti-tank teams (Gal 2026-12-26): militia soldiers, one or two of them with an RPG, instead of the giant spider's spit.
 // They give the player something to use the Trophy ("Meil Ruach") on.
 //
-// How a team fights: it comes running out of the haze to a group of low sand heaps (mounds.js) and spreads out, one man
-// behind each. The man with the launcher stands up, aims for a few seconds (that is the alarm with the Trophy button),
+// They are there before the tank is (Gal 2026-12-27): a team lies in wait at a group of low sand heaps (mounds.js), far off in
+// the haze, one man behind each heap. Every so often one puts his head up to look, so whoever scans ahead through the sights
+// can find them first. They hold their fire until the tank is close, or until they are found out.
+//
+// How a team fights: The man with the launcher stands up, aims for a few seconds (that is the alarm with the Trophy button),
 // fires, drops back behind the sand to reload and often changes place. The riflemen pop up for short bursts. Their bullets
 // do nothing to a tank, but they give the team away.
 //
@@ -18,14 +21,16 @@ import { PACE, RPG_LOOKS, RIFLE_LOOKS } from "./soldiers.js";
 import { Q } from "./quality.js";
 
 // ---- numbers to play with ----
-const NEAR = 38, FAR = 98;           // m: how far from the tank they choose their heaps
-const COME = 42;                     // m beyond the heaps: where they come from
+const NEAR = 165, FAR = 262, WANT = 190; // m: how far from the tank they lie in wait. The haze hides them there, so nobody is seen to appear
+const OPEN = 88;                     // m: this close they open fire by themselves
+const LOOK = [2.2, 4.2], HIDE = [3, 6.5]; // s a waiting man looks out for the tank, s his head is down again
 const RUN = 5.4;                     // m/s, running for cover
 const ROCKET = 80;                   // m/s
 const AIM = [3.2, 2.1];              // s of aiming before a shot: until the player has used the Trophy once, and after
 const LOAD = [6, 9];                 // s behind cover between two rockets
 const REACH = 125;                   // m: further than this nobody shoots
-const LOST = 155;                    // m: the tank has left them behind
+const LOST = 290;                    // m: the tank has left them behind, and cannot see them go
+const CALM = 165;                    // m: the tank has pulled back this far, so they lie in wait again
 const TEAMS = [[1, 2], [1, 2], [2, 2], [2, 3]]; // [launchers, rifles] in the first team, the second, and so on
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
@@ -41,7 +46,7 @@ export class Squad {
   // the next giant spider waits while a team is fighting, or about to come
   get busy() { return this.on || (this.due && this.tried < 20); }
   get gunner() { return this.men.find((m) => m.u.rpg && !m.u.down) || null; }
-  clear() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.rockets.length = 0; this.on = this.due = this.drill = false; this._point(false); }
+  clear() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.rockets.length = 0; this.on = this.due = this.drill = this.waiting = false; this._point(false); this._mark(null); }
   // a giant spider has died: once its young are dealt with, a team comes
   next() { if (!this.on) { this.due = true; this.wait = 6; this.tried = 0; } }
 
@@ -51,20 +56,36 @@ export class Squad {
     const dir = st.heading + (st.speed < -1 ? Math.PI : 0);
     const place = groupsNear(st.pos.x, st.pos.z, FAR).map((g) => {
       const dx = g.x - st.pos.x, dz = g.z - st.pos.z, d = Math.hypot(dx, dz), off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
-      return { g, d, cost: off * 40 + Math.abs(d - 54) }; // ahead of the tank if possible, at a good shooting distance
+      return { g, d, cost: off * 45 + Math.abs(d - WANT) }; // ahead of the tank if possible
     }).filter((o) => o.d > NEAR && !inCompound(o.g.x, o.g.z, 30)).sort((a, b) => a.cost - b.cost)[0];
     if (!place) return false;
     for (const m of this.men) S.remove(m.u); this.men.length = 0;
-    const { g, d } = place, ux = (g.x - st.pos.x) / d, uz = (g.z - st.pos.z) / d, [rpg, rifles] = TEAMS[Math.min(this.count, TEAMS.length - 1)];
+    const { g } = place, [rpg, rifles] = TEAMS[Math.min(this.count, TEAMS.length - 1)];
     const looks = [...deal(RPG_LOOKS).slice(0, rpg), ...deal(RIFLE_LOOKS).slice(0, rifles)], heaps = deal([0, 1, 2, 3]);
     looks.forEach((look, i) => {
-      const side = (i - (looks.length - 1) / 2) * 6 + rnd(-1.5, 1.5), back = COME + rnd(-6, 6);
-      const u = S.add(g.x + ux * back - uz * side, g.z + uz * back + ux * side, Math.atan2(-ux, -uz), "run", { look, rpg: i < rpg }); if (!u) return;
-      this.men.push({ u, g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "go", t: 0, left: 0, first: true });
+      const m = { g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "wait", t: 0, left: i * 1.6 + rnd(0, 1.5) }, p = this._spot(m); // not all looking out at the same moment
+      m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
-    this.on = true; this.due = false; this.left = 0; this.count++;
-    this.game.learn?.on("squad"); this._point(this.count === 1 || this.drill);
+    this.on = this.waiting = true; this.due = false; this.left = 0; this.count++; this.mg = this.weapons.mgCount;
+    this._mark(g); this.game.learn?.say("דווח על חוליית נ״ט בגזרה. סרקו עם הכוונת לפני שמתקרבים", 5, 3);
     return true;
+  }
+  // roughly where they are: the area, not the men
+  _mark(g) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (g) this.mark = M?.add("ג", g.x + rnd(-14, 14), g.z + rnd(-14, 14), 105); }
+  // the fight starts: the tank is close, or it has found them
+  _open(found) {
+    if (!this.waiting) return; this.waiting = false; this._mark(null); const L = this.game.learn; let i = 0;
+    for (const m of this.men) if (!m.u.down) { if (!this.game.soldiers.low(m.u)) this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover", (found ? 2.2 : 0.8) + i++ * rnd(0.6, 1.4)); }
+    if (found) { L?.knows?.("squad"); L?.say("גיליתם אותם ראשונים! החולייה נחשפה", 3.2, 3); } else L?.on("squad");
+    this._point(!found && (this.count === 1 || this.drill));
+  }
+  // a shell or a bomb has landed
+  onBlast(p) { if (this.waiting && this.men.some((m) => Math.hypot(m.u.x - p.x, m.u.z - p.z) < 25)) this._open(true); }
+  hitTest() { return null; } onHit() {}
+  // the machine gun is being fired their way
+  _shotAt() {
+    const W = this.weapons, n = W.mgCount - this.mg; this.mg = W.mgCount; if (n <= 0) return false; const o = W._gunWorld(W.coax), d = W._gunDir();
+    return this.men.some((m) => { const dx = m.u.x - o.x, dz = m.u.z - o.z, t = dx * d.x + dz * d.z; return t > 4 && t < 230 && Math.hypot(dx - d.x * t, dz - d.z * t) < 4; });
   }
   _point(on) { // the green arrow shows the first launcher there is
     if (on === !!this.pointing) return; this.pointing = on;
@@ -92,9 +113,16 @@ export class Squad {
     if (m.mode !== "go" && m.mode !== "flee") u.rush = 1;
     if (dist < 22 && m.mode !== "flee") { if (m.mode === "aim") this.game.trophy.unlock(m); this._go(m, "flee"); }
     switch (m.mode) {
+      case "wait": { // lying in wait: mostly behind the heap, now and then a look over it. The launcher stays down longer than the others
+        turn(face, 1.5); const up = !S.low(u), s = this._spot(m);
+        if (Math.hypot(s.x - u.x, s.z - u.z) > 0.5 && !up) { const e = Math.hypot(s.x - u.x, s.z - u.z), k = Math.min(1, 0.7 * dt / e); u.x += (s.x - u.x) * k; u.z += (s.z - u.z) * k; } // keeps the heap between them as the tank moves round
+        if (m.left > 0) break;
+        if (up) { S.play(u, "duck", "crouch"); m.left = rnd(...HIDE) * (u.rpg ? 1.3 : 1); } else { S.play(u, "rise", "aim"); m.left = rnd(...LOOK); }
+        break;
+      }
       case "go": {
         const s = this._spot(m), ex = s.x - u.x, ez = s.z - u.z, d = Math.hypot(ex, ez);
-        if (d < 0.35 || (d < 0.9 && m.near !== undefined && d > m.near)) { m.near = undefined; S.play(u, "duck", "crouch"); this._go(m, "cover", m.first ? rnd(1.5, 2.5) : u.rpg ? rnd(2.5, 5) : rnd(1, 4)); m.first = false; if (u.rpg && !u.loaded) m.left = Math.max(m.left, 4); break; }
+        if (d < 0.35 || (d < 0.9 && m.near !== undefined && d > m.near)) { m.near = undefined; S.play(u, "duck", "crouch"); this._go(m, "cover", u.rpg ? rnd(2.5, 5) : rnd(1, 4)); if (u.rpg && !u.loaded) m.left = Math.max(m.left, 4); break; }
         m.near = d; run(Math.atan2(ex, ez)); break;
       }
       case "cover": {
@@ -196,7 +224,7 @@ export class Squad {
     s.minLifeTime = 1.2; s.maxLifeTime = 3; s.addDragGradient(0, 0.5); s.addDragGradient(1, 0.95); s.gravity = new Vector3(0.8, 0.9, 0.3); s.manualEmitCount = Math.round(34 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
     st.speed *= 0.45; const twist = rnd(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1); st.heading += twist; view.yaw += twist; rock.v += rnd(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1);
     W.shake = Math.max(W.shake, 0.8);
-    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p); this.game.ambush?.scored?.();
+    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p, { from: back }); this.game.ambush?.scored?.();
   }
 
   // ---------- every frame
@@ -211,17 +239,19 @@ export class Squad {
       for (const m of this.men) if (m.u.down && !m.fell) { m.fell = true; G.trophy.unlock(m); }
       for (const m of up) { this._man(m, dt, st, safe); near = Math.min(near, Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z)); }
       const armed = !!this.gunner; if (this.on && !armed) { // without a launcher they have nothing against a tank: the rest run for it
-        this._point(false); this.on = false; if (this.drill) this.next(); else G.teamGone?.();
+        this._point(false); this._mark(null); this.on = this.waiting = false; if (this.drill) this.next(); else G.teamGone?.();
         this.gone = true; for (const m of up) if (m.mode !== "flee") this._go(m, "flee");
       }
       if (this.on) this.gone = false;
+      if (this.on && this.waiting) { const hurt = this.men.some((m) => m.u.down || m.u.clip === "hit"); if (hurt || this._shotAt()) this._open(true); else if (!safe && near < OPEN && !up.every((m) => smokeBetween(this.weapons, m.u, st.pos))) this._open(false); }
+      else if (this.on && near > CALM && up.every((m) => m.mode === "cover")) { this.waiting = true; this.mg = this.weapons.mgCount; this._point(false); this._mark(up[0].g); for (const m of up) this._go(m, "wait", rnd(1, 5)); }
       if (this.on && near > LOST) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else
-      else for (const m of this.men.slice()) if (!this.on && Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z) > 140) { G.soldiers.remove(m.u); this.men.splice(this.men.indexOf(m), 1); }
+      else for (const m of this.men.slice()) if (!this.on && Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z) > 200) { G.soldiers.remove(m.u); this.men.splice(this.men.indexOf(m), 1); }
     }
     this._fly(dt, st, rock, view);
     this._draw();
   }
-  _away() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.on = false; this._point(false); }
+  _away() { for (const m of this.men) this.game.soldiers.remove(m.u); this.men.length = 0; this.on = this.waiting = false; this._point(false); this._mark(null); }
 
   _draw() {
     const list = this._list || (this._list = []); list.length = 0;
