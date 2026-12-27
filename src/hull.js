@@ -35,7 +35,8 @@ export class Hull {
     return { turret: false, face: l > 3.1 ? 0 : l < -3.1 ? 2 : 1, left: w > 0 };
   }
 
-  // something has hit the tank. kind: rpg, charge, mortar (o.near: m from the hull), sniper. -> strength lost
+  // something has hit the tank. kind: rpg, charge, mortar (o.near: m from the hull), sniper. o.from: {x, z}, the way back to
+  // where it came from (else: the side of the tank p is on). -> strength lost
   hit(kind, p, o = {}) {
     if (this.lost) return 0; const z = this.zone(p), f = z.face; this.count++; this.quiet = 0; let d = 0;
     const out = (part, k = 1) => { const was = this.parts[part]; this.parts[part] = Math.max(was || 0, MEND[part] * k); if (part === "track") this.pull = z.left ? 1 : -1; if (!was) this.game.learn?.say(PARTS[part], 3.2, 3); };
@@ -46,6 +47,7 @@ export class Hull {
     } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
     else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; if (near < 1 && Math.random() < 0.6) out("sight"); else if (near < 4 && Math.random() < 0.2) out("sight", 0.6); }
     else if (kind === "sniper") { d = 0; out("sight"); }
+    const st = this.game.state, w = o.from || { x: p.x - st.pos.x, z: p.z - st.pos.z }; this.game.hitFrom?.show(w.x, w.z, d);
     if (d) this._lose(d * this.ease * (this.floor ? (this.strength < 30 ? 0.45 : this.strength < 60 ? 0.75 : 1) : 1));
     return d;
   }

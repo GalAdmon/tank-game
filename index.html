@@ -245,6 +245,10 @@
     /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
        something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
     body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 160px; }
+    /* where a hit came from, in the gunner's view (src/hitfrom.js; outside it is drawn round the tank): the red of the alert above */
+    #hitFrom { position: fixed; left: 50%; top: 50%; width: min(64vh, 64vw); height: min(64vh, 64vw); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; }
+    #hitFrom svg { width: 100%; height: 100%; overflow: visible; } body.lobby #hitFrom { display: none; }
+    #hitFrom path { opacity: 0; fill: rgba(255,106,61,.42); stroke: rgba(255,106,61,.8); stroke-width: 1; filter: drop-shadow(0 0 3px rgba(255,80,40,.75)); }
     #dial { transition: opacity .15s; } body.alert:not(.touch) #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
