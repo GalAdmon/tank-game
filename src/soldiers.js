@@ -156,6 +156,7 @@ export class Soldiers {
     const mat = (name, tex) => { const m = new StandardMaterial(name, scene); if (tex) m.diffuseTexture = tex; m.emissiveColor = new Color3(0.2, 0.185, 0.155); m.specularColor = new Color3(0.05, 0.048, 0.043); m.specularPower = 18; new LookPlugin(m); return m; };
     const tex = new Texture(pic, scene, false, false); tex.anisotropicFilteringLevel = 2;
     const near = mat("soldier", tex), far = mat("soldierFar"); far.emissiveColor = new Color3(0.27, 0.25, 0.21);
+    this.dress = (m) => new LookPlugin(m); // for whoever draws them in another material (thermal.js)
     this.mats = []; this.sets = []; this.looks = []; this._l = new Float32Array(4);
     this.lods = ["lod0", "lod1", "lod2"].map((k, i) => { const m = this._mesh("soldier-" + k, src[k], MAX); m.material = i ? far : near; this.mats.push(m.bufM); this.sets.push(m.bufS); this.looks.push(m.bufL); return m; });
     const s = new StandardMaterial("soldierShade", scene); // as under the pickup (thief.js)
