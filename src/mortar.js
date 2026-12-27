@@ -8,7 +8,7 @@ import { smokePS, START } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const G = 9.81;
-export const MORTAR_RELOAD = 6; // s: about ten bombs a minute by hand, a real crew's pace
+export const MORTAR_RELOAD = 3; // s: 20 bombs a minute, what a real 60 mm crew keeps up. Too short a gap for an RPG man to finish aiming, so steady fire pins him (Gal 2026-12-27)
 const MIN = 22, MAX = 180; // m. The real one reaches 2,700 m; the dust hides anything past ~200
 const YAW_PX = 0.0042, DIST_PX = 0.011; // how the circle follows the finger: rad per pixel sideways, share of the distance per pixel up or down
 const PAN_AT = 0.45, SIDE = 0.72; // rad off the middle of the screen where the view starts to turn after the circle, and the furthest it goes
@@ -33,6 +33,7 @@ export class Mortar {
     const bomb = [[0, 0.17], [0.016, 0.16], [0.03, 0.11], [0.03, 0.05], [0.014, -0.05], [0.012, -0.12], [0.03, -0.12], [0.03, -0.16], [0, -0.16]].map(([r, y]) => new Vector3(r * 1.7, y * 1.7, 0)); // a bit oversize so it can be seen
     this.bomb = MeshBuilder.CreateLathe("mortarBomb", { shape: bomb, tessellation: 10, sideOrientation: Mesh.DOUBLESIDE }, scene);
     this.bomb.material = mat; this.bomb.isPickable = false; this.bomb.setEnabled(false); this.bomb.rotationQuaternion = new Quaternion();
+    this.bombMeshes = [this.bomb, this.bomb.clone("mortarBomb2")]; // a far bomb flies longer than the reload: two can be in the air
     // where it will land: a ring round the spot, drawn on the screen with the same thin green line as the sights
     // (a ring lying on the sand is seen almost edge-on from the tank and disappears past ~40 m)
     this.svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); this.svg.id = "mortarRing";
@@ -146,8 +147,9 @@ export class Mortar {
       this.weapons._explode(p, true, 0.6);
       for (const t of this.weapons.targets.slice()) t.onBlast?.(p, null, { radius: MORTAR_BLAST, damage: 30 });
     }
-    const b = this.shots[this.shots.length - 1];
-    this.bomb.setEnabled(!!b);
-    if (b) { this.bomb.position.copyFrom(b.p); Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, b.v.normalizeToNew(), this.bomb.rotationQuaternion); }
+    this.bombMeshes.forEach((mesh, i) => {
+      const b = this.shots[i]; mesh.setEnabled(!!b);
+      if (b) { mesh.position.copyFrom(b.p); Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, b.v.normalizeToNew(), mesh.rotationQuaternion); }
+    });
   }
 }
