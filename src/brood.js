@@ -105,6 +105,7 @@ export class Brood {
     this.list = []; this.waves = 0; this.wait = null; this.kills = 0; this.spinSum = 0; this.hullSum = 0; this.prevTurret = null; this.sq = 0;
     const m = this.mesh = buildMesh(scene), mat = new StandardMaterial("broodMat", scene);
     mat.specularColor = new Color3(0.12, 0.11, 0.1); mat.specularPower = 24; mat.backFaceCulling = false; new LegsPlugin(mat);
+    this.dress = (m) => new LegsPlugin(m); // for whoever draws them in another material (thermal.js)
     m.material = mat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true;
     this.mb = new Float32Array(16 * MAX * 2); this.bb = new Float32Array(4 * MAX * 2);
     m.thinInstanceSetBuffer("matrix", this.mb, 16, false); m.thinInstanceSetBuffer("bug", this.bb, 4, false);
