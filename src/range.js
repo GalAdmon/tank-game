@@ -212,6 +212,7 @@ export class FiringRange {
       const all = this._of(st), still = all.filter((t) => !t.hit), next = (still.length ? still : all).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
       this._point(this._tip(next));
       this._cue(st.btn);
+      if (st.btn === "btnMortar") this.game.sight?.toggle(false); // its button is not in the gunner's view
       this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
       this.stage = st; this.next = next; this.here = true;
     }

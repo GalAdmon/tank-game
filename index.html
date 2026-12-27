@@ -298,7 +298,8 @@
     body.sight #aimRing path, body.sight #gunMark path { vector-effect: non-scaling-stroke; stroke-width: 1.3; }
     body.sight #aimRing .lbl { left: 62%; top: 80%; font-size: 17px; }
     body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 80px; }
-    body.touch.sight #hintLine { left: auto; right: calc(50% - 38px); transform: translate(0, 6px); } body.touch.sight #hintLine.on { transform: none; } /* clear of the smoke button */ /* off the sight */
+    /* only the cannon and the machine gun in there: the mortar and the spin would throw the player out of the view (Gal 2026-12-27) */
+    body.sight #btns #btnMortar, body.sight #btns #btnSmoke, body.sight #btns #btnSpin { display: none !important; }
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }

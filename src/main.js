@@ -246,9 +246,11 @@ const fireGun = (again) => { if (!intro.armed) return; if (!weapons.fire() && !a
 const fireSmoke = (again) => { if (!intro.armed) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
   if (e.code === "Space") fireGun(e.repeat);
-  if (e.code === "KeyG") fireSmoke(e.repeat);
-  if (e.code === "KeyR" && !e.repeat) mortar.hold();
-  if (e.code === "KeyQ" && !e.repeat) spin.start();
+  if (!sight.want) { // in the gunner's view only the cannon and the machine gun work, like the buttons there
+    if (e.code === "KeyG") fireSmoke(e.repeat);
+    if (e.code === "KeyR" && !e.repeat) mortar.hold();
+    if (e.code === "KeyQ" && !e.repeat) spin.start();
+  }
   if (e.code === "KeyT" && !e.repeat) trophy.arm();
   if (e.code === "KeyZ" && !e.repeat) sight.toggle();
 });
