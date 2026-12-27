@@ -72,7 +72,7 @@ export class Squad {
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
     this.on = this.waiting = true; this.due = false; this.left = 0; this.count++; this.mg = this.weapons.mgCount;
-    this._mark(g); this.game.learn?.say("דווח על חוליית נ״ט בגזרה. סרקו עם הכוונת לפני שמתקרבים", 5, 3);
+    this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. לסרוק בכוונת", 5, 3);
     return true;
   }
   // roughly where they are: the area, not the men
@@ -81,7 +81,7 @@ export class Squad {
   _open(found) {
     if (!this.waiting) return; this.waiting = false; this._mark(null); const L = this.game.learn; let i = 0;
     for (const m of this.men) if (!m.u.down) { if (!this.game.soldiers.low(m.u)) this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover", (found ? 2.2 : 0.8) + i++ * rnd(0.6, 1.4)); }
-    if (found) { L?.knows?.("squad"); L?.say("גיליתם אותם ראשונים! החולייה נחשפה", 3.2, 3); } else L?.on("squad");
+    if (found) { L?.knows?.("squad"); L?.say("זיהוי! חוליית נ״ט", 3.2, 3); } else L?.on("squad");
     this._point(!found && (this.count === 1 || this.drill));
   }
   // a shell or a bomb has landed
@@ -117,7 +117,7 @@ export class Squad {
   _rescue(st) {
     if (this.evac.jobs.length) return; const far = (o) => Math.hypot(o.u.x - st.pos.x, o.u.z - st.pos.z) > 26, able = this.men.filter((o) => !o.u.down && far(o) && (this.gone ? o.mode === "flee" : o.mode === "cover" && !o.u.rpg)); if (!able.length) return;
     const m = this.men.find((o) => o.u.down && !o.saved && o.fell > (this.gone ? 0.6 : 2) && (o.tries || 0) < 2 && far(o)); if (!m) return;
-    able.sort((a, b) => Math.hypot(a.u.x - m.u.x, a.u.z - m.u.z) - Math.hypot(b.u.x - m.u.x, b.u.z - m.u.z)); if (this.evac.start(m, able)) this.game.learn?.say("הם מפנים פצוע תחת אש", 3, 2);
+    able.sort((a, b) => Math.hypot(a.u.x - m.u.x, a.u.z - m.u.z) - Math.hypot(b.u.x - m.u.x, b.u.z - m.u.z)); this.evac.start(m, able);
   }
   _go(m, mode, left = 0) { m.mode = mode; m.t = 0; m.left = left; }
   _clip(m, want) { // on the way up, on the way down or flinching: let him finish
@@ -154,7 +154,7 @@ export class Squad {
         if (m.left > 0 || safe || dist > REACH || smokeBetween(this.weapons, u, st.pos)) break;
         if (u.rpg && (!u.loaded || this.game.trophy.lock)) break; // one launcher at a time
         S.play(u, "rise", "aim"); this._go(m, "aim");
-        if (u.rpg) { m.left = AIM[this.game.learn?.has("trophy") ? 1 : 0]; this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); this.game.learn?.on("rpg"); } else { m.left = rnd(0.7, 1.6); m.bursts = 1 + (Math.random() * 3 | 0); }
+        if (u.rpg) { m.left = AIM[this.game.learn?.has("trophy") ? 1 : 0]; this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); } else { m.left = rnd(0.7, 1.6); m.bursts = 1 + (Math.random() * 3 | 0); }
         break;
       }
       case "aim": {

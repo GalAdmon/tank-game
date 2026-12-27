@@ -183,7 +183,7 @@ export class Thief {
   _hurt(n, dir) {
     this.hits += n; if (this.hits >= BLOWS) { this.explode(dir); return; }
     if (this.hits >= 9 && !this.glass) { this.glass = true; this.game.sound?.glass?.(this.pos); }
-    if (this.hits >= NERVE) this._run(this.cargo ? null : "הברחתם אותו! התחמושת שלכם");
+    if (this.hits >= NERVE) this._run(this.cargo ? null : "טנדר נמלט");
   }
 
   // the tank goes over whatever is in its way
@@ -213,7 +213,7 @@ export class Thief {
     this.rolls.forEach((w, i) => { const from = Matrix.FromArray(this.wheelBuf, i * 16); w.chunk = free(Vector3.Zero(), new Vector3(0.3, WHEEL * 0.8, WHEEL * 0.8), from, 6 + Math.random() * 9, 6 + Math.random() * 7); });
     this.mat.diffuseColor = new Color3(0.36, 0.32, 0.28); this.mat.emissiveColor = new Color3(0.075, 0.066, 0.056); // scorched
     this._fireball(p, v); this._burn();
-    say(this.game, this.site.robbed ? "פגיעה! התחמושת שגנב התפוצצה איתו" : "פגיעה! התחמושת שלכם");
+    say(this.game, this.site.robbed ? "טנדר הושמד. התחמושת אבדה" : "טנדר הושמד");
   }
   // Unity Labs' pictures of a fuel explosion (CC0), each played once from flash to black smoke
   // (the rows of the file are in reverse order: the engine reads them from the bottom up)
@@ -256,8 +256,8 @@ export class Thief {
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
     if (this.mode === "wreck") { this._wreck(dt); if (d > 340) this.remove(); return; }
     if (this.mode !== "flee") {
-      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לגנוב את התחמושת! הקדימו אותו או ירו בו", 5); }
-      if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("הטנדר בורח! התחמושת שלכם");
+      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לתחמושת. לעצור אותו!", 4); }
+      if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("טנדר נמלט");
     }
     // the driver sees the gun on him: a new course at once
     if (this.v > 3 && this.nerve.feels(dt, this.game, this.pos, 3)) this.weave.cut();
@@ -271,7 +271,7 @@ export class Thief {
       if (this.v < 0.1 && l < 12) { this.mode = "load"; this.left = LOAD_TIME; this.game.sound?.pickupSkid?.(this.pos); }
     } else if (this.mode === "load") {
       this.v = 0; this.dive *= 0.95;
-      if (site.landed && (this.left -= dt) <= 0) { const got = this._take(); this._run(got ? "הטנדר גנב את התחמושת! נשאר רק מעט" : null); }
+      if (site.landed && (this.left -= dt) <= 0) { const got = this._take(); this._run(got ? "תחמושת נבזזה. מלאי חלקי" : null); }
     } else {
       // zigzags while the tank is near; further off, where the dust hides him, he runs straighter
       const k = Math.max(0.5, Math.min(1, (190 - d) / 90)), brake = Math.random() < 0.3; // now and then he stamps on the brake to turn sharper

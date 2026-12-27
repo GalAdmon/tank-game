@@ -92,7 +92,7 @@ export class Supply {
   }
 
   // practice is over: the first drop, close by and in view
-  first(text = "האימון הושלם! תחמושת מוצנחת בדרך. סעו אליה") {
+  first(text = "מטווח הושלם. לנוע לתחמושת") {
     if (this.sent || this.failed) return;
     this.pending = true; this.sent = 1; this.next = { t: 0 }; // sent over the next few frames (update): together with the end of practice it was one long one
     this.game.learn?.say(text, 6, 4);
@@ -101,7 +101,7 @@ export class Supply {
   // collected, or at once when asked for
   again() {
     if (this.failed) return; this.follow = 0; this._send("drop", 80); 
-    this.game.learn?.say("הצנחה נוספת בדרך. סעו אליה", 5, 4);
+    this.game.learn?.say("הצנחה נוספת. לנוע לסימון", 5, 4);
   }
   // a practice scenario starts: nothing lying about from before
   clear() { this._remove(); this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
@@ -227,7 +227,7 @@ export class Supply {
     s.taken = true; this._glow(null); this.quiet = 20;
     if (s.marker) { this.game.markers?.remove(s.marker); s.marker = null; }
     if (s.any) this.game.sound?.rackDone?.(); this.game.hull?.mend(s.kind === "drop" ? 100 : 70); // spare parts and a breather
-    this.game.learn?.say(s.robbed ? "רוקנו לנו את הארגזים. נשאר רק מעט" : s.kind === "drop" ? "התחמושת מלאה והטנק תקין. קדימה" : "מצאתם שאריות תחמושת", 5, 3);
+    this.game.learn?.say(s.robbed ? "תחמושת נבזזה. מלאי חלקי" : s.kind === "drop" ? "תחמושת מלאה. טנק כשיר" : "תחמושת חלקית", 5, 3);
     if (this.pending && s.robbed) this.follow = 5; else this._free(); // only a full load counts
   }
   _free() { if (!this.pending) return; this.pending = false; this.game.supplied?.(); } // the spiders may come now
@@ -260,6 +260,6 @@ export class Supply {
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
     this._send(drop ? "drop" : "loot", drop ? 110 : LATER_AT);
-    this.game.learn?.say(drop ? "תחמושת מוצנחת בדרך. סעו אליה" : "התחמושת אוזלת. חפשו ארגזים שננטשו, ליד הסימון", 5, 2);
+    this.game.learn?.say(drop ? "הצנחת תחמושת. לנוע לסימון" : "תחמושת אוזלת. לנוע לסימון", 5, 2);
   }
 }

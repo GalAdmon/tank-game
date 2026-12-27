@@ -32,22 +32,22 @@ const SPOTS = [
 ];
 const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
 const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
-  { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח: כוונו למרכז הנגמ״ש וירו פגז", keys: "תותח: כוונו למרכז הנגמ״ש ולחצו על העכבר" },
-  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע: החזיקו את הכפתור ורססו את הרכב הישן", keys: "מקלע: החזיקו את הלחצן הימני ורססו את הרכב הישן" },
-  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה: החזיקו, החליקו את העיגול אל העמדה ושחררו", keys: "מרגמה: החזיקו R, הזיזו את העיגול אל העמדה ושחררו" },
+  { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח על הנגמ״ש. אש!" },
+  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע על הרכב. להחזיק", keys: "מקלע על הרכב. להחזיק לחצן ימני" },
+  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה על העמדה. להחזיק, לכוון, לשחרר", keys: "מרגמה על העמדה. להחזיק R, לכוון, לשחרר" },
 ];
 // the first shell is taught in three steps (Gal 2026-12-27): into the gunner's view, the sight onto the target until its red
 // outline says a shot would hit, and only then the fire button
 const SHELL = {
-  sight: { btn: "btnSight", text: "לחצו על כפתור הכוונת כדי להתקרב למטרה", keys: "לחצו Z כדי להתקרב למטרה עם הכוונת" },
-  aim: { btn: null, text: "כוונו למרכז הנגמ״ש עד שיופיע סביבו קו אדום" },
-  fire: { btn: "btnFire", text: "על המטרה! עכשיו ירו פגז", keys: "על המטרה! לחצו על העכבר לירי פגז" },
+  sight: { btn: "btnSight", text: "לעבור לכוונת", keys: "Z: לעבור לכוונת" },
+  aim: { btn: null, text: "לכוון למרכז הנגמ״ש" },
+  fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. קליק: אש!" },
 };
 const TIPS = {
-  mgArmor: "המקלע לא חודר שריון. עברו לתותח",
-  ricochet: "ריקושט! כוונו למרכז הדופן, לא לשוליים",
-  mortarArmor: "המרגמה לא חודרת שריון. עברו לתותח",
-  dugShell: "הסוללה מגינה עליהם. רק מרגמה מגיעה מלמעלה",
+  mgArmor: "מקלע לא חודר. לעבור לתותח",
+  ricochet: "ריקושט. לכוון למרכז הדופן",
+  mortarArmor: "מרגמה לא חודרת. לעבור לתותח",
+  dugShell: "מטרה מאחורי סוללה. לעבור למרגמה",
 };
 
 export class FiringRange {
@@ -204,7 +204,7 @@ export class FiringRange {
       if (this.here || !this.led) {
         this.here = false; this._cue(null);
         this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + RAMP.park) + 1.6, FIRST_RAMP.z + RAMP.park));
-        if (!this.led) { this.led = true; G.learn?.say("עלו על הרמפה שמתחת לחץ", 5, 2); }
+        if (!this.led) { this.led = true; G.learn?.say("לעלות לעמדת ירי", 5, 2); }
       }
       return;
     }
@@ -212,7 +212,7 @@ export class FiringRange {
     const st = STAGES.find((s) => !this._out(s) && (!this._down(s) || !this.fired.has(s.btn))) || STAGES[STAGES.length - 1];
     if (this.stage && this.stage !== st && this.pause === undefined) { // this weapon is done: a moment to enjoy it, with nothing marked
       this.pause = PRAISE; this._cue(null); this._point(null); this.sayT = 0;
-      G.learn?.say("פגיעה! ועכשיו הנשק הבא", PRAISE, 2);
+      G.learn?.say("פגיעה", PRAISE, 2);
     }
     if (this.pause > 0) { this.pause -= dt; return; }
     this.pause = undefined;

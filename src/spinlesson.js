@@ -29,9 +29,9 @@ export class SpinLesson {
     const ended = this.spinning && !spin.active; this.spinning = spin.active;
     if (ended) {
       if (this.rode || [...spin.hit].some((x) => x !== G.spider)) {
-        this._stop(); this.done = true; G.learn?.knows("riders"); this.praise = PRAISE; this._say("מכה! ככה מעיפים אותם מהטנק", PRAISE); return;
+        this._stop(); this.done = true; G.learn?.knows("riders"); this.praise = PRAISE; this._say("פגיעה", PRAISE); return;
       }
-      this._say("מוקדם מדי. חכו שהם יגיעו אל הטנק", 3.5); this.sayT = 4;
+      this._say("מוקדם. להמתין לטווח מגע", 3.5); this.sayT = 4;
     }
 
     const far = (x) => Math.hypot(x.p.x - state.pos.x, x.p.z - state.pos.z);
@@ -47,7 +47,7 @@ export class SpinLesson {
     if ((this.sayT -= dt) > 0 || spin.active) return;
     this.sayT = AGAIN;
     const touch = document.body.classList.contains("touch");
-    if (near) this._say(touch ? "עכשיו! לחצו על כפתור הסיבוב" : "עכשיו! לחצו Q לסיבוב הצריח", 4);
-    else this._say("סיבוב צריח: תנו לעכבישונים להתקרב לטנק", 5);
+    if (near) this._say(touch ? "מכת צריח, עכשיו!" : "Q: מכת צריח, עכשיו!", 4);
+    else this._say("מכת צריח: להמתין לטווח מגע", 5);
   }
 }

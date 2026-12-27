@@ -15,12 +15,12 @@ const HIT = { // strength lost: [front, side, rear] of the hull, then of the tur
   rpg: { hull: [8, 17, 27], turret: [6, 14, 19] }, charge: { hull: [20, 25, 28], turret: [20, 25, 28] },
 };
 const MEND = { track: 11, engine: 16, turret: 7, gun: 14, fire: 6, crew: 15 }; // s until the crew has it going again
-export const PARTS = { track: "נפגע זחל! הטנק זוחל, הצוות מתקן", engine: "המנוע נפגע. אין כוח מלא", turret: "הצריח נפגע ומסתובב לאט", gun: "התותח נפגע. הטעינה איטית", fire: "אש בחלק האחורי! הצוות מכבה", crew: "אנשי צוות נפגעו! הכול נעשה לאט יותר" };
+export const PARTS = { track: "זחל נפגע. בתיקון", engine: "מנוע נפגע", turret: "צידוד נפגע", gun: "תותח נפגע. טעינה איטית", fire: "שריפה בטנק! בכיבוי", crew: "נפגעים בצוות" };
 // The gunner's sight is electronic. Each bullet a sniper puts into it leaves it worse, and it stays so until the tank is
 // repaired (Gal 2026-12-27): 1 = it breaks up and comes back, 2 = noise stays on it, 3 = dead pixels too, hardly of use,
 // 4 = gone, and only the outside view is left (gunsight.js draws it, jam.js breaks up the picture at each hit)
 export const SIGHT_GONE = 4;
-const SIGHT = [null, "צלף פגע בכוונת האלקטרונית", "הכוונת נפגעה שוב, יש בה הפרעות", "הכוונת כמעט מושבתת! חסלו את הצלף", "הכוונת הושבתה. כוונו מהמבט הרגיל עד לתיקון"];
+const SIGHT = [null, "אש צלף! כוונת נפגעה", "כוונת משובשת", "כוונת קורסת. לחסל צלף", "כוונת מושבתת"];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 export class Hull {
@@ -60,7 +60,7 @@ export class Hull {
     const was = this.strength; this.strength = Math.max(0, was - d);
     // the first ambush of all: a crew in its first fight holds on a little longer than it should, but not for ever
     if (this.strength < this.floor && this.saves > 0) { this.strength = Math.min(was, this.floor); if (was <= this.floor + 0.01) this.saves--; }
-    if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("הטנק פגוע קשה! תפסו מחסה או פרסו עשן", 3.6, 4);
+    if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("נזק כבד! לפרוס עשן", 3.6, 4);
     if (this.strength <= 0) this._destroyed();
   }
   _destroyed() {
@@ -75,7 +75,7 @@ export class Hull {
     if (this.lost) { this._place(); return; }
     this.quiet += dt; for (const k of Object.keys(this.parts)) {
       if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * this.ease * dt);
-      if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (k === "track") { this.pull = 0; this.game.learn?.say("הזחל תוקן, אפשר לנוע", 2.2, 2); } }
+      if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (k === "track") { this.pull = 0; this.game.learn?.say("זחל תקין", 2.2, 2); } }
     }
     if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
     this._smoke(this.parts.fire ? "fire" : this.strength < 22 ? "bad" : this.strength < 45 ? "some" : null); this._place();
