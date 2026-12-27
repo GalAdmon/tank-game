@@ -612,6 +612,7 @@ export class CamelSpider {
           const twist = rnd(0.04, 0.09) * side; state.heading += twist; view.yaw += twist;
           rock.v += rnd(-0.6, 0.6);
           if (this.game.weapons) this.game.weapons.shake = Math.max(this.game.weapons.shake || 0, 0.9);
+          this.game.hitFrom?.show(-dirTank.x, -dirTank.z, 10);
           this.game.haptic?.(1); // the phone shakes with the tank (Android: vibration; iPhone: a few ticks)
           this.dust.emitter = tp.add(new Vector3(0, 0.3, 0)); this.dust.manualEmitCount = Math.round(40 * Q.particles);
         }
