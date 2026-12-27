@@ -1,5 +1,6 @@
 // A thin, faint red outline round an enemy while the gun really points at it (Gal 2026-12-26): it says both "this is an
-// enemy" and "a shot fired now would hit it". Range targets, wrecks and the camp never get one.
+// enemy" and "a shot fired now would hit it". Wrecks and the camp never get one, and a range
+// vehicle only while it is the one being taught (Gal 2026-12-27).
 //
 // Seen in other games: World of Tanks outlines the vehicle under the sight (its hull and turret), and War Thunder's outline
 // is red; Gal's own reference is such a game on a phone: one hairline round the tank under the sight, none round the
@@ -12,6 +13,7 @@ import { smokeBetween } from "./spider.js";
 import { canvasSize } from "./canvassize.js";
 
 const STRENGTH = 0.55;  // how strong the line is, 0..1
+const TAUGHT = 0.95;    // and on a range target: the player is told to look for it, and the gunner's screen washes colours out
 const HOLD = 0.25;      // s: it stays on this long after the gun slips off, or it would flicker on something that zigzags
 
 Effect.ShadersStore.foeVertexShader = `
@@ -96,6 +98,7 @@ export class Foe {
       return { meshes: [target.outline(unit)], c: c.set(unit.p.x, unit.p.y + 0.4 * unit.size, unit.p.z), r: 1.8 * unit.size, near: 1.2 * unit.size };
     }
     if (target === G.soldiers && unit) return unit.down || !target.list.includes(unit) ? null : { meshes: [target.outline(unit)], c: c.set(unit.x, unit.y + 0.95, unit.z), r: 1.1, near: 0.8 };
+    if (target === G.range && unit) { const p = target.marks(unit) && unit.pos; return p ? { meshes: [unit.mesh], c: c.copyFrom(p), r: unit.R, near: unit.R * 0.6 } : null; } // the one being taught, during the practice
     return null;
   }
 
@@ -117,7 +120,7 @@ export class Foe {
     if (!this.shown) return;
 
     const list = this.rtt.renderList; list.length = 0;
-    this.mat.setFloat("strength", this.level * STRENGTH);
+    this.mat.setFloat("strength", this.level * (this.target === G.range ? TAUGHT : STRENGTH));
     const engine = this.scene.getEngine(), w = engine.getRenderWidth(), h = engine.getRenderHeight();
     const k = w / (canvasSize(engine.getRenderingCanvas()).w || w); // screen points to drawn pixels, so the line is equally thin on every device
     this.mat.setVector2("px", this._px.set(k / w, k / h));

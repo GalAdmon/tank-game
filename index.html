@@ -265,6 +265,7 @@
     body.touch #btns.teach button.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; } /* the green of the arrow on its target: this button, that target */
     @keyframes cueBtn { from { box-shadow: 0 0 0 1px rgba(125,255,154,.5), 0 0 8px 2px rgba(125,255,154,.35); } to { box-shadow: 0 0 0 2px rgba(125,255,154,.9), 0 0 18px 6px rgba(125,255,154,.6); } }
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
+    body.touch.started #btnSight.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; }
     body.touch #btns.teach button.cue.now { animation-duration: .32s; } /* now is the moment to press it */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
     /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the small spiders */

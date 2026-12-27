@@ -36,6 +36,13 @@ const STAGES = [ // the main gun first, the mortar (the one that has to be learn
   { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע: החזיקו את הכפתור ורססו את הרכב הישן", keys: "מקלע: החזיקו את הלחצן הימני ורססו את הרכב הישן" },
   { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה: החזיקו, החליקו את העיגול אל העמדה ושחררו", keys: "מרגמה: החזיקו R, הזיזו את העיגול אל העמדה ושחררו" },
 ];
+// the first shell is taught in three steps (Gal 2026-12-27): into the gunner's view, the sight onto the target until its red
+// outline says a shot would hit, and only then the fire button
+const SHELL = {
+  sight: { btn: "btnSight", text: "לחצו על כפתור הכוונת כדי להתקרב למטרה", keys: "לחצו Z כדי להתקרב למטרה עם הכוונת" },
+  aim: { btn: null, text: "כוונו למרכז הנגמ״ש עד שיופיע סביבו קו אדום" },
+  fire: { btn: "btnFire", text: "על המטרה! עכשיו ירו פגז", keys: "על המטרה! לחצו על העכבר לירי פגז" },
+};
 const TIPS = {
   mgArmor: "המקלע לא חודר שריון. עברו לתותח",
   ricochet: "ריקושט! כוונו למרכז הדופן, לא לשוליים",
@@ -129,6 +136,7 @@ export class FiringRange {
       const m = this.dug.hitTest(a, b);
       if (m && (!best || Vector3.DistanceSquared(m.p, a) < Vector3.DistanceSquared(best.p, a))) best = m;
     }
+    this._hit = best?.hulk || null; // which one the gun is on, for its outline (foe.js)
     if (best) { this._last = best; return best.p; }
     const p = this.breakables.hitTest(a, b); this._flag = !!p;
     return p;
@@ -211,20 +219,36 @@ export class FiringRange {
     if (this.stage !== st || !this.here) {
       const all = this._of(st), still = all.filter((t) => !t.hit), next = (still.length ? still : all).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
       this._point(this._tip(next));
-      this._cue(st.btn);
+      this._cue(st.btn); this.step = null;
       if (st.btn === "btnMortar") this.game.sight?.toggle(false); // its button is not in the gunner's view
       this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
       this.stage = st; this.next = next; this.here = true;
     }
+    if (st.btn === "btnFire") this._shell();
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(this._line(st), 6, 2);
     if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
   }
   // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
   watched() { return this._all().filter((t) => !t.hit || t === this.next || this.t - (t.hitT ??= this.t) < 3.2); }
-  _line(st) { return document.body.classList.contains("touch") ? st.text : st.keys; }
+  // Which step of the first shell it is. Skipping ahead is fine: a shot that hits ends the lesson from any step, and whoever
+  // has been in the gunner's view once is not sent back into it
+  _shell() {
+    const G = this.game, s = G.sight; if (s.want) this.sighted = true;
+    const on = G.foe?.target === this && (!s.want || s.k > 0.95); // the outline is up, and the camera has arrived
+    if (this._down(this.stage)) { this._cue(null); this._point(null); this.sayT = 0; return; } // it is hit: the next weapon comes in a moment
+    const step = !this.sighted ? "sight" : on ? "fire" : "aim";
+    if (step === this.step) return;
+    const back = this.step === "fire"; if (back) G.learn?.hush(this._line(this.stage)); this.step = step;
+    this._cue(SHELL[step].btn, step === "fire");
+    this._point(step === "fire" ? null : this._tip(this.next)); // the red outline marks it now
+    if (!back && !(step === "fire" && this.t < (this.fireT || 0))) { this.sayT = 0.05; this.again = 14; if (step === "fire") this.fireT = this.t + 8; } // slipping on and off the target does not repeat the lines
+  }
+  // the vehicle being taught gets the red outline an enemy gets while the gun is on it
+  marks(h) { return !this.done && !h.hit && !!this.stage && h.kind === this.stage.kind; }
+  _line(st) { const l = (st.btn === "btnFire" && SHELL[this.step]) || st; return document.body.classList.contains("touch") ? l.text : l.keys || l.text; }
   // the weapon being taught: its button (on a computer, its row in the list of keys) glows, the others dim a little
-  _cue(id) {
-    if (this.cued === id) return; this.cued = id; cue(id);
+  _cue(id, now = false) {
+    if (this.cued === id) return; this.cued = id; cue(id, now);
   }
 
   update(dt, tankPos) {
