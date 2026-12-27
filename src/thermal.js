@@ -12,7 +12,7 @@
 // the walls are drawn into it cold, so they cover what is behind them. gunsight.js lays it over the grey picture. It is
 // drawn only while the thermal sight is on.
 import { Color3, Color4, Constants, MaterialPluginBase, MeshBuilder, RenderTargetTexture, StandardMaterial } from "@babylonjs/core";
-import { smokeSize } from "./spider.js";
+import { smokeSize } from "./smokewind.js";
 
 // ---- how hot, 0..1. The ground itself shows as about 0.3 ----
 const ENGINE = 1, PERSON = 0.74, ROCKET = 1, TUBE = 0.6, SPIDER = 0.4, SMALL_SPIDER = 0.37;
