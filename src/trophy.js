@@ -103,7 +103,7 @@ export class Trophy {
     if (!this.alert) return false;
     const u = this._source(); if (u) this.game.slew?.press(u); // even while the Trophy is loading, or armed already
     if (this.armed || !this.charges) return false;
-    this.armed = true; this.game.learn?.done("rpg"); this.game.sound?.latch?.(0.8); return true;
+    this.armed = true; this.game.sound?.latch?.(0.8); return true;
   }
 
   // will it hit us, and when? null = it will pass by

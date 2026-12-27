@@ -135,7 +135,7 @@ export class Hud {
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
       this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
-      const [t, u] = { lock: ["ננעלו עליכם!", document.body.classList.contains("touch") ? "לחצו: מעיל רוח" : "הקישו T: מעיל רוח"], armed: ["מעיל רוח", "מיירט ומצודד ליורה"], empty: ["ננעלו עליכם!", "נטען. לחצו: צידוד ליורה"] }[al] || ["", ""];
+      const [t, u] = { lock: ["נעילה!", document.body.classList.contains("touch") ? "להפעיל מעיל רוח" : "T: מעיל רוח"], armed: ["מעיל רוח", "מיירט"], empty: ["נעילה!", "לצודד ליורה"] }[al] || ["", ""];
       if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
     }
     if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }
@@ -150,6 +150,6 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור חדש נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }

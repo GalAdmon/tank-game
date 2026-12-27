@@ -121,10 +121,10 @@ export class GunSight {
 
   toggle(on = !this.on) {
     if (on === this.on || (on && !this.game.armed())) return;
-    if (on && this.game.hull.sightGone) { this.game.sound?.dry?.(); this.game.learn?.say("הכוונת מושבתת עד שהטנק יתוקן", 2.6, 3); return; }
+    if (on && this.game.hull.sightGone) { this.game.sound?.dry?.(); this.game.learn?.say("כוונת מושבתת", 2.6, 3); return; }
     this.on = on; this.button.classList.toggle("on", on); this.game.sound?.menu?.();
     if (!on) this._thermal(false); // a mode of this view: it goes out with it
-    if (on && !this.told && !document.body.classList.contains("touch")) { this.told = true; this.game.learn?.say("Z: חזרה למבט מבחוץ", 3.5, 1); }
+    if (on && !this.told && !document.body.classList.contains("touch")) { this.told = true; this.game.learn?.say("Z: יציאה מהכוונת", 3.5, 1); }
   }
 
   // the thermal sight, only in here. Turning it off stays in the gunner's view

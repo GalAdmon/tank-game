@@ -5,14 +5,13 @@
 // A hint is one short line, shown once ever, at the moment it is useful, and never two together.
 const KEY = "tankLearned";
 const HINTS = { // event -> [text, seconds, how urgent]
-  mortar: ["מרגמה: החזיקו את הכפתור, החליקו להזזת העיגול ושחררו", 6.5, 3],
-  squad: ["חוליית RPG! הם מסתתרים מאחורי תלוליות החול", 4, 3],
-  rpg: ["מכוונים עליכם RPG! לחצו על מעיל רוח", 3.2, 4],
-  trophy: [(g) => (g.slew?.on ? "יורט! התותח כבר מכוון ליורה. ירו פגז" : "יורט! לחיצה אחת, ומעיל רוח עושה את השאר"), 4.5, 2],
-  grab: [(g) => (g.spin?.unlocked ? "היא תפסה אתכם! כפתור הסיבוב מכה בה" : "היא תפסה אתכם! סובבו את הצריח כדי להכות בה"), 4, 4], // the button only comes with the brood
-  retreat: ["סעו עליה במלוא המהירות ונגחו בה", 4.5, 1],
-  brood: ["עכבישונים! ירי מקלע מרחוק, דריסה מקרוב", 5, 3],
-  riders: ["הם על הטנק! כפתור הסיבוב מעיף אותם", 5, 4],
+  mortar: ["מרגמה: להחזיק, לכוון, לשחרר", 5, 3],
+  squad: ["היתקלות! חוליית נ״ט", 3.2, 3],
+  trophy: [(g) => (g.slew?.on ? "יורט. על היורה, אש!" : "יורט"), 3, 2],
+  grab: [(g) => (g.spin?.unlocked ? "נתפסנו! מכת צריח" : "נתפסנו! לצודד צריח"), 4, 4], // the button only comes with the brood
+  retreat: ["לנגוח במלוא המהירות", 3.5, 1],
+  brood: ["עכבישונים! מקלע או דריסה", 4, 3],
+  riders: ["אויב על הטנק! מכת צריח", 4, 4],
 };
 
 export class Learn {

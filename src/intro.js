@@ -75,7 +75,7 @@ export class Intro {
       this.shown = on;
       if (!on) { this._clear(); return; }
       this._shade("soft"); document.body.classList.add("showAim"); this.hand.classList.add("on"); this.t0 = this.t;
-      this._say(this.touch ? "החליקו אצבע על המסך כדי להזיז את הכוונת" : "לחצו על המסך והזיזו את העכבר כדי להזיז את הכוונת");
+      this._say(this.touch ? "החלקה: צידוד" : "קליק והזזת עכבר: צידוד");
     }
     if (!on) return;
     const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.5, t - STREAK)) * REACH, len = Math.abs(x - from);
@@ -97,6 +97,6 @@ export class Intro {
     if (this.t < MARK_FIRST || this.dark) return;
     this.dark = true;
     this._shade("deep", document.getElementById(this.touch ? "joy" : "hud"));
-    this._say(this.touch ? "גררו את העיגול וסעו לנקודה א: המטווח" : "סעו עם W A S D לנקודה א: המטווח");
+    this._say(this.touch ? "לנוע לנקודה א׳" : "W A S D: לנוע לנקודה א׳");
   }
 }
