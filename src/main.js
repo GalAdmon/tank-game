@@ -48,6 +48,7 @@ import { DriveMarks } from "./drivemarks.js";
 import { HitFrom } from "./hitfrom.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
+import { Jam } from "./jam.js";
 import { canvasSize } from "./canvassize.js";
 import { trained, setTrained } from "./progress.js";
 
@@ -560,7 +561,7 @@ scene.onBeforeRenderObservable.add(() => {
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed && !hull.lost);
   spider.update(dt, tank, state, view, rock);
-  hull.update(dt); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
+  hull.update(dt); jam.update(dt, lobby); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
   // the turret spin comes with the other weapons, on leaving the compound: Gal gave it a fixed place on the screen (2026-12-27)
@@ -584,7 +585,7 @@ scene.onBeforeRenderObservable.add(() => {
   hud.update({
     view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
-    hull, range: want && !want.far && !hull.blind ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    hull, range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
     aimAngles: { view: { yaw: view.yaw, pitch: view.elev * 2 }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
@@ -592,6 +593,7 @@ scene.onBeforeRenderObservable.add(() => {
 });
 
 const hud = new Hud();
+const jam = (G.jam = new Jam(scene, camera, G)); // the picture breaks up when a sniper hits
 { const b = document.getElementById("trophyAlert"); b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trophy.arm(); }); }
 // recompute the turret and gun matrices now (the parents first), so a trial aim can be measured
 const gunChain = []; for (let n = tank.gun; n && n !== tank.root; n = n.parent) gunChain.unshift(n);
@@ -620,7 +622,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
-  slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); soldierDrill.stop();
+  slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;
