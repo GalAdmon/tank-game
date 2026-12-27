@@ -5,7 +5,7 @@
 //
 // Light enough for a phone: all of them are instances of one mesh (one draw call), and the legs are moved by the
 // graphics chip (a small addition to the material), not by bones.
-import { Vector3, Color3, Color4, Matrix, Quaternion, Mesh, VertexData, StandardMaterial, MaterialPluginBase, MeshBuilder, DynamicTexture, ParticleSystem, Ray } from "@babylonjs/core";
+import { Vector3, Color3, Color4, Matrix, Quaternion, Mesh, VertexData, StandardMaterial, MaterialPluginBase, MeshBuilder, DynamicTexture, ParticleSystem, Ray } from "./babylon.js";
 import { inYard, inCompound, YARD } from "./berms.js";
 import { smokeBetween } from "./spider.js";
 import { Q } from "./quality.js";

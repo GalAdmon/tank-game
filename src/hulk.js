@@ -5,7 +5,7 @@
 //    clear from the firing ramps (Gal 2026-12-25). Dust, no fire and no explosion: the hulk was stripped long ago. A shell near the edge, or at a shallow angle, skids off. Machine-gun rounds only ring and spark.
 //  soft (a scrapped car): a shell goes in one side and out of the other and flies on, the car is thrown a few metres and
 //    bonnet, doors and bumpers go up in the air. No fire, no explosion. A machine-gun burst riddles it.
-import { Matrix, Vector3, Quaternion } from "@babylonjs/core";
+import { Matrix, Vector3, Quaternion } from "./babylon.js";
 import { Posed, Chunk, Patch } from "./debris.js";
 import { breach } from "./breach.js";
 

@@ -6,7 +6,7 @@
 //
 // How it works: a simplified copy of the tank (hull, turret, gun, in one flat colour) is drawn into a separate picture,
 // and the edge of that shape is painted on the screen after the smoke. Nothing extra is drawn while the tank is in view.
-import { Constants, Matrix, Mesh, ParticleSystem, RenderTargetTexture, ShaderMaterial, Effect, Vector2, Vector3, Vector4, VertexBuffer, VertexData, Color4 } from "@babylonjs/core";
+import { Constants, Matrix, Mesh, ParticleSystem, RenderTargetTexture, ShaderMaterial, Effect, Vector2, Vector3, Vector4, VertexBuffer, VertexData, Color4 } from "./babylon.js";
 import { canvasSize } from "./canvassize.js";
 
 const GRID = 0.05;                 // m: details smaller than this are left out of the simplified copy

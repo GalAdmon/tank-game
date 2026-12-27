@@ -3,7 +3,7 @@
 // in front stops anything fired flat. A mortar bomb drops in from above: the figures are thrown into the air with a
 // column of sand and dust, the poles go over and the net is ripped loose and comes down over the hole.
 // Everything here is one mesh with one drawn texture: one draw call for both positions.
-import { Mesh, VertexData, Vector3, StandardMaterial, DynamicTexture, Texture, Color3, Matrix } from "@babylonjs/core";
+import { Mesh, VertexData, Vector3, StandardMaterial, DynamicTexture, Texture, Color3, Matrix } from "./babylon.js";
 import { DUGOUTS, DUG } from "./berms.js";
 import { Posed, Chunk, Patch } from "./debris.js";
 

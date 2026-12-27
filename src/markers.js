@@ -6,7 +6,7 @@
 //   __game.markers.add("א", x, z)   ->  id      __game.markers.remove(id)
 // It is an overlay, not a thing in the world: always the same size. It hides while the tank is inside the
 // objective's area (radius, default 80 m: by then the objective itself is big enough to see on a phone) and shows again if the tank leaves; remove() ends it for good.
-import { Vector3, Matrix } from "@babylonjs/core";
+import { Vector3, Matrix } from "./babylon.js";
 import { ICONS } from "./icons.js";
 import { canvasSize } from "./canvassize.js";
 

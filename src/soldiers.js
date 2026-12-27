@@ -9,10 +9,11 @@
 //    a small picture that the graphics chip reads (a "baked vertex animation"). A soldier costs one number per frame: which moment
 //  - close by the full model, further off lighter ones without a picture, in plain, bolder colours and with a taller headband
 // The model is built offline: see model-tools/soldier/.
-import { SceneLoader, Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Quaternion, Skeleton, Bone, BakedVertexAnimationManager, MaterialPluginBase, Constants } from "@babylonjs/core";
+import { Mesh, VertexData, VertexBuffer, StandardMaterial, Texture, RawTexture, Color3, Matrix, Vector3, Quaternion, Skeleton, Bone, BakedVertexAnimationManager, MaterialPluginBase, Constants } from "./babylon.js";
 import { sunDirection } from "./lighting.js";
-import glb from "./assets/soldier.glb?inline";
-import pic from "./assets/soldier.webp?inline";
+import { openModel } from "./files.js";
+import glb from "./assets/soldier.glb?url";
+import pic from "./assets/soldier.webp?url";
 
 const MAX = 32;                 // how many can be on the field together
 const FAR = [26, 62];           // m from the camera: up to here the full model, up to here the middle one
@@ -149,7 +150,7 @@ export class Soldiers {
 
   // ---------- made once, while the game loads
   async _load() {
-    const scene = this.scene, res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + glb.split(",")[1], scene, null, ".glb");
+    const scene = this.scene, res = await openModel(glb, scene);
     const src = {}; for (const m of res.meshes) if (m.getTotalVertices()) src[m.name.slice(0, 4)] = m;
     this._bake(res, src.lod0);
     const sun = this.sun = sunDirection();

@@ -3,7 +3,7 @@
 // the flat-shooting main gun can't.
 // Hold the button: the gun's sight gives way to a circle on the sand, tied to the tank by the arc the bomb will fly.
 // Slide the finger: the circle moves. Let go: it fires (Gal 2026-12-23).
-import { Vector3, Color3, Color4, MeshBuilder, Mesh, PBRMaterial, TransformNode, Quaternion, ParticleSystem } from "@babylonjs/core";
+import { Vector3, Color3, Color4, MeshBuilder, Mesh, PBRMaterial, TransformNode, Quaternion, ParticleSystem } from "./babylon.js";
 import { smokePS, START } from "./weapons.js";
 import { Q } from "./quality.js";
 

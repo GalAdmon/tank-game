@@ -2,7 +2,7 @@
 // - Ramming: drive into the giant spider fast enough and it is hurt, shoved back and stunned; the tank loses speed.
 // - Barrel: a turret swing knocks its head aside and breaks its grip, knocks over flags and range targets, and
 //   throws off anything climbing on the turret (brood.js).
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 
 const RAM_MIN = 5; // m/s (18 km/h)
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

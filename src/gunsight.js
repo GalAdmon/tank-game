@@ -10,7 +10,7 @@
 // The world is drawn as always, and then once more as a picture on a screen: bent a little like a wide panoramic lens, with
 // a fine pixel grid, a trace of colour fringing and noise, a slow refresh band, and slightly darker square-cornered edges.
 // The camera sits on the line of the gun itself: what the player sees in the middle is what a shell can reach.
-import { Constants, Effect, PostProcess, Texture, Vector3 } from "@babylonjs/core";
+import { Constants, Effect, PostProcess, Texture, Vector3 } from "./babylon.js";
 import { ICONS } from "./icons.js";
 import { canvasSize } from "./canvassize.js";
 import { Thermal } from "./thermal.js";

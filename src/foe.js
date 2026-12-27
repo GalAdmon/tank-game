@@ -8,7 +8,7 @@
 //
 // Works like the halo round the hidden tank (halo.js): the enemy's shape is drawn in one flat colour into a separate
 // picture, and the edge of that shape is painted on the screen. Nothing is drawn while the gun points at no enemy.
-import { Constants, Mesh, RenderTargetTexture, ShaderMaterial, StandardMaterial, Effect, Vector2, Vector3, Vector4, VertexData, Color3, Color4 } from "@babylonjs/core";
+import { Constants, Mesh, RenderTargetTexture, ShaderMaterial, StandardMaterial, Effect, Vector2, Vector3, Vector4, VertexData, Color3, Color4 } from "./babylon.js";
 import { smokeBetween } from "./spider.js";
 import { canvasSize } from "./canvassize.js";
 

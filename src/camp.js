@@ -3,7 +3,7 @@
 // (olive A-frame "סיירים" tent with front pole and guy lines; a feather banner on a pole; the corps flag).
 // Once the tank has driven far enough that the dust has swallowed them, they are removed for good,
 // so the endless desert stays endless.
-import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "@babylonjs/core";
+import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "./babylon.js";
 import { sunDirection } from "./lighting.js";
 import { Magnan } from "./magnan.js";
 import { buildTower, TOWER_BREAK, TOWER_FOOT, TOWER_TOP, TOWER_H } from "./tower.js";

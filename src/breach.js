@@ -4,7 +4,7 @@
 // off, the cut edge shows the thickness of the plate, and tongues of torn metal are bent in (way in) or out (way out).
 // The new corners go into room kept free behind the vehicle's body (vehicles.js), so it stays one draw call.
 // Modelled on the real thing: an M113 used as a range target (DVIDS 1166528-1166530).
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 
 export const ROOM = 6600; // spare corners per vehicle, enough for three shells or so
 const N = 15, TORN = { x: 1826 / 2048, y: 108 / 1024, w: 200 / 2048, h: 140 / 1024 }; // where wreck-m113.webp keeps burnt paint (upper half) and torn metal (lower)

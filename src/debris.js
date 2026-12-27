@@ -1,7 +1,7 @@
 // Loose things that get thrown about on the range: cardboard figures, car doors and bonnets, a torn-off net.
 // Each prop stays inside one merged mesh (draw calls are tight on a phone); moving a piece rewrites only its own
 // vertices, and only while it moves.
-import { Matrix, Vector3, Quaternion } from "@babylonjs/core";
+import { Matrix, Vector3, Quaternion } from "./babylon.js";
 
 const G = 9.81;
 

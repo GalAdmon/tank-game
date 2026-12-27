@@ -5,13 +5,13 @@
 //
 // Drawn as three meshes and one shadow. A wall falls to a shell or to the tank driving into it: then its part of the mesh is
 // pressed down to a stump and a heap of rubble comes up in its place.
-import { Mesh, VertexData, StandardMaterial, Texture, DynamicTexture, Color3, Vector3, Matrix, Quaternion } from "@babylonjs/core";
+import { Mesh, VertexData, StandardMaterial, Texture, DynamicTexture, Color3, Vector3, Matrix, Quaternion } from "./babylon.js";
 import { land, setLand, clearLand, toWorld, toLocal, landArea, landHump, wadi, DUG_HEAPS, BOX, ROAD, roadU } from "./ambushland.js";
 import { forgetMounds } from "./mounds.js";
 import { Posed } from "./debris.js";
 import { sunDirection } from "./lighting.js";
 import { open } from "./vehicles.js";
-import wallPic from "./assets/ruin-wall.webp?inline";
+import wallPic from "./assets/ruin-wall.webp?url";
 
 const CELL = 2, STEP = 1.5;           // m: the ground's grid, and the grid men find their way on
 const NU = Math.ceil((BOX.u * 2) / STEP), NV = Math.ceil((BOX.v1 - BOX.v0) / STEP);

@@ -3,7 +3,7 @@
 // green of the gun sight, a little see-through, no dust film and no shadow. Real dust and smoke still pass in front of it.
 // Each track goes by its own speed, so when the tank turns on the spot one trail runs forward and the other back.
 // The camera sits behind the tank and sees almost no sand behind it, so a backward trail runs along the side of the hull.
-import { Constants, Effect, Mesh, ShaderMaterial, VertexBuffer, VertexData } from "@babylonjs/core";
+import { Constants, Effect, Mesh, ShaderMaterial, VertexBuffer, VertexData } from "./babylon.js";
 
 const SIDE = 1.52, HALF = 0.46;     // m: middle of a track from the middle of the hull, and half the width of a chevron
 const FRONT = 4.3;                  // m from the middle of the hull to where the forward trail starts

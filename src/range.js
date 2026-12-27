@@ -9,7 +9,7 @@
 // weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
 import { cue } from "./cue.js";
-import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "@babylonjs/core";
+import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "./babylon.js";
 import { rampHeight, RAMP_BOUNDS, RAMPS, RAMP, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
 import { sunDirection } from "./lighting.js";

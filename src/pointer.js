@@ -2,7 +2,7 @@
 // particular thing: a firing ramp, then the target to shoot at. When that thing is out of the picture the arrow waits at
 // the edge of the screen and points the way to turn. One arrow, one thing at a time.
 import { canvasSize } from "./canvassize.js";
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 
 export class Pointer {
   constructor(camera, toScreen) {

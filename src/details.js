@@ -6,7 +6,7 @@
 import {
   Vector3, Color3, Color4, Quaternion, Matrix, Axis, MeshBuilder, StandardMaterial, PBRMaterial,
   DynamicTexture, Texture, TransformNode, VertexBuffer, Ray, Mesh,
-} from "@babylonjs/core";
+} from "./babylon.js";
 
 // The Sinai grey paint itself is already in the model's pictures (model-tools/tank-lite.mjs).
 // ---------------------------------------------------------------- small helpers

@@ -1,7 +1,6 @@
 // Work saved on the processor in every frame, without a visible change. On a phone it is the processor that runs out first:
 // a slowed-down test phone needed about 27 ms a frame, when 60 pictures a second leave 16.
-import { ThinParticleSystem } from "@babylonjs/core/Particles/thinParticleSystem.js";
-import { ParticleSystem } from "@babylonjs/core";
+import { ParticleSystem, ThinParticleSystem } from "./babylon.js";
 
 // ---- smoke and dust move on in every second frame only, half of the clouds in each
 // A puff is large, soft and slow, so nobody can tell 30 steps a second from 60, and the camera still sees it in its right place in

@@ -2,23 +2,24 @@
 // paint faded and rusted through, poodra lying on everything that faces up. The files hold one mesh per part ("body"
 // first, then bonnet, doors, boot, wheels; on the APC hatches, ramp, wheels, lengths of track, and an inside), nose toward +Z, standing on y = 0; here they are set down on the sand and
 // joined into one mesh per vehicle, so a vehicle is one draw call and hulk.js can still throw its parts about.
-import { SceneLoader, Texture, Mesh, VertexData, StandardMaterial, Color3, Matrix, Vector3, VertexBuffer } from "@babylonjs/core";
+import { Texture, Mesh, VertexData, StandardMaterial, Color3, Matrix, Vector3, VertexBuffer } from "./babylon.js";
 import { ROOM } from "./breach.js";
-import m113Url from "./assets/wreck-m113.glb?inline";
-import sedanUrl from "./assets/wreck-sedan.glb?inline";
-import unoUrl from "./assets/wreck-uno.glb?inline";
-import m113Pic from "./assets/wreck-m113.webp?inline";
-import sedanPic from "./assets/wreck-sedan.webp?inline";
-import unoPic from "./assets/wreck-uno.webp?inline";
-import pickupUrl from "./assets/pickup.glb?inline";
-import pickupPic from "./assets/pickup.webp?inline";
-import ambushUrl from "./assets/ambush-props.glb?inline";
-import ambushPic from "./assets/ambush-props.webp?inline";
+import { openModel } from "./files.js";
+import m113Url from "./assets/wreck-m113.glb?url";
+import sedanUrl from "./assets/wreck-sedan.glb?url";
+import unoUrl from "./assets/wreck-uno.glb?url";
+import m113Pic from "./assets/wreck-m113.webp?url";
+import sedanPic from "./assets/wreck-sedan.webp?url";
+import unoPic from "./assets/wreck-uno.webp?url";
+import pickupUrl from "./assets/pickup.glb?url";
+import pickupPic from "./assets/pickup.webp?url";
+import ambushUrl from "./assets/ambush-props.glb?url";
+import ambushPic from "./assets/ambush-props.webp?url";
 
 const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic], ambush: [ambushUrl, ambushPic] };
 
 export async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
-  const res = await SceneLoader.ImportMeshAsync("", "", "data:model/gltf-binary;base64," + MODELS[name][0].split(",")[1], scene, null, ".glb");
+  const res = await openModel(MODELS[name][0], scene);
   const parts = [], v = new Vector3();
   for (const m of res.meshes) {
     if (!m.getTotalVertices()) continue;

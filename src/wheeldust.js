@@ -2,7 +2,7 @@
 // From photos of trucks driving in the desert (DVIDS 7368893, 8415967): powder sprays low from every wheel, closes into one
 // soft wall right behind the car, and that wall widens, rises and hangs long after the car has gone. From far away the
 // wall is seen before the car is. Hard braking, setting off and sharp turns throw up much more.
-import { ParticleSystem, Vector3, Color3, Color4, DynamicTexture, StandardMaterial } from "@babylonjs/core";
+import { ParticleSystem, Vector3, Color3, Color4, DynamicTexture, StandardMaterial } from "./babylon.js";
 import { TrackMarks, softPuffTexture } from "./effects.js";
 import { smokePS } from "./weapons.js";
 import { Q } from "./quality.js";

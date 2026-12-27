@@ -1,79 +1,83 @@
-import engineRecUrl from "./assets/tank-engine.mp3?inline";
-import cannonRecUrl from "./assets/cannon-shot.mp3?inline"; // Gal's Epidemic Sound cannon shot
-import startRecUrl from "./assets/engine-start.mp3?inline"; // Gal's Epidemic Sound engine start
+import engineRecUrl from "./assets/tank-engine.mp3?url";
+import cannonRecUrl from "./assets/cannon-shot.mp3?url"; // Gal's Epidemic Sound cannon shot
+import startRecUrl from "./assets/engine-start.mp3?url"; // Gal's Epidemic Sound engine start
 // PROTOTYPE ONLY (Gal 19.12): cut from YouTube videos under the standard YouTube licence. Must be licensed or
 // replaced before the game is shared. Listed in src/credits.js and the project journal.
-import reloadRecUrl from "./assets/cannon-reload.mp3?inline";
-import mgRecUrl from "./assets/mg-shot.mp3?inline";
-import tracksRecUrl from "./assets/tank-tracks.mp3?inline";
-import turretRecUrl from "./assets/tank-turret.mp3?inline";
-import bendRecUrl from "./assets/tower-bend.mp3?inline"; // Gal's freesound "Bending Metal" (NachtmahrTV, CC0): steel structure collapsing
-import sandRecUrl from "./assets/sand-hit.mp3?inline"; // Gal's Pixabay "sand walk" (freesound_community): small things hitting the sand
-import metalRecUrl from "./assets/metal-hit.mp3?inline"; // Gal's Pixabay "bullet metal impact" (dragon-studio): MG rounds ringing off a range target
-import chainRecUrl from "./assets/tank-chains.mp3?inline"; // Gal's heavy chain rattle (freesound, lepainmaudit), trimmed and evened out
-import spiderDeathUrl from "./assets/spider-death.mp3?inline"; // Gal's Pixabay spider death (Yodguard)
-import spiderHurtUrl from "./assets/spider-hurt.mp3?inline"; // Gal's Pixabay giant insect monster (Yodguard), when hit
-import spiderBiteUrl from "./assets/spider-bite.mp3?inline"; // Gal's Pixabay swing whoosh metal hit (floraphonic), spider striking the tank
+import reloadRecUrl from "./assets/cannon-reload.mp3?url";
+import mgRecUrl from "./assets/mg-shot.mp3?url";
+import tracksRecUrl from "./assets/tank-tracks.mp3?url";
+import turretRecUrl from "./assets/tank-turret.mp3?url";
+import bendRecUrl from "./assets/tower-bend.mp3?url"; // Gal's freesound "Bending Metal" (NachtmahrTV, CC0): steel structure collapsing
+import sandRecUrl from "./assets/sand-hit.mp3?url"; // Gal's Pixabay "sand walk" (freesound_community): small things hitting the sand
+import metalRecUrl from "./assets/metal-hit.mp3?url"; // Gal's Pixabay "bullet metal impact" (dragon-studio): MG rounds ringing off a range target
+import chainRecUrl from "./assets/tank-chains.mp3?url"; // Gal's heavy chain rattle (freesound, lepainmaudit), trimmed and evened out
+import spiderDeathUrl from "./assets/spider-death.mp3?url"; // Gal's Pixabay spider death (Yodguard)
+import spiderHurtUrl from "./assets/spider-hurt.mp3?url"; // Gal's Pixabay giant insect monster (Yodguard), when hit
+import spiderBiteUrl from "./assets/spider-bite.mp3?url"; // Gal's Pixabay swing whoosh metal hit (floraphonic), spider striking the tank
 // Abilities (23.12): from the SFX Kit by Wyzowl (CC0), trimmed
-import ramRecUrl from "./assets/ram-hit.mp3?inline";
-import thumpRecUrl from "./assets/mortar-thump.mp3?inline";
-import mortar1Url from "./assets/mortar-shot-1.mp3?inline"; // Gal's Pixabay mortar shots (24.12): four real shots from one recording
-import mortar2Url from "./assets/mortar-shot-2.mp3?inline";
-import mortar3Url from "./assets/mortar-shot-3.mp3?inline";
-import mortar4Url from "./assets/mortar-shot-4.mp3?inline";
-import boomRecUrl from "./assets/trophy-boom.mp3?inline";
-import latchRecUrl from "./assets/mortar-latch.mp3?inline";
-import launcherRecUrl from "./assets/launcher-turn.mp3?inline";
-import swingRecUrl from "./assets/barrel-swing.mp3?inline";
-import punchRecUrl from "./assets/barrel-punch.mp3?inline"; // Gal's Pixabay punch (Universfield, 24.12): the barrel hitting flesh
-import spinRecUrl from "./assets/spin-whoosh.mp3?inline"; // turret spin: rush of air
-import whirrRecUrl from "./assets/spin-whirr.mp3?inline"; // turret spin: whirring up and down
-import lockRecUrl from "./assets/lock-buzz.mp3?inline"; // two short low buzzes: something has locked on
+import ramRecUrl from "./assets/ram-hit.mp3?url";
+import thumpRecUrl from "./assets/mortar-thump.mp3?url";
+import mortar1Url from "./assets/mortar-shot-1.mp3?url"; // Gal's Pixabay mortar shots (24.12): four real shots from one recording
+import mortar2Url from "./assets/mortar-shot-2.mp3?url";
+import mortar3Url from "./assets/mortar-shot-3.mp3?url";
+import mortar4Url from "./assets/mortar-shot-4.mp3?url";
+import boomRecUrl from "./assets/trophy-boom.mp3?url";
+import latchRecUrl from "./assets/mortar-latch.mp3?url";
+import launcherRecUrl from "./assets/launcher-turn.mp3?url";
+import swingRecUrl from "./assets/barrel-swing.mp3?url";
+import punchRecUrl from "./assets/barrel-punch.mp3?url"; // Gal's Pixabay punch (Universfield, 24.12): the barrel hitting flesh
+import spinRecUrl from "./assets/spin-whoosh.mp3?url"; // turret spin: rush of air
+import whirrRecUrl from "./assets/spin-whirr.mp3?url"; // turret spin: whirring up and down
+import lockRecUrl from "./assets/lock-buzz.mp3?url"; // two short low buzzes: something has locked on
 // Target range (24.12): Freesound recordings (all CC0, see credits.js) and earshot sounds by Leon Lin (MIT, made from CC0 recordings), trimmed
-import pierceRecUrl from "./assets/armor-pierce.mp3?inline"; // shell going into an APC
-import ringRecUrl from "./assets/armor-ring.mp3?inline"; // the whole hull ringing after it
-import carHitUrl from "./assets/car-hit.mp3?inline"; // tin caving in
-import scrapRecUrl from "./assets/scrap-drop.mp3?inline"; // a door or bonnet coming down
-import glassRecUrl from "./assets/car-glass.mp3?inline";
-import ricFarUrl from "./assets/ricochet-far.mp3?inline"; // real ricochets, whining away
-import ricNearUrl from "./assets/ricochet-near.mp3?inline";
-import hoodRecUrl from "./assets/hood-hit.mp3?inline"; // a knock on a car bonnet
-import netRecUrl from "./assets/net-tear.mp3?inline";
-import cardHitUrl from "./assets/cardboard-hit.mp3?inline";
-import cardTearUrl from "./assets/cardboard-tear.mp3?inline";
+import pierceRecUrl from "./assets/armor-pierce.mp3?url"; // shell going into an APC
+import ringRecUrl from "./assets/armor-ring.mp3?url"; // the whole hull ringing after it
+import carHitUrl from "./assets/car-hit.mp3?url"; // tin caving in
+import scrapRecUrl from "./assets/scrap-drop.mp3?url"; // a door or bonnet coming down
+import glassRecUrl from "./assets/car-glass.mp3?url";
+import ricFarUrl from "./assets/ricochet-far.mp3?url"; // real ricochets, whining away
+import ricNearUrl from "./assets/ricochet-near.mp3?url";
+import hoodRecUrl from "./assets/hood-hit.mp3?url"; // a knock on a car bonnet
+import netRecUrl from "./assets/net-tear.mp3?url";
+import cardHitUrl from "./assets/cardboard-hit.mp3?url";
+import cardTearUrl from "./assets/cardboard-tear.mp3?url";
 // 24.12, filling the gaps: from earshot by Leon Lin (MIT, made from CC0 recordings) and the SFX Kit by Wyzowl (CC0)
-import windupRecUrl from "./assets/gun-windup.mp3?inline";
-import dryRecUrl from "./assets/dry-click.mp3?inline";
-import rackRecUrl from "./assets/rack-refill.mp3?inline";
-import breechRecUrl from "./assets/breech-shut.mp3?inline";
-import sizzleRecUrl from "./assets/barrel-sizzle.mp3?inline";
-import boltRecUrl from "./assets/bolt-click.mp3?inline";
-import blastRecUrl from "./assets/mortar-blast.mp3?inline"; // Gal's Pixabay explosion (Universfield, 24.12)
-import fallRecUrl from "./assets/mortar-fall.mp3?inline"; // Gal's Pixabay incoming mortar (24.12)
-import burnRecUrl from "./assets/smoke-burn.mp3?inline";
-import woodRecUrl from "./assets/wood-snap.mp3?inline";
-import canvasRecUrl from "./assets/canvas-tear.mp3?inline";
-import clangRecUrl from "./assets/pole-clang.mp3?inline";
-import quakeRecUrl from "./assets/sand-quake.mp3?inline";
+import windupRecUrl from "./assets/gun-windup.mp3?url";
+import dryRecUrl from "./assets/dry-click.mp3?url";
+import rackRecUrl from "./assets/rack-refill.mp3?url";
+import breechRecUrl from "./assets/breech-shut.mp3?url";
+import sizzleRecUrl from "./assets/barrel-sizzle.mp3?url";
+import boltRecUrl from "./assets/bolt-click.mp3?url";
+import blastRecUrl from "./assets/mortar-blast.mp3?url"; // Gal's Pixabay explosion (Universfield, 24.12)
+import fallRecUrl from "./assets/mortar-fall.mp3?url"; // Gal's Pixabay incoming mortar (24.12)
+import burnRecUrl from "./assets/smoke-burn.mp3?url";
+import woodRecUrl from "./assets/wood-snap.mp3?url";
+import canvasRecUrl from "./assets/canvas-tear.mp3?url";
+import clangRecUrl from "./assets/pole-clang.mp3?url";
+import quakeRecUrl from "./assets/sand-quake.mp3?url";
 import lobbySongUrl from "./assets/lobby-song.mp3?url"; // Gal's song, through audio-tools/radio-song.sh. A file of its own, so the game itself loads no slower
-import menuRecUrl from "./assets/menu-click.mp3?inline";
-import ammoBoxUrl from "./assets/ammo-box.mp3?inline"; // a full steel ammunition box set down
-import ammoRattleUrl from "./assets/ammo-rattle.mp3?inline"; // rounds rattling in their box
+import menuRecUrl from "./assets/menu-click.mp3?url";
+import ammoBoxUrl from "./assets/ammo-box.mp3?url"; // a full steel ammunition box set down
+import ammoRattleUrl from "./assets/ammo-rattle.mp3?url"; // rounds rattling in their box
 // The ammunition thief's pickup (25.12): Freesound recordings, all CC0, trimmed. The first two are a real Hilux
-import pickupEngineUrl from "./assets/pickup-engine.mp3?inline";
-import pickupRoadUrl from "./assets/pickup-road.mp3?inline";
-import rpgShotUrl from "./assets/rpg-shot.mp3?inline"; // a real RPG launcher
-import rpgRushUrl from "./assets/rpg-rush.mp3?inline"; // the rocket motor
+import pickupEngineUrl from "./assets/pickup-engine.mp3?url";
+import pickupRoadUrl from "./assets/pickup-road.mp3?url";
+import rpgShotUrl from "./assets/rpg-shot.mp3?url"; // a real RPG launcher
+import rpgRushUrl from "./assets/rpg-rush.mp3?url"; // the rocket motor
 // The anti-tank ambush (27.12): Freesound, all CC0
-import whistleUrl from "./assets/whistle.mp3?inline"; // the commander's whistle
-import sniperShotUrl from "./assets/sniper-shot.mp3?inline";
-import sideChargeUrl from "./assets/side-charge.mp3?inline"; // the charge at the roadside, with the debris coming down
-import wallFallUrl from "./assets/wall-fall.mp3?inline";
-import tankLostUrl from "./assets/tank-lost.mp3?inline";
-import pickupEscapeUrl from "./assets/pickup-escape.mp3?inline"; // flooring it
-import pickupSkidUrl from "./assets/pickup-skid.mp3?inline";
-import fuelBlastUrl from "./assets/fuel-blast.mp3?inline"; // the fuel going up
-import spiderRecUrl from "./assets/spider-attack.mp3?inline"; // Gal's Pixabay spider attack (Yodguard)
+import whistleUrl from "./assets/whistle.mp3?url"; // the commander's whistle
+import sniperShotUrl from "./assets/sniper-shot.mp3?url";
+import sideChargeUrl from "./assets/side-charge.mp3?url"; // the charge at the roadside, with the debris coming down
+import wallFallUrl from "./assets/wall-fall.mp3?url";
+import tankLostUrl from "./assets/tank-lost.mp3?url";
+import pickupEscapeUrl from "./assets/pickup-escape.mp3?url"; // flooring it
+import pickupSkidUrl from "./assets/pickup-skid.mp3?url";
+import fuelBlastUrl from "./assets/fuel-blast.mp3?url"; // the fuel going up
+import spiderRecUrl from "./assets/spider-attack.mp3?url"; // Gal's Pixabay spider attack (Yodguard)
+import { sound } from "./files.js";
+
+// in the order they are likely to be needed
+export const SOUND_FILES = [startRecUrl, engineRecUrl, tracksRecUrl, cannonRecUrl, turretRecUrl, mgRecUrl, reloadRecUrl, bendRecUrl, sandRecUrl, metalRecUrl, chainRecUrl, spiderDeathUrl, spiderHurtUrl, spiderBiteUrl, ramRecUrl, thumpRecUrl, mortar1Url, mortar2Url, mortar3Url, mortar4Url, boomRecUrl, latchRecUrl, launcherRecUrl, swingRecUrl, punchRecUrl, spinRecUrl, whirrRecUrl, lockRecUrl, pierceRecUrl, ringRecUrl, carHitUrl, scrapRecUrl, glassRecUrl, ricFarUrl, ricNearUrl, hoodRecUrl, netRecUrl, cardHitUrl, cardTearUrl, windupRecUrl, dryRecUrl, rackRecUrl, breechRecUrl, sizzleRecUrl, boltRecUrl, blastRecUrl, fallRecUrl, burnRecUrl, woodRecUrl, canvasRecUrl, clangRecUrl, quakeRecUrl, menuRecUrl, ammoBoxUrl, ammoRattleUrl, pickupEngineUrl, pickupRoadUrl, rpgShotUrl, rpgRushUrl, whistleUrl, sniperShotUrl, sideChargeUrl, wallFallUrl, tankLostUrl, pickupEscapeUrl, pickupSkidUrl, fuelBlastUrl, spiderRecUrl];
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
 // Real-world numbers it leans on:
@@ -333,7 +337,7 @@ export function initSound(game) {
     S.engOut = gain(0);
     S.engIn.connect(S.engShape).connect(S.engLP).connect(S.engBody).connect(S.engOut).connect(S.engBus);
     // real recordings: decoded once, the end cross-faded into the start so each loops without a seam
-    const recLoop = (url, xfade, dest, onReady) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => {
+    const recLoop = (url, xfade, dest, onReady) => sound(url).then((b) => ctx.decodeAudioData(b)).then((buf) => {
       const X = Math.floor(xfade * buf.sampleRate), L = buf.length - X;
       const out = ctx.createBuffer(buf.numberOfChannels, L, buf.sampleRate);
       for (let c = 0; c < buf.numberOfChannels; c++) {
@@ -343,16 +347,16 @@ export function initSound(game) {
       }
       onReady(loop(out, dest));
     }).catch(() => { /* no recording: the sound made in code carries on alone */ });
-    const oneShot = (url, key) => fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
+    const oneShot = (url, key) => sound(url).then((b) => ctx.decodeAudioData(b)).then((buf) => (S[key] = buf)).catch(() => {});
     oneShot(reloadRecUrl, "reloadRec"); oneShot(mgRecUrl, "mgRec"); oneShot(spiderRecUrl, "spiderRec"); oneShot(spiderDeathUrl, "spiderDeath"); oneShot(spiderHurtUrl, "spiderHurt"); oneShot(spiderBiteUrl, "spiderBite"); oneShot(chainRecUrl, "chainRec"); oneShot(bendRecUrl, "bendRec"); oneShot(sandRecUrl, "sandRec"); oneShot(metalRecUrl, "metalRec");
     oneShot(pierceRecUrl, "pierceRec"); oneShot(ringRecUrl, "ringRec"); oneShot(carHitUrl, "carHitRec"); oneShot(scrapRecUrl, "scrapRec"); oneShot(glassRecUrl, "glassRec"); oneShot(ricFarUrl, "ricFarRec"); oneShot(ricNearUrl, "ricNearRec"); oneShot(hoodRecUrl, "hoodRec"); oneShot(netRecUrl, "netRec"); oneShot(cardHitUrl, "cardHitRec"); oneShot(cardTearUrl, "cardTearRec");
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
       [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"], [whistleUrl, "whistleRec"], [sniperShotUrl, "sniperRec"], [sideChargeUrl, "sideChargeRec"], [wallFallUrl, "wallFallRec"], [tankLostUrl, "tankLostRec"]]) oneShot(url, key);
-    fetch(startRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
+    sound(startRecUrl).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
-    fetch(cannonRecUrl).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
+    sound(cannonRecUrl).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
     S.recG = gain(0); S.recG.connect(S.engBus);
     recLoop(engineRecUrl, 0.5, S.recG, (src) => (S.rec = src));
     S.trackRecG = gain(0); S.trackRecG.connect(S.trackBus);

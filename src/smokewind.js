@@ -2,7 +2,7 @@
 // (Gal 2026-12-27: after its first seconds it only got in the way, and stood there for over a minute).
 // A real screen closes in 2-6 s and lasts 1-3 minutes, depending on the wind (US Army FM 7-7); War Thunder keeps it 20 s.
 // What the player sees and what hides the tank from the enemy both come from here, so they end together.
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 
 const CLOSED = 3, HOLD = 12, GONE = 30;         // s: closed, the wind starts, nothing left
 const R = 14;                                   // m, how wide one cloud hides

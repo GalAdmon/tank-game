@@ -19,7 +19,7 @@
 // The real thing: an RPG-7 grenade leaves the tube on a small charge at about 115 m/s, a rocket motor lights some 10 m on,
 // and the blue-grey smoke and the dust kicked up behind the man show at once where he is. Ours is a little slower, so there
 // is time to see it come.
-import { Vector3, Color3, Color4, Matrix, Quaternion, Mesh, MeshBuilder, StandardMaterial, ParticleSystem, VertexBuffer } from "@babylonjs/core";
+import { Vector3, Color3, Color4, Matrix, Quaternion, Mesh, MeshBuilder, StandardMaterial, ParticleSystem, VertexBuffer } from "./babylon.js";
 import { groupsNear } from "./mounds.js";
 import { sunDirection } from "./lighting.js";
 import { inCompound } from "./berms.js";

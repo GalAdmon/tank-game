@@ -10,7 +10,7 @@
 //  - it stays on him while he can be seen, ducks or runs. Once he is out of sight it waits where he was last seen
 //  - "fire" pressed on the way: the shot leaves as soon as the gun is there
 //  - the player's own aiming takes the gun back at any time after it has arrived; a shot, his death or HOLD seconds end it too
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 import { smokeBetween } from "./spider.js";
 
 const TOP = 4.2, PUSH = 24;  // rad/s, rad/s2: half a turn in a little over a second. By hand the turret does 0.9 rad/s

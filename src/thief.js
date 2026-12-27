@@ -3,7 +3,7 @@
 // or it takes a few hits, it runs, faster than the tank, and is lost in the dust. A shell or a long burst blows it up:
 // it is full of fuel, unlike the old cars on the range, so there is a fireball and its parts fly.
 // It always comes to the first drop, so the player learns about it, and after that every second or third time.
-import { ParticleSystem, Texture, Vector3, Matrix, Color3, Color4, Mesh, StandardMaterial, VertexData } from "@babylonjs/core";
+import { ParticleSystem, Texture, Vector3, Matrix, Color3, Color4, Mesh, StandardMaterial, VertexData } from "./babylon.js";
 import { open, join, place } from "./vehicles.js";
 import { Posed, Chunk, Patch } from "./debris.js";
 import { sunDirection } from "./lighting.js";

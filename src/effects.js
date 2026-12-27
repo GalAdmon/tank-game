@@ -3,7 +3,7 @@ import { Q } from "./quality.js";
 import {
   ParticleSystem, DynamicTexture, Texture, Vector3, Color4, Color3, Mesh, MeshBuilder,
   StandardMaterial, Matrix, Quaternion, TransformNode,
-} from "@babylonjs/core";
+} from "./babylon.js";
 
 export function softPuffTexture(scene) {
   const S = 128;
@@ -31,7 +31,7 @@ export function softPuffTexture(scene) {
 export class TrackDust {
   constructor(scene, tank) {
     this.tank = tank;
-    const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    const sheet = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
     this.systems = [];
     const make = (name, cap, local, front, side = false) => {
       const em = new TransformNode(name, scene);
@@ -378,7 +378,7 @@ export class Exhaust {
 
     this.em = new TransformNode("exhaustEm", scene); this.em.parent = tank.root; this.em.position.set(X - 0.3, Y, Z0 + 0.1); // just outside the louvres, so the smoke doesn't smear the paint
     const ps = new ParticleSystem("exhaust", 300, scene, null, true);
-    ps.particleTexture = new Texture("fx/Smoke_SpriteSheet_8x8.png", scene);
+    ps.particleTexture = new Texture("fx/Smoke_SpriteSheet_8x8.webp", scene);
     ps.spriteCellWidth = ps.spriteCellHeight = 128;
     ps.startSpriteCellID = 0; ps.endSpriteCellID = 63; ps.spriteRandomStartCell = true; ps.spriteCellChangeSpeed = 0.5; ps.spriteCellLoop = true;
     ps.emitter = Vector3.Zero();

@@ -1,7 +1,7 @@
 // Being hard to hit (Gal 2026-12-25): shared by the giant spider and the pickup.
 // Research (Richardson et al. 2018, people tracking virtual prey): the hardest thing to follow runs fast and turns by angles
 // nobody can guess. Making everything random at once adds nothing, so speed and purpose stay and only the turns are drawn by lot.
-import { Vector3 } from "@babylonjs/core";
+import { Vector3 } from "./babylon.js";
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 // A course cut into legs. Each has its own angle off the straight line, length and speed. It mostly swaps sides, but not

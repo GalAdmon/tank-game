@@ -3,7 +3,7 @@
 // flaps, a little beacon on top and a caged ladder up one face. Sand-yellow paint, sun-faded, rust
 // streaks, and powder caked on everything (heaviest low down). Built under the camp, which merges it
 // per material and bakes its sun shadow.
-import { MeshBuilder, Vector3, Quaternion, StandardMaterial, DynamicTexture, Color3 } from "@babylonjs/core";
+import { MeshBuilder, Vector3, Quaternion, StandardMaterial, DynamicTexture, Color3 } from "./babylon.js";
 
 export const TOWER_BREAK = 1.3, TOWER_FOOT = 2.3, TOWER_TOP = 1.15, TOWER_H = 7.2;
 export function buildTower(scene, parent) {
