@@ -35,8 +35,6 @@
       pointer-events: none; user-select: none;
     }
     #hud b { font-weight: 600; }
-    #speed { position: fixed; right: 20px; bottom: 16px; color: #3d3427; font-size: 28px; font-weight: 600; pointer-events: none; }
-    #speed small { font-size: 13px; font-weight: 500; margin-left: 4px; }
     #hint { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); color: #3d3427; font-size: 14px;
       background: rgba(235, 225, 205, .6); padding: 6px 14px; border-radius: 0; pointer-events: none; transition: opacity .4s; }
     #joy { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%;
@@ -81,7 +79,6 @@
     body.touch #btnFire { right: 0; bottom: 0; }
     body.touch #btnMg { right: 98px; bottom: 4px; }
     body.touch #btnSmoke { right: 12px; bottom: 100px; }
-    body.touch #speed { right: auto; left: 16px; bottom: 10px; font-size: 20px; }
     /* ---- HUD modelled on mobile tank games (src/hud.js) ---- */
     #aim, body.touch #gunStatus { display: none !important; }
     #aimRing, #gunMark { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; z-index: 3; }
@@ -117,8 +114,6 @@
     #dial .view { fill: none; stroke: rgba(255,250,235,.55); stroke-width: 1; } /* outlines only (Gal) */
     #dial .hull .body { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .hull path { stroke: rgba(255,250,235,.7); stroke-width: 1.2; }
     #dial .turret circle { fill: none; stroke: #fffaf0; stroke-width: 1.6; } #dial .turret path { stroke: #fffaf0; stroke-width: 2.4; stroke-linecap: round; }
-    #dialSpeed { position: absolute; right: 84px; /* left of the marker (Gal 2026-12-26) */ top: 28px; font: 600 14px "Handjet", system-ui, sans-serif; color: #fffaf0; white-space: nowrap; } #dialSpeed b { font-size: 17px; }
-    #speed { display: none !important; }
     body.touch.tilt #tiltBar { bottom: 80px; }
     /* buttons: dark glass, white icon, count underneath, reload ring */
     body.touch #btns button { border: 1.5px solid rgba(255,250,235,.55); background: rgba(30,26,20,.38); color: #fffaf0; padding: 0;
@@ -215,14 +210,14 @@
     #btns button .rl { display: none !important; }
     body.touch #btns #btnFire > svg:not(.rl) { width: 50%; height: 50%; }
     body.touch #btns #btnMg > svg:not(.rl) { width: 48%; height: 48%; transform: translateY(-6px); }
-    /* the mortar appears once it is unlocked. It sits beside the cannon, not on top of the column: five in a column do
-       not fit a small phone, and down here the thumb has room to slide the circle in every direction */
-    body.touch #btns button.locked { display: none; }
+    /* the mortar tops the weapons column, above the machine gun (Gal 2026-12-27); it appears once it is unlocked */
+    body.touch #btns button { touch-action: none; } body.touch #btns button.locked { display: none; }
     body.touch #btns { gap: 9px !important; }
-    body.touch #btns #btnMortar { position: absolute !important; right: calc(100% + 12px) !important; bottom: 0 !important; touch-action: none; }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
     /* smoke sits at the bottom of the screen, right of the hull and turret marker and level with its middle (Gal 2026-12-26) */
+    /* and the turret spin is its mirror on the left, also a way to defend the tank (Gal 2026-12-27) */
+    body.touch #btns #btnSpin { position: fixed !important; left: calc(50% - 108px); right: auto !important; bottom: 17px !important; }
     body.touch #btns #btnSmoke { position: fixed !important; left: calc(50% + 50px); right: auto !important; bottom: 17px !important; }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
     /* Trophy alert: only while something is locked on to the tank. The whole strip is the button. */
@@ -237,10 +232,10 @@
     #trophyAlert > svg:last-child { width: 38px; height: 38px; } #trophyAlert .where { width: 34px; height: 34px; }
     #trophyAlert .where circle { fill: none; stroke: rgba(255,250,235,.5); stroke-width: 2; } #trophyAlert .where path { fill: #ff6a3d; }
     #trophyAlert.armed .where path { fill: #7dff9a; }
-    /* phone: the strip ends where the marker ends, so the smoke button beside it stays free while something is locked on */
-    body.touch #trophyAlert { left: auto; right: calc(50% - 38px); transform: translate(0, 80px); }
-    body.touch #trophyAlert.lock, body.touch #trophyAlert.armed, body.touch #trophyAlert.empty { transform: none; }
-    #dial { transition: opacity .15s; } body.alert #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
+    /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
+       something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
+    body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 148px; }
+    #dial { transition: opacity .15s; } body.alert:not(.touch) #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
     /* damage (src/hull.js), shown on the marker itself */
@@ -267,7 +262,7 @@
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
     body.touch #btns.teach button.cue.now { animation-duration: .32s; } /* now is the moment to press it */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
-    /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the small spiders */
+    /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the other weapons */
     body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
     body.unarmed #hud [data-btn], body.unarmed #hud [data-btn] + br, body.noSpin #hud [data-btn="btnSpin"], body.noSpin #hud [data-btn="btnSpin"] + br, body.noSpin #btns #btnSpin { display: none !important; }
     #hintLine { z-index: 5; } body.showAim #hintLine { bottom: auto; top: 26px; } /* clear of the hand */
@@ -393,8 +388,7 @@
   <div id="touchHelp" dir="rtl">אגודל שמאל: נהיגה · אגודל ימין: הסתכלות וכיוון · כפתורים: ירי</div>
   <div id="aim"></div>
   <div id="gunStatus" dir="rtl"></div>
-  <div id="btns"><button id="btnMortar" class="locked" aria-label="מרגמה"></button><button id="btnSmoke" aria-label="עשן"></button><button id="btnSpin" aria-label="מכת צריח"></button><button id="btnMg" aria-label="מקלע"></button><button id="btnFire" aria-label="ירי"></button></div>
-  <div id="speed"><span id="kmh">0</span><small>קמ״ש</small></div>
+  <div id="btns"><button id="btnSpin" aria-label="מכת צריח"></button><button id="btnSmoke" aria-label="עשן"></button><button id="btnMortar" class="locked" aria-label="מרגמה"></button><button id="btnMg" aria-label="מקלע"></button><button id="btnFire" aria-label="ירי"></button></div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
