@@ -40,6 +40,7 @@ export class Learn {
   }
   // the line has done its work: take it away, unless something else has cut in since
   hush(text) { if (this.left > 0 && !this.showing && this.el.textContent === text) { this.left = 0; this.gap = 0.4; this.el.classList.remove("on"); } }
+  clear() { this.queue.length = 0; this.left = this.gap = 0; this.showing = null; this.el.classList.remove("on"); } // a new start: nothing left over on the screen
   update(dt) {
     if (document.body.classList.contains("lobby")) { this.el.classList.remove("on"); this.left = 0; return; }
     for (const q of this.queue) q.age += dt;

@@ -238,16 +238,18 @@ export class Camp {
     return banner;
   }
 
+  dispose() {
+    if (this.gone) return;
+    this.gone = true;
+    this.root.getChildMeshes().forEach((m) => m.dispose(false, true));
+    this.root.dispose();
+    this.magnan.dispose();
+  }
+
   update(dt, tankPos) {
     if (this.gone) return;
     this.t += dt;
-    if (tankPos.length() > HIDE_AT) { // swallowed by the dust: take them away for good
-      this.gone = true;
-      this.root.getChildMeshes().forEach((m) => m.dispose(false, true));
-      this.root.dispose();
-      this.magnan.dispose();
-      return;
-    }
+    if (tankPos.length() > HIDE_AT) { this.dispose(); return; } // swallowed by the dust: take them away for good
     this.magnan.update(dt);
     this.breakables.update(dt);
     if (this.breakables.items.some((it) => it.state === "falling")) { // shadows follow a falling thing, a few times a second

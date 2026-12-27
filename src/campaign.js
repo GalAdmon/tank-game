@@ -17,6 +17,11 @@ export class Campaign {
     G.supplied = () => { if (this.off) return; if (this.stage === "ambush") G.ambush.next(0.3); else G.squad.next(); };
     G.teamGone = () => { if (this.off) return; if (++this.teams < TEAMS) G.squad.next(); else { this.stage = "ambush"; G.ambush.next(25); } };
   }
+  // the whole order of play from its beginning
+  reset() {
+    this.teams = 0; this.stage = "ambush"; this.off = false; this.wait = this.later = 0; this.game.ambush.level = 0;
+    this.el.classList.remove("on"); document.body.classList.remove("lost");
+  }
   _after(how, r) {
     const G = this.game, won = how === "won"; this.teams = 0; G.hull.floor = 0;
     G.learn?.say(won ? `הדפתם את המארב! ${r.dead} מתוך ${r.total} נפגעו, השאר נסוגו` : "חמקתם מהמארב. הם עדיין שם בחוץ", 6, 4);

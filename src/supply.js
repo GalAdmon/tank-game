@@ -92,10 +92,10 @@ export class Supply {
   }
 
   // practice is over: the first drop, close by and in view
-  first() {
+  first(text = "האימון הושלם! תחמושת מוצנחת בדרך. סעו אליה") {
     if (this.sent || this.failed) return;
     this.pending = true; this.sent = 1; this.next = { t: 0 }; // sent over the next few frames (update): together with the end of practice it was one long one
-    this.game.learn?.say("האימון הושלם! תחמושת מוצנחת בדרך. סעו אליה", 6, 4);
+    this.game.learn?.say(text, 6, 4);
   }
   // the first drop was robbed: another one, close by, that nobody else goes for. Comes by itself once the leftovers are
   // collected, or at once when asked for
