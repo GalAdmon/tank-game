@@ -266,7 +266,7 @@ export class Ambush {
 
   _snipe(m, st) { // he cannot hurt the armour, but he can break the glass the crew looks through
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), W = this.game.weapons, from = new Vector3(u.x + s * 0.9, u.y + 1.5, u.z + c * 0.9), at = new Vector3(st.pos.x + rnd(-0.8, 0.8), st.y + 2.5, st.pos.z + rnd(-0.8, 0.8)); W._pooledFlash(from, 1, 0.07, 6); this.game.sound?.sniper?.(from);
-    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); if (Math.random() < 0.45 && !this.game.hull.blind) { this.game.sound?.glass?.(at); this.game.hull.hit("sniper", at); } }
+    if (dist(u, st.pos) < 140 && Math.random() < clamp(0.75 - Math.abs(st.speed) * 0.045, 0.12, 0.8)) { W.sparks(at, new Vector3(-s, 0.4, -c), 0.3); this.game.sound?.plink?.(at); const broke = Math.random() < 0.45 && !this.game.hull.blind; this.game.jam?.hit(broke ? 1 : 0.75); if (broke) { this.game.sound?.glass?.(at); this.game.hull.hit("sniper", at); } }
   }
 
   // ---------- smoke, the mortar, the charges
