@@ -302,7 +302,8 @@ export function turretMarkings(scene, tank) {
   const wm = tank.root.getWorldMatrix();
   // The turret side slopes and has bolt-on boxes, so a plate set on the surface at its middle got covered at one end
   // (Gal). Stand the plate just in front of the nearest thing anywhere across its face, so nothing can hide it.
-  const anyMesh = (mm) => mm.isEnabled() && mm.getTotalVertices() > 0 && mm.name !== "marking";
+  const own = new Set(tank.root.getChildMeshes()); // only the tank: asked about everything, the search also went through every triangle of the desert
+  const anyMesh = (mm) => own.has(mm) && mm.isEnabled() && mm.getTotalVertices() > 0;
   const nearest = (local, dirLocal, along, size) => {
     let best = Infinity;
     for (const u of [-0.95, -0.5, 0, 0.5, 0.95]) for (const v of [-0.45, 0, 0.45]) {
