@@ -29,14 +29,17 @@ export class Hud {
       { fe: document.querySelector("#blurAim feGaussianBlur"), prev: null, bx: 0, by: 0, sd: "0.0 0.0" },
       { fe: document.querySelector("#blurGun feGaussianBlur"), prev: null, bx: 0, by: 0, sd: "0.0 0.0" },
     ];
+    // The blur is hung on a sight only while it blurs: Safari may paint the lines through it even at zero, and in the gunner's view
+    // they cover most of the screen. In there they stay sharp: the hand is slow, and the screen itself smears nothing
+    this.blurs.forEach((b, i) => { b.id = ["blurAim", "blurGun"][i]; });
     this.lastT = performance.now();
-    this.aim = el(`<div id="aimRing"><svg viewBox="-100 -50 200 100"><g filter="url(#blurAim)">
+    this.aim = el(`<div id="aimRing"><svg viewBox="-100 -50 200 100"><g>
       <path class="ticks" d="${cross(0, -19)}${cross(0, 19)}${cross(-23, 0)}${cross(23, 0)}"/>
       <path class="stadia" d="M-96 -24H-48M-100 2H-62M-96 26H-48M48 -24H96M62 2H100M48 26H96M0 -50v13M0 37v13"/>
       <path class="base" d="M-20 33H20"/><path class="arc" d="M-20 33H20"/></g></svg><span class="lbl" dir="rtl"></span></div>`);
     this.arc = this.aim.querySelector(".arc"); this.lbl = this.aim.querySelector(".lbl");
     this.arc.style.strokeDasharray = `40 40`;
-    this.gun = el(`<div id="gunMark"><svg viewBox="-30 -30 60 60"><g filter="url(#blurGun)"><path d="M-28 0H28M0 -28V28"/></g></svg></div>`);
+    this.gun = el(`<div id="gunMark"><svg viewBox="-30 -30 60 60"><g><path d="M-28 0H28M0 -28V28"/></g></svg></div>`);
     // hit marker (Gal): a small white X between the sights, at the gun's cross, when a shot hits something
     this.hit = el(`<div id="hitMark"><svg viewBox="-10 -10 20 20"><path d="M-7 -7L-2.5 -2.5M7 -7L2.5 -2.5M-7 7L-2.5 2.5M7 7L2.5 2.5"/></svg></div>`);
     this.hitT = -1;
@@ -74,7 +77,7 @@ export class Hud {
   }
 
   // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
-  update({ view, gun, range, weapons: w, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull }) {
+  update({ view, gun, range, weapons: w, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull, inside }) {
     const show = (node, p) => {
       node.style.opacity = p ? 1 : 0;
       if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
@@ -96,7 +99,9 @@ export class Hud {
       const k = Math.min(1, dt * 12); // quick to appear, quick to settle, no flicker
       b.bx += (tx - b.bx) * k; b.by += (ty - b.by) * k;
       const sd = `${(Math.round(b.bx * 5) / 5).toFixed(1)} ${(Math.round(b.by * 5) / 5).toFixed(1)}`;
-      if (sd !== b.sd) { b.sd = sd; b.fe.setAttribute("stdDeviation", sd); }
+      const on = sd !== "0.0 0.0" && !inside;
+      if (on && sd !== b.sd) { b.sd = sd; b.fe.setAttribute("stdDeviation", sd); }
+      if (on !== !!b.on) { b.on = on; const g = (i ? this.gun : this.aim).querySelector("g"); if (on) g.setAttribute("filter", `url(#${b.id})`); else g.removeAttribute("filter"); }
     });
     const locked = view && gun && Math.hypot(view.x - gun.x, view.y - gun.y) < 7;
     this.aim.classList.toggle("lock", !!locked); this.gun.classList.toggle("lock", !!locked);

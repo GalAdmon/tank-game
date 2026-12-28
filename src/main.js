@@ -597,7 +597,7 @@ scene.onBeforeRenderObservable.add(() => {
   hud.update({
     view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
-    hull, range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
+    inside: sight.inside, hull, range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
     // where each sight points in the world, for the sweep blur: the view (where you look), the gun (where it points)
     aimAngles: { view: { yaw: view.yaw, pitch: view.elev * 2 }, gun: { yaw: state.heading + state.turretYaw, pitch: state.gunPitch } },
