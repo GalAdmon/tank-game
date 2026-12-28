@@ -177,8 +177,8 @@ const inDriveZone = (x, y) => { if (document.body.classList.contains("sight")) r
 const joyPlace = () => {
   const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
   document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the gunner's view button sits above the ring
-  document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // mirror of the ring's gap to the left edge
-  document.body.style.setProperty("--btnsBottom", `${Math.max(90, innerHeight * 0.3) + 55 - (joyBase.offsetHeight || 114)}px`); // fire column ends level with the ring (by numbers: the ring is hidden in the lobby, so it cannot be measured then)
+  document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // the radio bar: mirror of the ring's gap to the left edge
+  document.body.style.setProperty("--fireX", `${innerWidth * 0.763}px`); document.body.style.setProperty("--fireY", `${h.y}px`); // the cannon button, under the right thumb
 };
 const joyRest = () => { joyBase.classList.add("rest"); joyKnob.style.transform = "translate(-50%,-50%)"; };
 joyPlace(); joyRest(); addEventListener("resize", joyPlace);
@@ -192,7 +192,7 @@ canvas.addEventListener("pointerdown", (e) => {
     touch.joyId = e.pointerId; touch.jx = e.clientX; touch.jy = e.clientY; // steering is measured from where the thumb landed, so touching off-centre causes no jerk
     joyBase.classList.remove("rest");
   } else if (touch.lookId === null) {
-    touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY;
+    touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY; touch.slop = 0;
   }
 });
 addEventListener("pointermove", (e) => {
@@ -204,6 +204,7 @@ addEventListener("pointermove", (e) => {
     const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
     touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
+    if (touch.slop) { if (Math.hypot(e.clientX - touch.lx, e.clientY - touch.ly) < touch.slop) return; touch.slop = 0; touch.lx = e.clientX; touch.ly = e.clientY; return; }
     const f = fineness();
     turnAim(-(e.clientX - touch.lx) * 0.006 * f, -(e.clientY - touch.ly) * 0.002 * f);
     touch.lx = e.clientX; touch.ly = e.clientY;
@@ -297,6 +298,11 @@ const press = (el, down, up) => {
   const end = () => { el.classList.remove("on"); up?.(); };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end); el.addEventListener("pointerleave", end);
 };
+// The cannon and machine gun buttons lie where the right thumb aims (Gal 2026-12-28), so a finger that lands on one and then slides
+// aims as anywhere else. The first few pixels don't count: a plain press must not nudge the gun.
+for (const el of [fireBtn, mgBtn]) el.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && touch.lookId === null) { touch.lookId = e.pointerId; touch.lx = e.clientX; touch.ly = e.clientY; touch.slop = 8; }
+});
 press(fireBtn, () => fireGun());
 press(mgBtn, () => (touchMg = true), () => (touchMg = false));
 press(smokeBtn, () => fireSmoke());

@@ -190,16 +190,15 @@
       border: 0; background: rgba(255,250,235,.16); }
     #menuBtn svg { width: 20px; height: 20px; } #menuBtn path { stroke-width: 1.8; }
     body.touch #btns { right: calc(14px + env(safe-area-inset-right)) !important; }
-    /* fire buttons in one column on the right (Gal): smoke, MG, cannon; the cannon's bottom lines up with the drive ring's */
-    body.touch #btns { display: flex !important; flex-direction: column; align-items: center; gap: 12px; width: auto; height: auto;
-      bottom: var(--btnsBottom, 62px) !important; }
+    /* the weapons sit under the right thumb, where Gal marked it on a screenshot from their phone (2026-12-28): the cannon in the
+       middle, level with the drive ring, the machine gun above it, the mortar to its right. --fireX, --fireY: the cannon's middle (src/main.js) */
+    body.touch #btns { display: block !important; width: 0; height: 0; }
     body.touch #btns button { position: relative !important; right: auto !important; bottom: auto !important; }
     body.touch #btns #btnFire { width: 74px; height: 74px; }
     body.lobby #btns { display: none !important; } /* the column rule above must not bring them into the lobby */
-    /* same see-through dark fill on all three (Gal); the column sits as far from the right edge as the drive ring from the left */
+    /* same see-through dark fill on all three (Gal) */
     body.touch #btns button, body.touch #btns #btnFire, body.touch #btns #btnFire.wait { background: rgba(30,26,20,.24); }
     body.touch #btns #btnFire { color: #fffaf0; }
-    body.touch #btns { right: var(--btnsRight, 40px) !important; }
     /* one interface set (Gal 2026-12-21): drive ring uses the fire buttons' outline, fill, white and line widths */
     body.touch #joy { background: rgba(30,26,20,.16); border: 1px solid rgba(255,250,235,.5); }
     body.touch #joyKnob { background: rgba(30,26,20,.16); border: 1px solid rgba(255,250,235,.5); box-sizing: border-box; }
@@ -218,9 +217,10 @@
     #btns button .rl { display: none !important; }
     body.touch #btns #btnFire > svg:not(.rl) { width: 50%; height: 50%; }
     body.touch #btns #btnMg > svg:not(.rl) { width: 48%; height: 48%; transform: translateY(-6px); }
-    /* the mortar tops the weapons column, above the machine gun (Gal 2026-12-27); it appears once it is unlocked */
+    /* the mortar appears once it is unlocked */
     body.touch #btns button { touch-action: none; } body.touch #btns button.locked { display: none; }
-    body.touch #btns { gap: 9px !important; }
+    body.touch #btns #btnFire, body.touch #btns #btnMg, body.touch #btns #btnMortar { position: fixed !important; margin: -29px 0 0 -29px; left: var(--fireX, 76vw); top: var(--fireY, 70vh); }
+    body.touch #btns #btnMg { top: calc(var(--fireY, 70vh) - 72px); } body.touch #btns #btnMortar { left: calc(var(--fireX, 76vw) + 72px); }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
     /* smoke sits at the bottom of the screen, right of the hull and turret marker and level with its middle (Gal 2026-12-26) */
@@ -329,6 +329,8 @@
     body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 90px; }
     /* only the cannon and the machine gun in there: the mortar and the spin would throw the player out of the view (Gal 2026-12-27) */
     body.sight #btns #btnMortar, body.sight #btns #btnSmoke, body.sight #btns #btnSpin { display: none !important; }
+    /* the weapon buttons keep their place under the thumb, over the ends of the sight's lines: those blur away behind them */
+    body.sight #btns { z-index: 4; } body.touch.sight #btns button { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }
