@@ -605,7 +605,7 @@ scene.onBeforeRenderObservable.add(() => {
 });
 
 const hud = new Hud();
-const miniMap = (G.miniMap = new MiniMap(G)); // the ground from above, top left
+const miniMap = (G.miniMap = new MiniMap(G)); markers.map = miniMap; // the ground from above, top left
 const jam = (G.jam = new Jam(scene, camera, G)); // the picture breaks up when a sniper hits
 { const b = document.getElementById("trophyAlert"); b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trophy.arm(); }); }
 // recompute the turret and gun matrices now (the parents first), so a trial aim can be measured

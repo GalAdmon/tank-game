@@ -1,23 +1,30 @@
 // The map in the top left corner (Gal 2026-12-28): a square picture of the ground from above, like the live feed of a drone, with
-// the tank always in its middle and the enemies on it in red. It says roughly where things are around the tank, no more.
+// the tank always near its middle and the enemies on it in red. It says roughly where things are around the tank, no more.
 //
 // Symbols: the ones armies really use, NATO APP-6 / MIL-STD-2525: a red diamond is "enemy", and the sign inside says what kind.
 // Crossed lines are infantry (once the crossed belts on a soldier's chest), an oval is armour (a tank's track), and there are
 // signs for an armoured personnel carrier and a truck. Drawn after milsymbol (MIT), with thicker lines, as they are tiny here.
 // A diamond with nothing in it: an enemy no army has a sign for, that is, the giant spider.
 //
-// North stays up and the tank turns on the map: Gal wants to see which way it faces.
+// North stays up and the tank turns on the map: a map that turns loses the player where they came from and where they went (Gal).
+// The tank stands a little back from the middle, away from where its hull points: what is ahead is worth more than what is behind
+// (Gal). When it turns, its spot glides over, so the map does not jump.
+//
+// A tap anywhere on it folds it into a round button in its corner, and a tap on that opens it again (Gal). Key N on a computer.
 //
 // It is a projection on the view and not a thing in the world: whites and greys, see-through like the rest of the display (Gal).
 //
 // An enemy is marked only when he fires, or when the player has the sight on him and fires, hit or miss (Gal): sweeping the
 // sight over the ground marks nobody. The mark follows him where he really is, and is gone a few seconds after the last shot.
+import { ICONS } from "./icons.js";
 import { smokeBetween } from "./spider.js";
 import { extraHeight } from "./berms.js";
 import { land, roadU, toWorld, ROAD } from "./ambushland.js";
 
 // ---- numbers to play with ----
-const REACH = 130;      // m from the tank to the edge: the sand heaps and most of an ambush fit in, and a team is still a few fingers wide
+const REACH = 130;      // m from the middle to the edge: the sand heaps and most of an ambush fit in, and a team is still a few fingers wide
+const BACK = 0.12;      // how far back from the middle the tank stands, in parts of the map: about 155 m ahead and 95 m behind
+const GLIDE = 0.7;      // s: how slowly that spot moves over when the tank turns
 const RATE = 15;        // times a second it is drawn
 const ICON = 8.2;       // px, half a symbol
 const JOIN = 9;         // px: the same kind closer together than this share one symbol
@@ -36,13 +43,19 @@ const PX = 1.5;         // points per metre of the picture of the ground
 
 export class MiniMap {
   constructor(game) {
-    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = 0; this.shown = false;
+    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = 0; this.shown = this.folded = false;
     const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     this.ctx = c.getContext("2d"); this.ground = null;
+    const b = this.button = document.createElement("button"); b.id = "btnMap"; b.setAttribute("aria-label", "מפה"); b.innerHTML = ICONS.map; document.body.appendChild(b);
+    for (const el of [c, b]) el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); this.fold(el === c); });
+    addEventListener("keydown", (e) => { if (e.code === "KeyN" && !e.repeat && this.shown) this.fold(!this.folded); });
     this.icons = {}; for (const k in SIGNS) this.icons[k] = null;
     addEventListener("resize", () => (this.size = 0));
   }
   clear() { this.known.clear(); }
+  fold(on) { this.folded = on; this.due = 0; this._show(); this.game.sound?.menu?.(); }
+  _show() { this.canvas.classList.toggle("on", this.shown && !this.folded); this.button.classList.toggle("on", this.shown && this.folded); }
+  get box() { return this.shown ? (this.folded ? this.button : this.canvas) : null; } // what is on the screen now: markers keep off it
 
   // ---------- the ground from above, from the heights the terrain keeps anyway: slopes lit from the north-west as on every map,
   // thin contour lines, and the bushes as dark dots. Made again when the ground re-centres, a few rows in each frame
@@ -58,7 +71,7 @@ export class MiniMap {
         const grain = ((Math.imul(i * 73 + ox, 374761393) ^ Math.imul(j * 91 + oz, 668265263)) >>> 24) / 255 - 0.5;
         const o = ((m - 1 - j) * m + (m - 1 - i)) * 4; // east (-x) is on the right
         const v = 0.36 + 0.03 * h + lit * 1.35 + 0.05 * grain, c = v + (1 - v) * 0.5 * line; // level ground is a grey glass, slopes and lines show on it in white and in black
-        D[o] = D[o + 1] = D[o + 2] = 255 * c; D[o + 3] = 255 * Math.min(0.85, 0.35 + 0.9 * Math.abs(lit) + 0.2 * line);
+        D[o] = D[o + 1] = D[o + 2] = 255 * c; D[o + 3] = 255 * Math.min(0.68, 0.22 + 0.8 * Math.abs(lit) + 0.2 * line);
       }
       if (j % 40 === 0) yield;
     }
@@ -123,28 +136,30 @@ export class MiniMap {
     g.strokeStyle = LINE; g.lineWidth = 1.8; if (kind === "tank") { g.fillStyle = LINE; g.fill(p); } g.stroke(p); return c;
   }
   _fit() {
-    const box = this.canvas.getBoundingClientRect(); if (!box.width) return false;
-    this.size = box.width; this.k = Math.min(3, devicePixelRatio || 1); this.canvas.width = this.canvas.height = Math.round(this.size * this.k);
+    const c = this.canvas; if (!c.offsetWidth) return false; // (its own size, whatever the folding does to it on the screen)
+    this.size = c.offsetWidth; this.tall = c.offsetHeight; this.k = Math.min(3, devicePixelRatio || 1); c.width = Math.round(this.size * this.k); c.height = Math.round(this.tall * this.k);
     for (const k in SIGNS) this.icons[k] = this._icon(k); return true;
   }
   _draw(yaw) {
     if (!this.size && !this._fit()) return;
-    const G = this.game, st = G.state, g = this.ctx, S = this.size, mid = S / 2, k = mid / REACH, px = st.pos.x, pz = st.pos.z, at = (x, z) => [mid - (x - px) * k, mid - (z - pz) * k];
-    g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, S, S); const M = this.ground;
-    if (M) { const w = REACH * 2 * PX; g.drawImage(M.canvas, (M.x1 - px - REACH) * PX, (M.z1 - pz - REACH) * PX, w, w, 0, 0, S, S); }
+    const G = this.game, st = G.state, g = this.ctx, S = this.size, T = this.tall, k = S / 2 / REACH, px = st.pos.x, pz = st.pos.z;
+    const mx = S * (0.5 + BACK * this.bx), my = T * (0.5 + BACK * this.by), at = (x, z) => [mx - (x - px) * k, my - (z - pz) * k]; // mx, my: the tank's spot
+    g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, S, T); const M = this.ground;
+    if (M) g.drawImage(M.canvas, (M.x1 - px - mx / k) * PX, (M.z1 - pz - my / k) * PX, S / k * PX, T / k * PX, 0, 0, S, T);
     if (G.site?.on) { // walls, as long as they stand
       g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.3; g.beginPath(); for (const p of G.site.panels) if (p.up) { g.moveTo(...at(p.ax, p.az)); g.lineTo(...at(p.bx, p.bz)); } g.stroke();
     }
     // what the camera sees, and the tank: its hull, and its gun
-    g.save(); g.translate(mid, mid); g.save(); g.rotate(-yaw);
-    const e = g.createLinearGradient(0, 0, 0, -mid); e.addColorStop(0, "rgba(255,250,235,.3)"); e.addColorStop(1, "rgba(255,250,235,0)"); g.fillStyle = e; g.beginPath(); g.moveTo(0, 0); g.lineTo(-mid * 0.75, -mid); g.lineTo(mid * 0.75, -mid); g.fill(); g.restore();
-    g.lineJoin = g.lineCap = "round"; g.rotate(-st.heading); g.fillStyle = LINE; g.strokeStyle = "#1e1a14"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-3.8, -4.6); g.lineTo(-2.2, -7); g.lineTo(2.2, -7); g.lineTo(3.8, -4.6); g.lineTo(3.8, 6); g.lineTo(-3.8, 6); g.closePath(); g.fill(); g.stroke();
-    g.rotate(-st.turretYaw); for (const [c, w] of [["#1e1a14", 3.6], [LINE, 1.6]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -12.5); g.stroke(); } g.fillStyle = "#1e1a14"; g.beginPath(); g.arc(0, 0, 2.3, 0, 7); g.fill(); g.restore();
+    g.save(); g.translate(mx, my); g.save(); g.rotate(-yaw); const L = S / 2;
+    const e = g.createLinearGradient(0, 0, 0, -L); e.addColorStop(0, "rgba(255,250,235,.26)"); e.addColorStop(1, "rgba(255,250,235,0)"); g.fillStyle = e; g.beginPath(); g.moveTo(0, 0); g.lineTo(-L * 0.75, -L); g.lineTo(L * 0.75, -L); g.fill(); g.restore();
+    // thin lines round a dark glass, like the marker at the bottom of the screen
+    g.lineJoin = g.lineCap = "round"; g.strokeStyle = LINE; g.fillStyle = "rgba(20,16,10,.55)"; g.rotate(-st.heading); g.lineWidth = 0.8; g.beginPath(); g.moveTo(-4.2, -4.8); g.lineTo(-2.4, -7.4); g.lineTo(2.4, -7.4); g.lineTo(4.2, -4.8); g.lineTo(4.2, 6.6); g.lineTo(-4.2, 6.6); g.closePath(); g.fill(); g.stroke();
+    g.rotate(-st.turretYaw); g.beginPath(); g.arc(0, 0, 2.2, 0, 7); g.moveTo(0, -2.2); g.lineTo(0, -13); g.stroke(); g.restore();
     // enemies, where they are now. Close ones of a kind share a symbol, and those off the map wait at its edge, smaller
-    const list = [], lim = mid - ICON;
+    const list = [];
     if (this.known.size) this._each((who, kind, wx, wy, wz) => {
       const since = this.known.get(who); if (since === undefined) return;
-      let [x, y] = at(wx, wz); const r = Math.max(Math.abs(x - mid), Math.abs(y - mid)) / lim, out = r > 1; if (out) { x = mid + (x - mid) / r; y = mid + (y - mid) / r; }
+      let [x, y] = at(wx, wz); const r = Math.max((x - mx) / (S - mx - ICON), (mx - x) / (mx - ICON), (y - my) / (T - my - ICON), (my - y) / (my - ICON)), out = r > 1; if (out) { x = mx + (x - mx) / r; y = my + (y - my) / r; }
       const a = Math.max(0, Math.min(1, (KEEP - this.t + since) / FADE));
       if (kind === "small") { if (!out) { g.globalAlpha = a; g.fillStyle = RED; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } return; } // small spiders: dots
       const o = list.find((q) => q.kind === kind && q.out === out && Math.hypot(q.x - x, q.y - y) < JOIN);
@@ -155,8 +170,10 @@ export class MiniMap {
 
   // yaw: where the camera looks. off: hidden now
   update(dt, yaw, off) {
-    this.t += dt; this._refresh(); this._shot(); if (off === this.shown) { this.shown = !off; this.canvas.style.visibility = off ? "hidden" : "visible"; }
+    this.t += dt; this._refresh();
+    const h = this.game.state.heading, f = this.bx === undefined ? 1 : 1 - Math.exp(-dt / GLIDE), sx = Math.sin(h), sy = Math.cos(h); this.bx = (this.bx ?? 0) + (sx - (this.bx ?? 0)) * f; this.by = (this.by ?? 0) + (sy - (this.by ?? 0)) * f;
+    this._shot(); if (off === this.shown) { this.shown = !off; this._show(); }
     if ((this.due -= dt) > 0) return; this.due = Math.max(0, this.due + 1 / RATE);
-    this._look(); if (!off) this._draw(yaw);
+    this._look(); if (!off && !this.folded) this._draw(yaw);
   }
 }
