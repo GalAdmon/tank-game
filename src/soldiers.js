@@ -102,7 +102,7 @@ export class Soldiers {
     }
     return at;
   }
-  onHit(p, big) { const u = this._hit; this._hit = null; if (u) { this.game.hitMark?.(big); this.kill(u); } if (big) this._blast(p, SHELL); return { quiet: true }; }
+  onHit(p, big) { const u = this._hit; this._hit = null; if (u) { this.game.hitMark?.(big); this.kill(u); } if (big) this._blast(p, SHELL); return { quiet: !big }; } // a shell bursts on him, and is seen to
   onBlast(p, v, o) { this._blast(p, o?.radius ?? SHELL, !v); }
   // above: it came down on them (a mortar bomb). Otherwise a man with a wall or a bank between him and the burst is far safer
   _blast(p, r0, above = false) {
@@ -122,6 +122,8 @@ export class Soldiers {
     if (!this.lods) return; this.t += dt;
     const n = [0, 0, 0], cam = this.scene.activeCamera.globalPosition, sun = this.sun, zoom = Math.tan(0.4) / Math.tan(this.scene.activeCamera.fov / 2); let k = 0;
     for (const u of this.list) {
+      if (u.lastX !== undefined && dt > 0) { const e = Math.min(1, dt * 12), vx = (u.x - u.lastX) / dt, vz = (u.z - u.lastZ) / dt; if (Math.hypot(vx, vz) < 9) { u.vx = (u.vx || 0) + (vx - (u.vx || 0)) * e; u.vz = (u.vz || 0) + (vz - (u.vz || 0)) * e; } } // how fast he moves: the lead (firecontrol.js)
+      u.lastX = u.x; u.lastZ = u.z;
       const c = this._clip(u); u.t += (u.rush || 1) * dt * u.speed * FPS;
       if (LOOPS[u.clip]) u.t %= c.count - 1; // the last picture is the first one again
       else if (u.t >= c.count - 1) { if (u.then) this.play(u, u.then); else u.t = c.count - 1; }

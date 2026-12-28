@@ -2,6 +2,7 @@
 // Shells fly on a real ballistic path, land on the sand and explode; everything kicks up the fine powder.
 import { addCloud, ageClouds, blowAway } from "./smokewind.js";
 import { Q } from "./quality.js";
+import { layOn } from "./firecontrol.js";
 import {
   Vector3, Color3, Color4, Matrix, Quaternion, MeshBuilder, StandardMaterial, DynamicTexture, ParticleSystem,
   PointLight, Mesh, TransformNode, Scalar, Texture,
@@ -212,9 +213,12 @@ export class Weapons {
   _gunWorld(local) { return Vector3.TransformCoordinates(local, this.tank.gun.getWorldMatrix()); }
   _gunDir() { return Vector3.TransformNormal(new Vector3(0, 0, 1), this.tank.gun.getWorldMatrix()).normalize(); }
 
+  // which way a round leaves: along the gun, or exactly at the man the sight is on (firecontrol.js)
+  _laid(from, speed) { const d = this._gunDir(); return layOn(window.__game, this._gunWorld(this.muzzle), d, speed, from) || d; }
+
   // where a shell fired now would land (for the aiming marker)
   predictImpact() {
-    let p = this._gunWorld(this.muzzle), v = this._gunDir().scale(SHELL_SPEED);
+    let p = this._gunWorld(this.muzzle), v = this._laid(p, SHELL_SPEED).scale(SHELL_SPEED);
     const dt = 0.01;
     let seg = p; // targets (spider, range, camp) are checked on three straight ~230 m legs of the flight (the arc sags only ~0.2 m over each)
     for (let i = 1; i <= 400; i++) {
@@ -277,7 +281,7 @@ export class Weapons {
     this.hull.target = 0; this.hull.v -= 2.6; // slammed back by the blast
     this._ring(m.add(dir.scale(1.5)), dir);
     this.lastShot = { start: m.clone(), dir: dir.clone(), t: 0 };
-    this.projectiles.push({ p: m.clone(), v: dir.scale(SHELL_SPEED), life: 5, big: true });
+    this.projectiles.push({ p: m.clone(), v: this._laid(m, SHELL_SPEED).scale(SHELL_SPEED), life: 5, big: true });
     // flash, light, recoil, blast
     this.flashTime = 0.09;
     this.flash.position.copyFrom(m.add(dir.scale(1.2)));
@@ -666,7 +670,7 @@ export class Weapons {
 
   // ---------- coaxial machine gun ----------
   _mgShot() {
-    const m = this._gunWorld(this.coax), dir = this._gunDir();
+    const m = this._gunWorld(this.coax), dir = this._laid(m, MG_SPEED);
     // a little spread, like a real machine gun on a moving tank
     const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
     const v = dir.add(spread).normalize().scale(MG_SPEED);
