@@ -21,5 +21,6 @@ export async function openModel(url, scene) {
 }
 
 // sounds: they can only be prepared after the first touch, but by then they should already be here. Then they are let go of.
-export async function sound(url) { const b = await file(url, { priority: "low" }); files.delete(url); return b; }
-export async function fetchAhead(urls) { for (const u of urls) await file(u, { priority: "low" }).catch(() => {}); }
+const used = new Set(); // a sound taken before its turn came is not fetched again
+export async function sound(url) { used.add(url); const b = await file(url, { priority: "low" }); files.delete(url); return b; }
+export async function fetchAhead(urls) { for (const u of urls) if (!used.has(u)) await file(u, { priority: "low" }).catch(() => {}); }
