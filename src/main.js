@@ -6,7 +6,7 @@ import {
 } from "./babylon.js";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
-import { bermHeight, RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
+import { RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
@@ -45,7 +45,7 @@ import { Soldiers } from "./soldiers.js";
 import { SoldierDrill } from "./soldierdrill.js";
 import { Halo } from "./halo.js";
 import { Site } from "./site.js";
-import { landSteep } from "./ambushland.js";
+import { restOn, uphill, sideslip } from "./climb.js";
 import { DriveMarks } from "./drivemarks.js";
 import { HitFrom } from "./hitfrom.js";
 import { Foe } from "./foe.js";
@@ -145,6 +145,7 @@ const down = (...c) => c.some((k) => keys.has(k));
 // turret when aiming high, so high and low targets could not be reached (Gal 2026-12-26).
 const AIM_REST = -0.038, LIFT = 0.28;    // aim at the start (a little below level); how high the camera sits behind the tank, as an angle
 const GUN_LOW = -0.12, GUN_HIGH = 0.35;  // Merkava 4: about -7 to +20 deg, measured from the hull
+const HELD_MAX = 0.14; // rad: how far the camera follows a gun that the hull's tilt has pushed off its aim
 const view = { yaw: 0, elev: AIM_REST, dist: 13, lo: GUN_LOW, hi: GUN_HIGH, held: 0 }; // lo..hi: what the gun reaches as the hull stands now
 // The aim stops where the gun stops, and moves again the moment the hand turns back
 const tiltAim = (d) => {
@@ -430,8 +431,9 @@ scene.onBeforeRenderObservable.add(() => {
   const throttle = hull.lost ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
   const drive = hull.drive, steer = hull.lost ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
-  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_FWD * drive * throttle, (state.speed > MAX_FWD * drive ? BRAKE * 0.6 : ACCEL) * dt);
-  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, MAX_REV * Math.max(drive, 0.5) * throttle, ACCEL * 0.7 * dt);
+  const top = MAX_FWD * drive * uphill(-state.pitch), topRev = MAX_REV * Math.max(drive, 0.5) * uphill(state.pitch); // slower on a climb; speed carries it part of the way
+  if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, top * throttle, (state.speed > top ? BRAKE * 0.6 : ACCEL) * dt);
+  else if (throttle < 0) state.speed = state.speed > 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, topRev * throttle, ACCEL * 0.7 * dt);
   else state.speed = approach(state.speed, 0, DRAG * dt);
   // turning is slower at high speed; steering reverses naturally when backing up like a real tank's hull
   const turnTarget = steer * TURN_RATE * (1 - 0.45 * Math.min(1, Math.abs(state.speed) / MAX_FWD));
@@ -440,19 +442,10 @@ scene.onBeforeRenderObservable.add(() => {
   view.yaw += state.turn * dt; // the view turns with the hull; the mouse adds to it
 
   const fwd = new Vector3(Math.sin(state.heading), 0, Math.cos(state.heading));
-  state.pos.addInPlace(fwd.scale(state.speed * dt));
-  { // compound berms (berms.js): the tank climbs their soft foot, but ~40 deg loose sand is steeper than a
-    // Merkava can climb (~31 deg), so it stalls against them and slides back a little
-    const sideV = new Vector3(-fwd.z, 0, fwd.x), lead = Math.sign(state.speed) || 1;
-    const worstAt = (px, pz) => {
-      let w = 0;
-      for (const [f, sd] of [[4.4 * lead, 0], [4.4 * lead, 1.6], [4.4 * lead, -1.6], [0, 1.9], [0, -1.9]])
-        w = Math.max(w, bermHeight(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd), landSteep(px + fwd.x * f + sideV.x * sd, pz + fwd.z * f + sideV.z * sd) * 0.8);
-      return w;
-    };
-    const step = fwd.scale(state.speed * dt), now = worstAt(state.pos.x, state.pos.z);
-    // only stop a move that goes further up the berm: backing away or turning off it always works
-    if (now > 1.0 && now > worstAt(state.pos.x - step.x, state.pos.z - step.z)) { state.pos.subtractInPlace(step); state.speed *= -0.15; }
+  const right = new Vector3(-fwd.z, 0, fwd.x); // points to the tank's right (-X local)
+  { // over any bank or heap (climb.js): on a slope part of the way goes into height, and leaning too far sideways it slides down
+    const step = fwd.scale(state.speed * Math.cos(state.pitch) * dt).addInPlace(right.scale(sideslip(state.roll) * dt));
+    state.pos.addInPlace(step);
     { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state) + site.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
     const solid = () => camp.blocks(state) || supply.blocks(state) || site.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
@@ -461,18 +454,14 @@ scene.onBeforeRenderObservable.add(() => {
     } // runs things down (Gal 2026-12-22)
   }
 
-  // sit on the sand: sample under the front, back and both sides
-  const right = new Vector3(-fwd.z, 0, fwd.x); // points to the tank's right (-X local)
-  const h = (o) => terrain.heightAt(state.pos.x + o.x, state.pos.z + o.z);
-  const hF = h(fwd.scale(3.3)), hB = h(fwd.scale(-3.3));
-  const hL = h(right.scale(-1.5)), hR = h(right.scale(1.5));
-  const targetY = (hF + hB + hL + hR) / 4;
-  const targetPitch = Math.atan2(hB - hF, 6.6);
-  const targetRoll = Math.atan2(hL - hR, 3.0);
-  const k = 1 - Math.exp(-dt * 8);
-  state.y += (targetY - state.y) * k;
-  state.pitch += (targetPitch - state.pitch) * k;
-  state.roll += (targetRoll - state.roll) * k;
+  // sit on the sand
+  const lie = restOn((x, z) => terrain.heightAt(x, z), state.pos.x, state.pos.z, state.heading);
+  const ease = (err, more) => err * (1 - Math.exp(-dt * (8 + more * Math.max(0, Math.abs(err) - 0.05)))); // soft over ripples, quick where the ground really rises, or it would drive through it
+  state.y += ease(lie.y - state.y, 60);
+  const bite = (state.pitch - lie.pitch) * Math.sign(state.speed); // the leading end is still lower than the bank in front of it: it ploughs in, and that costs speed
+  if (bite > 0.05) state.speed *= Math.exp(-dt * 14 * (bite - 0.05));
+  state.pitch += ease(lie.pitch - state.pitch, (state.pitch - lie.pitch) * state.speed > 0 ? 30 : 0); // the leading end goes up at once, but it tips over a crest with all its weight
+  state.roll += ease(lie.roll - state.roll, 10);
   // body rocks back when speeding up and dips when braking
   const acc = (state.speed - prevSpeed) / Math.max(dt, 1e-4);
   state.lean += (Scalar.Clamp(-acc * 0.006, -0.04, 0.04) - state.lean) * (1 - Math.exp(-dt * 4));
@@ -543,7 +532,8 @@ scene.onBeforeRenderObservable.add(() => {
   // the picture: the camera tips just enough that the sight stays where it was on the screen.
   // The camera looks where the gun is aimed, tipped down by a fixed angle, so the sight keeps its place on the screen and
   // the tank stays below it. While the mortar is aimed the circle leads, not the gun: then the view stays level.
-  const elev = view.elev + view.held, gunY = state.y + 2.2, reach = view.dist + 7 * mortar.view;
+  // On a steep climb the gun points at the sky whatever the player does: from outside the camera goes only part of the way with it, or the tank would drop out of the picture.
+  const held = sight.on ? view.held : Scalar.Clamp(view.held, -HELD_MAX, HELD_MAX), elev = view.elev + held, gunY = state.y + 2.2, reach = view.dist + 7 * mortar.view;
   const look = -Math.atan2(reach * Math.sin(lift), reach * Math.cos(lift) + 4) + (elev - AIM_REST) * (1 - mortar.view);
   const ahead = eye.add(new Vector3(Math.sin(view.yaw), Math.tan(look), Math.cos(view.yaw)).scale(16));
   focus.update(dt, state.pos, gunY, { yaw: view.yaw, elev }, state.speed, sight.on || mortar.aiming || spin.active || lobby);

@@ -1,6 +1,6 @@
 // Shape of the start compound ("magnan", Gal 2026-12-22): a rectangle of bulldozed sand berms around a
 // tank laager, with one exit gap facing the way the tank looks (+Z). The berms are part of the ground:
-// Terrain.heightAt adds them, so the tank climbs their foot, shells hit them and enemies walk over them.
+// Terrain.heightAt adds them, so the tank drives over them (climb.js), shells hit them and enemies walk over them.
 //
 // Sizes (research): a Merkava 4 is ~9 m long with the gun, 3.7 m wide and ~2.7 m to the turret roof.
 // Gal: the berms are a bit higher than the tank, so they really shield it from direct fire -> ~3.3 m.
