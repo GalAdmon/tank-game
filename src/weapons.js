@@ -136,6 +136,7 @@ export class Weapons {
     this.flashLong = MeshBuilder.CreatePlane("muzzleFlashLong", { width: 1, height: 1 }, scene); // the long tongue of fire
     this.flashLong.material = flashMat; this.flashLong.parent = tank.gun; this.flashLong.isVisible = false; this.flashLong.isPickable = false;
     this.flashLong.rotation.x = Math.PI / 2;
+    this.flashLong.scaling.set(1.4, 5, 1); this.flashLong.computeWorldMatrix(true); // stretched from the start: a stretched thing is drawn by a program of its own, and it should be built in the lobby
     this.mgFlash = MeshBuilder.CreatePlane("mgFlash", { size: 0.35 }, scene);
     this.mgFlash.material = flashMat; this.mgFlash.billboardMode = Mesh.BILLBOARDMODE_ALL;
     this.mgFlash.isVisible = false; this.mgFlash.isPickable = false;

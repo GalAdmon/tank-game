@@ -22,7 +22,7 @@ import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
 import { CamelSpider } from "./spider.js";
 import { Quality, Q, applyShadowQuality } from "./quality.js";
-import { calmParticles, settleMaterials } from "./thrift.js";
+import { calmParticles, prepare, settleMaterials } from "./thrift.js";
 import { cutLaunchers, Trophy } from "./trophy.js";
 import { Slew } from "./slew.js";
 import { Squad } from "./squad.js";
@@ -621,6 +621,7 @@ const foe = (G.foe = new Foe(scene, camera, G)); // a faint red outline round th
 tank.join(); // everything that looks for parts of the tank by name is made by now
 castSimply(shadowGen, tank, halo.shape);
 settleMaterials(scene, quality);
+prepare(scene);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // ---------- where a game begins: the first time in the compound, with the lessons; after that at the way out of the range ----------
 const CHECKPOINT = [8, 104, 0.5]; // x, z, heading: the range and the compound behind it, open desert ahead
