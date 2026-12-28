@@ -93,7 +93,7 @@ export class Markers {
       y -= m.lift; // over a target standing on the horizon: leave it in plain sight
       // never on top of the phone's fire buttons: over that column it rises to sit just above it
       const now = performance.now();
-      if (!this.btnRect || now - this.btnT > 1000) { this.btnT = now; const b = document.getElementById("btns"); this.btnRect = b ? b.getBoundingClientRect() : null; const q = document.getElementById("miniMap"); this.mapRect = q && q.style.visibility === "visible" ? q.getBoundingClientRect() : null; }
+      if (!this.btnRect || now - this.btnT > 1000) { this.btnT = now; const b = document.getElementById("btns"); this.btnRect = b ? b.getBoundingClientRect() : null; const q = this.map?.box; this.mapRect = q ? q.getBoundingClientRect() : null; }
       const br = this.btnRect;
       const mr = this.mapRect; // nor on the map, where it would look like something on it: it drops to just below
       if (mr && mr.width && x + W / 2 > mr.left && x - W / 2 < mr.right && y - H / 2 < mr.bottom) y = mr.bottom + H / 2 + 6;

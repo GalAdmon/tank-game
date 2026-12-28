@@ -261,9 +261,14 @@
     #mortarRing { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; display: none; }
     #mortarRing path { stroke: #7dff9a; stroke-width: 1.8; } #mortarRing .spot { fill: rgba(125,255,154,.3); } #mortarRing .arc { fill: none; } body.lobby #mortarRing { visibility: hidden; }
     /* the map (src/minimap.js): flush with the top of the screen, its left side in line with the drive ring's, clear of the menu button */
-    #miniMap { position: fixed; top: 0; left: max(calc(var(--joyX, 110px) - 55px), calc(50px + var(--corner))); width: min(150px, 39vh); height: min(150px, 39vh); box-sizing: border-box; z-index: 3; pointer-events: none; visibility: hidden;
-      border: 1px solid rgba(255,250,235,.5); border-top: 0; }
-    body.lobby #miniMap { display: none; }
+    #miniMap, #btnMap { --mapX: max(calc(var(--joyX, 110px) - 55px), calc(50px + var(--corner))); position: fixed; left: var(--mapX); box-sizing: border-box; z-index: 3; touch-action: none; cursor: pointer;
+      visibility: hidden; pointer-events: none; opacity: 0; transition: transform .18s ease-in, opacity .18s, visibility 0s .18s; }
+    #miniMap { top: 0; width: min(150px, 39vh); height: min(138px, 36vh); border: 1px solid rgba(255,250,235,.5); border-top: 0; transform: scale(.25); transform-origin: 14px 14px; }
+    /* folded: a round button in the map's own corner, one of the same set as the others */
+    #btnMap { top: 8px; width: 46px; height: 46px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; display: flex; align-items: center; justify-content: center; }
+    #btnMap svg { width: 52%; height: 52%; }
+    #miniMap.on, #btnMap.on { visibility: visible; pointer-events: auto; opacity: 1; transform: none; transition: transform .18s ease-out, opacity .18s; }
+    body.lobby #miniMap, body.lobby #btnMap { display: none; }
     /* damage (src/hull.js), shown on the marker itself */
     #dial .hull path.en, #dial .hull path.fi { stroke: none; } #dial.en .hull path.en, #dial.fi .hull path.fi { stroke: #ff5a3c; stroke-width: 3; }
     #dial.h1 .hull .body { stroke: #ffe08a; } #dial.h2 .hull .body { stroke: #ff9d45; fill: rgba(255,157,69,.18); } #dial.h3 .hull .body { stroke: #ff4d36; fill: rgba(255,77,54,.32); animation: hurt 1s ease-in-out infinite; } #dial.h4 .hull .body { stroke: #6b625a; fill: rgba(30,26,20,.6); }
