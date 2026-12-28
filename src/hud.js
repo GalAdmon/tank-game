@@ -5,7 +5,7 @@
 //  - a reload bar under the sight and a ring on the fire button, range next to the sight
 //  - a top-down hull and turret marker at the bottom (which way the hull faces, which way the gun faces)
 //  - dark see-through buttons with icons and round counts
-// No map, score, timer or health bars: there are no enemies yet, and a map would break the endless desert.
+// No score, timer or health bars. The map is in minimap.js.
 import { ICONS } from "./icons.js";
 import { MORTAR_RELOAD } from "./mortar.js";
 import { MG_BELT_SWAP } from "./weapons.js";

@@ -1,0 +1,162 @@
+// The map in the top left corner (Gal 2026-12-28): a square picture of the ground from above, like the live feed of a drone, with
+// the tank always in its middle and the enemies on it in red. It says roughly where things are around the tank, no more.
+//
+// Symbols: the ones armies really use, NATO APP-6 / MIL-STD-2525: a red diamond is "enemy", and the sign inside says what kind.
+// Crossed lines are infantry (once the crossed belts on a soldier's chest), an oval is armour (a tank's track), and there are
+// signs for an armoured personnel carrier and a truck. Drawn after milsymbol (MIT), with thicker lines, as they are tiny here.
+// A diamond with nothing in it: an enemy no army has a sign for, that is, the giant spider.
+//
+// North stays up and the tank turns on the map: Gal wants to see which way it faces.
+//
+// It is a projection on the view and not a thing in the world: whites and greys, see-through like the rest of the display (Gal).
+//
+// An enemy is marked only when he fires, or when the player has the sight on him and fires, hit or miss (Gal): sweeping the
+// sight over the ground marks nobody. The mark follows him where he really is, and is gone a few seconds after the last shot.
+import { smokeBetween } from "./spider.js";
+import { extraHeight } from "./berms.js";
+import { land, roadU, toWorld, ROAD } from "./ambushland.js";
+
+// ---- numbers to play with ----
+const REACH = 130;      // m from the tank to the edge: the sand heaps and most of an ambush fit in, and a team is still a few fingers wide
+const RATE = 15;        // times a second it is drawn
+const ICON = 8.2;       // px, half a symbol
+const JOIN = 9;         // px: the same kind closer together than this share one symbol
+const KEEP = 5, FADE = 1.2; // s a mark stays after the last shot, and how much of that it spends fading
+const ON = 2.2, WIDE = 0.02; // the shot was meant for him: this close to the line of fire (m), and further off a little more (m for each m)
+const RED = "#f0200c", LINE = "#fffaf0", DARK = "#2a0a06"; // the red of the threat arrow
+
+const SIGNS = {
+  men: "M-4.6 -4.6L4.6 4.6M4.6 -4.6L-4.6 4.6",
+  tank: "M-2.6 -2.6H2.6A2.6 2.6 0 0 1 2.6 2.6H-2.6A2.6 2.6 0 0 1 -2.6 -2.6Z",
+  apc: "M-3.6 4V-2.4L0 -4L3.6 -2.4V4Z",
+  truck: "M-3.6 -3.6V3.6H3.6V-3.6Q0 -1.2 -3.6 -3.6Z",
+  beast: "",
+};
+const PX = 1.5;         // points per metre of the picture of the ground
+
+export class MiniMap {
+  constructor(game) {
+    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = 0; this.shown = false;
+    const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
+    this.ctx = c.getContext("2d"); this.ground = null;
+    this.icons = {}; for (const k in SIGNS) this.icons[k] = null;
+    addEventListener("resize", () => (this.size = 0));
+  }
+  clear() { this.known.clear(); }
+
+  // ---------- the ground from above, from the heights the terrain keeps anyway: slopes lit from the north-west as on every map,
+  // thin contour lines, and the bushes as dark dots. Made again when the ground re-centres, a few rows in each frame
+  *_paint() {
+    const T = this.game.terrain, H = T.heights, m = T.n + 2, ox = T.ox - 2, oz = T.oz - 2, small = this.small ||= Object.assign(document.createElement("canvas"), { width: m, height: m });
+    const g = small.getContext("2d"), I = g.createImageData(m, m), D = I.data, B = new Float32Array(m * m);
+    for (let j = 0; j < m; j++) { for (let i = 0; i < m; i++) B[j * m + i] = H[j * m + i] + extraHeight(ox + i * 2, oz + j * 2); if (j % 40 === 39) yield; }
+    for (let j = 1; j < m - 1; j++) {
+      for (let i = 1; i < m - 1; i++) {
+        const k = j * m + i, h = B[k], dx = (B[k + 1] - B[k - 1]) / 4, dz = (B[k + m] - B[k - m]) / 4, s = Math.hypot(dx, dz);
+        const lit = Math.max(-0.42, Math.min(0.3, (dz - dx) * -1.15)); // north is +z and west is +x: a slope that falls that way is bright
+        const f = h / 0.5, off = Math.abs(f - Math.round(f)) * 0.5, line = s > 0.004 ? Math.max(0, 1 - off / (s * 2)) * Math.min(1, 0.09 / s) : 0; // a contour every half metre, one point wide, and none where they would run together
+        const grain = ((Math.imul(i * 73 + ox, 374761393) ^ Math.imul(j * 91 + oz, 668265263)) >>> 24) / 255 - 0.5;
+        const o = ((m - 1 - j) * m + (m - 1 - i)) * 4; // east (-x) is on the right
+        const v = 0.36 + 0.03 * h + lit * 1.35 + 0.05 * grain, c = v + (1 - v) * 0.5 * line; // level ground is a grey glass, slopes and lines show on it in white and in black
+        D[o] = D[o + 1] = D[o + 2] = 255 * c; D[o + 3] = 255 * Math.min(0.85, 0.35 + 0.9 * Math.abs(lit) + 0.2 * line);
+      }
+      if (j % 40 === 0) yield;
+    }
+    g.putImageData(I, 0, 0);
+    const big = Object.assign(this.spare || document.createElement("canvas"), { width: m * 2 * PX, height: m * 2 * PX }), b = big.getContext("2d");
+    b.imageSmoothingQuality = "high"; b.drawImage(small, 0, 0, big.width, big.height);
+    const G = { canvas: big, x1: ox + (m - 0.5) * 2, z1: oz + (m - 0.5) * 2 }, at = (x, z) => [(G.x1 - x) * PX, (G.z1 - z) * PX];
+    const S = this.game.site;
+    if (land.on) { // the road to the ambush
+      b.strokeStyle = "rgba(255,255,255,.4)"; b.lineWidth = 1.6; b.lineJoin = "round";
+      for (const e of [-1, 1]) { b.beginPath(); for (let v = ROAD.v0; v <= ROAD.v1; v += 6) { const p = toWorld(roadU(v) + e, v); b.lineTo(...at(p.x, p.z)); } b.stroke(); }
+    }
+    const P = this.game.bushes, n = P?.mesh.thinInstanceCount || 0; b.fillStyle = "rgba(20,20,20,.4)";
+    for (let i = 0; i < n; i++) { const [x, y] = at(P.buf[i * 16 + 12], P.buf[i * 16 + 14]); b.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); }
+    if (S?.on) { b.fillStyle = "rgba(255,255,255,.6)"; for (const q of S.things) { const [x, y] = at(q.x, q.z), r = q.what === "car" ? 3 : 1.6; b.fillRect(x - r, y - r, r * 2, r * 2); } }
+    this.spare = this.ground?.canvas || null; this.ground = G;
+  }
+  _refresh() {
+    if (this.job) { if (this.job.next().done) this.job = null; return; }
+    const T = this.game.terrain; if (T.job || T.changed) return;
+    if (this.from !== T.heights) { this.from = T.heights; this.job = this._paint(); }
+  }
+
+  // ---------- who is marked
+  // everyone there is: f(who, kind, x, y, z)
+  _each(f) {
+    const G = this.game, S = G.soldiers, R = G.range, T = G.thief, W = G.spider;
+    for (const u of S?.list || []) if (!u.down) f(u, "men", u.x, u.y + (S.low(u) ? 0.7 : 1.1), u.z);
+    if (R && !R.gone) for (const h of R._all()) if (!h.hit) { const p = h.pos || h; f(h, h.kind === "armor" ? "apc" : h.kind === "soft" ? "truck" : "men", p.x, p.y + 0.9, p.z); }
+    if (T?.alive) f(T, "truck", T.pos.x, T.pos.y + 0.9, T.pos.z);
+    if (W?.visible && !["dying", "dead", "wait"].includes(W.mode)) f(W, "beast", W.pos.x, W.root.position.y, W.pos.z);
+    for (const b of G.brood?.list || []) if (!["dead", "flat", "dig", "on"].includes(b.mode)) f(b, "small", b.p.x, b.p.y + 0.3, b.p.z);
+  }
+  // is there a clear line from the tank to him?
+  _sees(x, y, z) {
+    const G = this.game, st = G.state, d = Math.hypot(x - st.pos.x, z - st.pos.z), eye = st.y + 2.6; if (smokeBetween(G.weapons, st.pos, { x, y, z })) return false;
+    if (G.site?.on) return G.site.los(st.pos.x, eye, st.pos.z, x, y, z);
+    for (let m = 6; m < d - 3; m += 4) { const f = m / d; if (G.terrain.heightAt(st.pos.x + (x - st.pos.x) * f, st.pos.z + (z - st.pos.z) * f) > eye + (y - eye) * f) return false; }
+    return true;
+  }
+  // every frame: has the player just fired the cannon or the machine gun? Then whoever was in plain sight under the gun is marked
+  _shot() {
+    const W = this.game.weapons, fired = (this.charging && !W.charge) || W.mgCount > this.mg; this.charging = !!W.charge; this.mg = W.mgCount; if (!fired) return;
+    const o = W._gunWorld(W.coax), d = W._gunDir(), L = Math.hypot(d.x, d.z) || 1;
+    this._each((who, kind, x, y, z) => {
+      const dx = x - o.x, dz = z - o.z, t = (dx * d.x + dz * d.z) / L, wide = ON + WIDE * t + (kind === "beast" ? 3 : 0);
+      if (t > 2 && Math.abs(dx * d.z - dz * d.x) / L < wide && Math.abs(o.y + (d.y / L) * t - y) < wide + 0.5 && this._sees(x, y + 0.5, z)) this.known.set(who, this.t);
+    });
+  }
+  _look() { // the ones who are firing
+    const G = this.game; for (const u of G.soldiers?.list || []) if (!u.down && u.clip === "shoot") this.known.set(u, this.t);
+    for (const m of G.ambush?.men || []) if (m.serve > 0 && !m.u.down) this.known.set(m.u, this.t); // the mortar crew
+    for (const [k, t] of this.known) if (this.t - t > KEEP) this.known.delete(k);
+  }
+
+  // ---------- drawing
+  _icon(kind) { // each symbol is drawn once
+    const S = Math.ceil(ICON * 2 * this.k) + 2, c = Object.assign(document.createElement("canvas"), { width: S, height: S }), g = c.getContext("2d");
+    g.translate(S / 2, S / 2); g.scale(this.k * ICON / 10, this.k * ICON / 10); g.lineJoin = "round";
+    const d = new Path2D("M0 -9.3L9.3 0L0 9.3L-9.3 0Z"), p = new Path2D(SIGNS[kind]);
+    g.fillStyle = RED; g.fill(d); g.strokeStyle = DARK; g.lineWidth = 1.2; g.stroke(d);
+    g.strokeStyle = LINE; g.lineWidth = 1.8; if (kind === "tank") { g.fillStyle = LINE; g.fill(p); } g.stroke(p); return c;
+  }
+  _fit() {
+    const box = this.canvas.getBoundingClientRect(); if (!box.width) return false;
+    this.size = box.width; this.k = Math.min(3, devicePixelRatio || 1); this.canvas.width = this.canvas.height = Math.round(this.size * this.k);
+    for (const k in SIGNS) this.icons[k] = this._icon(k); return true;
+  }
+  _draw(yaw) {
+    if (!this.size && !this._fit()) return;
+    const G = this.game, st = G.state, g = this.ctx, S = this.size, mid = S / 2, k = mid / REACH, px = st.pos.x, pz = st.pos.z, at = (x, z) => [mid - (x - px) * k, mid - (z - pz) * k];
+    g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, S, S); const M = this.ground;
+    if (M) { const w = REACH * 2 * PX; g.drawImage(M.canvas, (M.x1 - px - REACH) * PX, (M.z1 - pz - REACH) * PX, w, w, 0, 0, S, S); }
+    if (G.site?.on) { // walls, as long as they stand
+      g.strokeStyle = "rgba(255,255,255,.85)"; g.lineWidth = 1.3; g.beginPath(); for (const p of G.site.panels) if (p.up) { g.moveTo(...at(p.ax, p.az)); g.lineTo(...at(p.bx, p.bz)); } g.stroke();
+    }
+    // what the camera sees, and the tank: its hull, and its gun
+    g.save(); g.translate(mid, mid); g.save(); g.rotate(-yaw);
+    const e = g.createLinearGradient(0, 0, 0, -mid); e.addColorStop(0, "rgba(255,250,235,.3)"); e.addColorStop(1, "rgba(255,250,235,0)"); g.fillStyle = e; g.beginPath(); g.moveTo(0, 0); g.lineTo(-mid * 0.75, -mid); g.lineTo(mid * 0.75, -mid); g.fill(); g.restore();
+    g.lineJoin = g.lineCap = "round"; g.rotate(-st.heading); g.fillStyle = LINE; g.strokeStyle = "#1e1a14"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-3.8, -4.6); g.lineTo(-2.2, -7); g.lineTo(2.2, -7); g.lineTo(3.8, -4.6); g.lineTo(3.8, 6); g.lineTo(-3.8, 6); g.closePath(); g.fill(); g.stroke();
+    g.rotate(-st.turretYaw); for (const [c, w] of [["#1e1a14", 3.6], [LINE, 1.6]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -12.5); g.stroke(); } g.fillStyle = "#1e1a14"; g.beginPath(); g.arc(0, 0, 2.3, 0, 7); g.fill(); g.restore();
+    // enemies, where they are now. Close ones of a kind share a symbol, and those off the map wait at its edge, smaller
+    const list = [], lim = mid - ICON;
+    if (this.known.size) this._each((who, kind, wx, wy, wz) => {
+      const since = this.known.get(who); if (since === undefined) return;
+      let [x, y] = at(wx, wz); const r = Math.max(Math.abs(x - mid), Math.abs(y - mid)) / lim, out = r > 1; if (out) { x = mid + (x - mid) / r; y = mid + (y - mid) / r; }
+      const a = Math.max(0, Math.min(1, (KEEP - this.t + since) / FADE));
+      if (kind === "small") { if (!out) { g.globalAlpha = a; g.fillStyle = RED; g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } return; } // small spiders: dots
+      const o = list.find((q) => q.kind === kind && q.out === out && Math.hypot(q.x - x, q.y - y) < JOIN);
+      if (o) { o.x += (x - o.x) / ++o.n; o.y += (y - o.y) / o.n; o.a = Math.max(o.a, a); } else list.push({ kind, x, y, out, a, n: 1 });
+    });
+    const w = this.icons.men.width / this.k; for (const o of list) { const z = o.out ? w * 0.72 : w; g.globalAlpha = o.a; g.drawImage(this.icons[o.kind], o.x - z / 2, o.y - z / 2, z, z); }
+  }
+
+  // yaw: where the camera looks. off: hidden now
+  update(dt, yaw, off) {
+    this.t += dt; this._refresh(); this._shot(); if (off === this.shown) { this.shown = !off; this.canvas.style.visibility = off ? "hidden" : "visible"; }
+    if ((this.due -= dt) > 0) return; this.due = Math.max(0, this.due + 1 / RATE);
+    this._look(); if (!off) this._draw(yaw);
+  }
+}

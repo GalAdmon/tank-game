@@ -51,6 +51,7 @@ import { HitFrom } from "./hitfrom.js";
 import { Foe } from "./foe.js";
 import { GunSight } from "./gunsight.js";
 import { Jam } from "./jam.js";
+import { MiniMap } from "./minimap.js";
 import { canvasSize } from "./canvassize.js";
 import { trained, setTrained } from "./progress.js";
 
@@ -590,6 +591,7 @@ scene.onBeforeRenderObservable.add(() => {
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, gunPose); refreshGun();
   foe.update(dt, hit, mortar.aiming || spin.active || lobby);
+  miniMap.update(dt, view.yaw, lobby || !intro.armed || sight.on); // not on the gunner's screen: only the sight and the fire buttons there (Gal 2026-12-27)
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
@@ -603,6 +605,7 @@ scene.onBeforeRenderObservable.add(() => {
 });
 
 const hud = new Hud();
+const miniMap = (G.miniMap = new MiniMap(G)); // the ground from above, top left
 const jam = (G.jam = new Jam(scene, camera, G)); // the picture breaks up when a sniper hits
 { const b = document.getElementById("trophyAlert"); b.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); trophy.arm(); }); }
 // recompute the turret and gun matrices now (the parents first), so a trial aim can be measured
@@ -636,7 +639,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
-  slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); soldierDrill.stop();
+  slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;

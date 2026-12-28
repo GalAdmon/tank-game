@@ -365,6 +365,14 @@ export const CREDITS = [
     changes: "Moved onto our skeleton, arms redone to hold a rifle; aiming and shooting are our own.",
   },
   {
+    what: "Shapes of the military map symbols (milsymbol)",
+    by: "Måns Beckman, Spatial Illusions",
+    source: "https://github.com/spatialillusions/milsymbol",
+    license: "MIT", licenseUrl: "https://opensource.org/license/mit",
+    why: "Our symbols on the map were drawn after its NATO symbols; none of its code is in the game.",
+    changes: "Redrawn by us, simpler and with thicker lines.",
+  },
+  {
     what: "Vite build tool",
     by: "Evan You and Vite contributors",
     source: "https://github.com/vitejs/vite",
