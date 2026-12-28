@@ -14,6 +14,7 @@ import { Constants, Effect, PostProcess, Texture, Vector3 } from "./babylon.js";
 import { ICONS } from "./icons.js";
 import { canvasSize } from "./canvassize.js";
 import { Thermal } from "./thermal.js";
+import { Q } from "./quality.js";
 
 const MAG = 4;               // times closer than the outside view
 const HAND = 0.3;            // how fast the aim follows the hand in here (1 = as outside): about one to one with the picture
@@ -21,6 +22,7 @@ const IN = 0.75, OUT = 0.5;  // s to fly in, and back out
 const GONE = 0.78;           // from this point of the way the tank is no longer drawn
 const EYE = 1.2;             // m ahead of the turret's middle
 const BEND = 0.16;           // how strongly the picture is bent
+const FINE = 1.5;            // points drawn for each point of the page are enough in here: the screen's own grid and bend soften the picture anyway
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 Effect.ShadersStore.gunScreenFragmentShader = `
@@ -54,9 +56,9 @@ float seen(vec2 uv) {
   float grey = dot(c, vec3(0.299, 0.587, 0.114));
   vec2 h = texture2D(heat, uv).rg;
   float glow = 0.0;
-  for (int i = 0; i < 12; i++) {
+  if (texture2DLodEXT(heat, uv, 4.0).r > 0.001) for (int i = 0; i < 12; i++) {
     float a = float(i) * 2.399963, r = 2.0 + float(i) * 0.9;
-    float n = texture2D(heat, uv + vec2(cos(a), sin(a)) * px * r).r; glow += n * n * n / 12.0; // the hotter, the wider it shines
+    float n = texture2D(heat, uv + vec2(cos(a), sin(a)) * px * r).r; glow += n * n * n / 12.0; // the hotter, the wider it shines. Where nothing near is hot, most of the picture, it is skipped
   }
   float tone = mix(0.07 + 0.5 * max(0.0, 0.72 - grey), 0.3 + (grey - 0.6) * 0.62, h.g);
   float fire = smoothstep(0.34, 0.6, c.r - c.b) * smoothstep(0.6, 0.85, c.r) * (1.0 - step(0.02, h.r) * step(h.r, 0.5)); // flames, tracers, a shot, but not the orange of a cold spider
@@ -102,6 +104,7 @@ export class GunSight {
     const engine = scene.getEngine();
     const pp = this.pp = new PostProcess("gunScreen", "gunScreen", ["aspect", "level", "bend", "time", "grid", "blip", "flash", "thermal", "hurt", "px"], ["heat"], 1, null, Texture.BILINEAR_SAMPLINGMODE, engine, false, null, Constants.TEXTURETYPE_UNSIGNED_BYTE);
     this.heat = new Thermal(scene, camera, game); this.thermal = false;
+    this.touch = matchMedia("(pointer: coarse)").matches;
     pp.samples = Math.min(4, engine.getCaps().maxMSAASamples || 1); // edges as smooth as outside
     pp.onApply = (fx) => {
       const k = engine.getRenderWidth() / (canvasSize(engine.getRenderingCanvas()).w || engine.getRenderWidth());
@@ -144,13 +147,17 @@ export class GunSight {
     this.flash = fired ? 0.26 : this.flash * Math.exp(-dt * 7);      // the shot blinds the camera for a blink
     if (want !== this.want) { this.want = want; document.body.classList.toggle("sight", want); }
     this.heat.update(dt, this.thermal && this.level > 0);
-    this._show(this.level > 0); this._hide(this.k >= GONE);
+    if (this.shown) this._fine();
+    this._show(this.level > 0 || (this.warm = (this.warm || 0) + 1) < 8); this._hide(this.k >= GONE);
     const e = this.scene.getEngine(); this.aspect = e.getRenderWidth() / e.getRenderHeight(); this.bend = BEND * this.level;
   }
 
+  // on a phone the world behind the screen is drawn a little coarser than outside; the screen itself stays as sharp as ever
+  _fine() { const k = this.touch ? Math.min(1, FINE / Math.min(window.devicePixelRatio || 1, Q.renderScale)) : 1; if (this.pp._options !== k) this.pp._options = k; }
+
   _show(on) {
     if (on === this.shown) return;
-    this.shown = on;
+    this.shown = on; if (on) this._fine();
     if (on) this.camera.attachPostProcess(this.pp); else this.camera.detachPostProcess(this.pp); // outside, it costs nothing
   }
   // the tank is only left out of the picture: its shadow stays on the sand

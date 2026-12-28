@@ -43,8 +43,8 @@ class HeatPlugin extends MaterialPluginBase {
 export class Thermal {
   constructor(scene, camera, game) {
     Object.assign(this, { scene, camera, game }); this.on = false; this.warm = 0; this.known = new Set();
-    const rtt = this.rtt = new RenderTargetTexture("heat", { ratio: 0.5 }, scene, { generateMipMaps: false, type: Constants.TEXTURETYPE_UNSIGNED_BYTE, generateDepthBuffer: true });
-    rtt.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1);
+    const rtt = this.rtt = new RenderTargetTexture("heat", { ratio: 0.5 }, scene, { generateMipMaps: true, samplingMode: Constants.TEXTURE_TRILINEAR_SAMPLINGMODE, type: Constants.TEXTURETYPE_UNSIGNED_BYTE, generateDepthBuffer: true });
+    rtt.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1); // without it men far away turn into blocks
     rtt.renderList = []; rtt.activeCamera = camera; rtt.clearColor = new Color4(0, 0, 0, 1); rtt.renderParticles = rtt.renderSprites = false;
     rtt.wrapU = rtt.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
     this.clouds = MeshBuilder.CreateSphere("heatSmoke", { diameter: 2, segments: 8 }, scene); // smoke hides the heat behind it, and whoever is inside
