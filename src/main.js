@@ -185,9 +185,9 @@ const joyHome = () => ({ x: Math.max(90, innerWidth * 0.13), y: innerHeight - Ma
 const inDriveZone = (x, y) => { if (document.body.classList.contains("sight")) return false; const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
 const joyPlace = () => {
   const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
-  document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the gunner's view button sits above the ring
+  document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the turret spin button sits beside the ring
   document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // the radio bar: mirror of the ring's gap to the left edge
-  document.body.style.setProperty("--fireX", `${innerWidth * 0.763}px`); document.body.style.setProperty("--fireY", `${h.y}px`); // the cannon button, under the right thumb
+  document.body.style.setProperty("--fireX", `${innerWidth * 0.763}px`); document.body.style.setProperty("--fireY", `${Math.min(h.y, innerHeight - 118)}px`); // the cannon button, under the right thumb; on a low screen a little higher, clear of the bottom row
 };
 const joyRest = () => { joyBase.classList.add("rest"); joyKnob.style.transform = "translate(-50%,-50%)"; };
 joyPlace(); joyRest(); addEventListener("resize", joyPlace);

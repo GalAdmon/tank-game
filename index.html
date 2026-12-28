@@ -223,10 +223,12 @@
     body.touch #btns #btnMg { top: calc(var(--fireY, 70vh) - 72px); } body.touch #btns #btnMortar { left: calc(var(--fireX, 76vw) + 72px); }
     body.touch #btns #btnMortar > svg:not(.rl), body.touch #btns #btnSpin > svg:not(.rl) { width: 62%; height: 62%; }
     body.touch #btns #btnMortar > svg:not(.rl) { width: 50%; height: 50%; transform: translateY(-7px); } /* room for the bombs left */
-    /* smoke sits at the bottom of the screen, right of the hull and turret marker and level with its middle (Gal 2026-12-26) */
-    /* and the turret spin is its mirror on the left, also a way to defend the tank (Gal 2026-12-27) */
-    body.touch #btns #btnSpin { position: fixed !important; left: calc(50% - 108px); right: auto !important; bottom: 17px !important; }
-    body.touch #btns #btnSmoke { position: fixed !important; left: calc(50% + 50px); right: auto !important; bottom: 17px !important; }
+    /* the bottom row, as Gal numbered it on a screenshot (2026-12-28), on one grid with the weapons: 72 px from middle to middle,
+       across and down (--fireY + 72 - half a button). Under the cannon: the
+       gunner's view (1), the smoke to its left (2), the thermal sight to its right, only in that view (3). The turret spin (4) is
+       diagonal to the drive ring, where the driving thumb is least likely to slip onto it (Gal) */
+    body.touch #btns #btnSpin { position: fixed !important; left: calc(var(--joyX, 110px) + 55px); right: auto !important; top: calc(var(--fireY, 70vh) + 43px); }
+    body.touch #btns #btnSmoke { position: fixed !important; left: calc(var(--fireX, 76vw) - 101px); right: auto !important; top: calc(var(--fireY, 70vh) + 43px); }
     #dial .turret.slow circle, #dial .turret.slow > path { stroke: #ffb35c; stroke-dasharray: 3 2.5; }
     /* Trophy alert: only while something is locked on to the tank. The whole strip is the button. */
     #trophyAlert { position: fixed; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); height: 70px; box-sizing: border-box; transform: translate(-50%, 80px); z-index: 5; opacity: 0; pointer-events: none;
@@ -248,8 +250,8 @@
     /* where the threat is: one sharp red arrow the size of an icon (Gal 2026-12-27); the icons' white line keeps it clear of the red strip */
     #trophyAlert .where path { fill: #f0200c; stroke: #fffaf0; stroke-width: 2.4; stroke-linejoin: miter; }
     #trophyAlert.armed .where path { fill: #7dff9a; }
-    /* phone: the strip comes up above the marker, so the two defensive buttons beside it, spin and smoke, stay free while
-       something is locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
+    /* phone: the strip comes up above the marker, so that stays in view while something is
+       locked on; the help line moves up over it. In the gunner's view there is nothing down there to clear */
     body.touch:not(.sight) #trophyAlert { bottom: 84px; } body.touch.alert:not(.sight) #hintLine { bottom: 160px; }
     /* where a hit came from, in the gunner's view (src/hitfrom.js; outside it is drawn round the tank): the red of the alert above */
     #hitFrom { position: fixed; left: 50%; top: 50%; width: min(64vh, 64vw); height: min(64vh, 64vw); transform: translate(-50%, -50%); z-index: 2; pointer-events: none; }
@@ -300,16 +302,16 @@
     #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; filter: var(--hudGlow); }
     #pointer path { fill: rgba(125,255,154,.06); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
-    /* the gunner's view (src/gunsight.js): its button sits above the drive ring, one of the same set. In there only the sight,
+    /* the gunner's view (src/gunsight.js): its button sits under the cannon's, one of the same set. In there only the sight,
        the fire buttons and this button (the way back) are on the screen */
-    #btnSight { display: none; } /* a whole button's width clear of the ring: the thumb driving forward rests above the ring, and pressed it by mistake (Gal 2026-12-27) */
-    body.touch.started #btnSight { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
-      width: 58px; height: 58px; margin: -173px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
+    #btnSight { display: none; } /* never just above the drive ring: the thumb driving forward rests there, and pressed it by mistake (Gal 2026-12-27) */
+    body.touch.started #btnSight { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--fireX, 76vw); top: calc(var(--fireY, 70vh) + 43px);
+      width: 58px; height: 58px; margin: 0 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
       border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
-    /* the thermal sight, right under it: only in the gunner's view, where the drive ring's place is free */
+    /* the thermal sight, right beside it: only in the gunner's view */
     #btnThermal { display: none; } #btnThermal svg { width: 52%; height: 52%; }
-    body.touch.started.sight #btnThermal { display: flex; align-items: center; justify-content: center; position: fixed; left: var(--joyX, 110px); top: var(--joyY, 270px);
-      width: 58px; height: 58px; margin: -103px 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
+    body.touch.started.sight #btnThermal { display: flex; align-items: center; justify-content: center; position: fixed; left: calc(var(--fireX, 76vw) + 72px); top: calc(var(--fireY, 70vh) + 43px);
+      width: 58px; height: 58px; margin: 0 0 0 -29px; padding: 0; border-radius: 50%; z-index: 3; box-sizing: border-box; touch-action: none;
       border: 1px solid rgba(255,250,235,.5); background: rgba(30,26,20,.16); color: #fffaf0; }
     body.touch.started.sight #btnThermal.on { border-color: #7dff9a; color: #7dff9a; } body.lobby #btnThermal, body.unarmed #btnThermal, body.lost #btnThermal { display: none !important; }
     #btnSight svg { width: 54%; height: 54%; } body.touch #btnSight.on { border-color: #7dff9a; color: #7dff9a; }
