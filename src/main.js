@@ -170,7 +170,15 @@ addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY
 if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
 const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
 const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
-const JOY_R = 55;
+const JOY_R = 55, JOY_DEAD = 0.15;
+// Pulling back has less room than pushing forward: the screen ends below the thumb, and full reverse was out of reach
+// (Gal 2026-12-28). So full reverse comes after a shorter pull, shorter still when the thumb landed low. It starts
+// at the same distance and just as gently as before, so a thumb that sags while turning doesn't send the tank backwards.
+const BACK_R = 42, BACK_MIN = 30, EDGE = 30; // px: the usual pull, the shortest one, and the strip at the bottom a thumb can't use
+const backPull = (dy) => {
+  const full = Scalar.Clamp(innerHeight - touch.jy - EDGE, BACK_MIN, BACK_R), start = JOY_DEAD * JOY_R;
+  return dy < start ? 0 : Math.min(1, JOY_DEAD + (1 - JOY_DEAD) * (dy - start) / (full - start));
+};
 // The ring has one fixed place, where the left thumb naturally rests. It never follows the finger: it used to, and an
 // aiming thumb that strayed just left of the middle dragged the ring onto the gun sight (Gal 2026-12-24).
 const joyHome = () => ({ x: Math.max(90, innerWidth * 0.13), y: innerHeight - Math.max(90, innerHeight * 0.3) });
@@ -202,8 +210,8 @@ addEventListener("pointermove", (e) => {
     const d = Math.hypot(dx, dy);
     if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
     joyKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    const dead = (v) => (Math.abs(v) < 0.15 ? 0 : v);
-    touch.throttle = dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
+    const dead = (v) => (Math.abs(v) < JOY_DEAD ? 0 : v);
+    touch.throttle = dy > 0 ? -backPull(dy) : dead(-dy / JOY_R); touch.steer = tiltSteering() ? 0 : dead(-dx / JOY_R); // with tilt on, the thumb is gas only
   } else if (e.pointerId === touch.lookId) {
     if (touch.slop) { if (Math.hypot(e.clientX - touch.lx, e.clientY - touch.ly) < touch.slop) return; touch.slop = 0; touch.lx = e.clientX; touch.ly = e.clientY; return; }
     const f = fineness();

@@ -52,6 +52,8 @@ export class Chunk {
     this.q = from ? Quaternion.FromRotationMatrix(from.getRotationMatrix()) : Quaternion.Identity();
     this.v = new Vector3(); this.w = new Vector3();
     this.inertia = (this.h.lengthSquared() * 2) / 9; // per kilo, the same about every axis: near enough for scrap
+    const half = [this.h.x, this.h.y, this.h.z], least = Math.min(...half); this.thin = half.indexOf(least);
+    this.tall = [0, 1, 2].filter((i) => half[i] > 1.4 * least); this.half = half; // the ways it cannot stay standing
     Object.assign(this, { drag, bounce, grip, flutter }); this.rest = 0; this.still = false; this.landed = 0;
     this.M = new Matrix(); this._R = new Matrix();
   }
@@ -71,10 +73,11 @@ export class Chunk {
       q.toRotationMatrix(this._R);
       const g = ground(this.p.x, this.p.z);
       if (this.p.y - g > this.h.length() + 0.3) continue;
-      let deep = 0, touch = 0;
+      let deep = 0, touch = 0, near = 0;
       for (const c of CORNERS) {
         r.set(c.x * this.h.x, c.y * this.h.y, c.z * this.h.z); Vector3.TransformNormalToRef(r, this._R, rv);
         const pen = ground(this.p.x + rv.x, this.p.z + rv.z) - (this.p.y + rv.y);
+        if (pen > -0.025) near++; // it trembles by a hair while lying still: that counts as touching
         if (pen <= 0) continue;
         touch++; deep = Math.max(deep, pen);
         Vector3.CrossToRef(this.w, rv, vp); vp.addInPlace(this.v);
@@ -86,11 +89,22 @@ export class Chunk {
         this.v.addInPlace(J); Vector3.CrossToRef(rv, J, vp); this.w.addInPlace(vp.scaleInPlace(1 / this.inertia));
       }
       if (deep) this.p.y += deep * 0.6;
-      if (touch) { this.w.scaleInPlace(1 - Math.min(0.5, 4 * d)); this.v.x *= 1 - 2 * d; this.v.z *= 1 - 2 * d; }
-      this.rest = touch >= 2 && this.v.lengthSquared() < 0.12 && this.w.lengthSquared() < 0.35 ? this.rest + d : 0;
+      if (touch) { this.w.scaleInPlace(1 - Math.min(0.5, (near === 2 ? 1 : 4) * d)); // balancing on an edge: let it fall over
+        this.v.x *= 1 - 2 * d; this.v.z *= 1 - 2 * d; }
+      if (near) for (const i of this.tall) this._topple(i, d);
+      const calm = near >= 2 && this.v.lengthSquared() < 0.12 && this.w.lengthSquared() < 0.35;
+      this.rest = calm ? this.rest + (near > 2 ? d : d / 5) : 0; // on two corners it may only be balancing on an edge: give it time to roll over
       if (this.rest > 0.35) { this.still = true; break; }
     }
     return knock;
+  }
+  // A real wreck has no flat end to stand on, and its nose crumples. The box here does, and it used to stay standing on it
+  // (Gal's screenshot of the pickup upright on its nose). So a piece standing on a narrow end is tipped over.
+  _topple(i, d) {
+    const m = this._R.m, up = m[i * 4 + 1]; if (Math.abs(up) < 0.7) return;
+    let x = m[this.thin * 4], z = m[this.thin * 4 + 2]; const l = Math.hypot(x, z) || 1; // always over its narrow side
+    if ((x * m[i * 4] + z * m[i * 4 + 2]) * up < 0) { x = -x; z = -z; }
+    const a = ((1.8 * G) / this.half[i]) * d / l; this.w.x += z * a; this.w.z -= x * a; this.rest = 0;
   }
   matrix() {
     this.q.toRotationMatrix(this._R);
