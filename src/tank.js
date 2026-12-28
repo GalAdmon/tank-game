@@ -82,10 +82,10 @@ export class Tank {
       const texProps = ["albedoTexture", "bumpTexture", "metallicTexture", "ambientTexture", "emissiveTexture", "diffuseTexture", "reflectivityTexture"];
       const texs = [];
       for (const p of texProps) {
-        if (mat[p]) { mat[p] = mat[p].clone(); texs.push(mat[p]); }
+        if (mat[p]) { mat[p] = mat[p].clone(); mat[p].vOffset = 1e-4; texs.push(mat[p]); } // not quite 0: the engine draws a picture that moves in another way, and changing over at the first metre froze the game for a moment
       }
       mesh.material = mat;
-      this.tracks.push({ left: side === "track_left", texs, offset: 0 });
+      this.tracks.push({ left: side === "track_left", texs, offset: 1e-4 });
     }
 
     // ----- turret and gun -----
