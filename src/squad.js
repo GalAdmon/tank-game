@@ -38,6 +38,7 @@ const RUN = 5.4;                     // m/s, running for cover
 const ROCKET = 80;                   // m/s
 const AIM = [3.2, 2.1];              // s of aiming before a shot: until the player has used the Trophy once, and after
 const LOAD = [6, 9];                 // s behind cover between two rockets
+const STARTLE = 0.7;                 // s from the first machine gun round until they drop: a round outruns its own noise, so nobody ducks before it is there
 const REACH = 125;                   // m: further than this nobody shoots
 const LOST = 290;                    // m: the tank has left them behind, and cannot see them go
 const CALM = 165;                    // m: the tank has pulled back this far, so they lie in wait again
@@ -78,7 +79,7 @@ export class Squad {
       const m = { g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "wait", eye: i === looks.length - 1, t: 0, left: i * 1.6 + rnd(0, 1.5) }, p = this._spot(m); // not all looking out at the same moment
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
-    this.on = this.waiting = true; this.due = false; this.left = 0; this.count++; this.mg = this.weapons.mgCount;
+    this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.count++; this.mg = this.weapons.mgCount;
     this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. לסרוק בכוונת", 5, 3);
     return true;
   }
@@ -86,7 +87,7 @@ export class Squad {
   _mark(g) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (g) this.mark = M?.add("ג", g.x + rnd(-14, 14), g.z + rnd(-14, 14), 105); }
   // the fight starts: the tank is close, or it has found them
   _open(found) {
-    if (!this.waiting) return; this.waiting = false; this._mark(null); const L = this.game.learn, told = this.eye; let i = 0;
+    if (!this.waiting) return; this.waiting = false; this.startled = 0; this._mark(null); const L = this.game.learn, told = this.eye; let i = 0;
     for (const m of this.men) if (!m.u.down) { if (!this.game.soldiers.low(m.u)) this.game.soldiers.play(m.u, "duck", "crouch"); this._go(m, "cover", (found ? 2.2 : 0.8) + (told ? 0 : 6) + i++ * rnd(0.6, 1.4)); }
     if (found) { L?.knows?.("squad"); L?.say(told ? "זיהוי! חוליית נ״ט" : "תצפיתן חוסל", 3.2, 3); } else L?.on("squad");
     this._point(!found && (this.count === 1 || this.drill));
@@ -279,7 +280,7 @@ export class Squad {
         this.gone = true; for (const m of up) if (m.mode !== "flee") this._go(m, "flee");
       }
       if (this.on) this.gone = false;
-      if (this.on && this.waiting) { const hurt = this.men.some((m) => m.u.down || m.u.clip === "hit"); if (hurt || this._shotAt()) this._open(true); else if (!safe && near < (this.eye ? OPEN : OPEN * 0.7) && !up.every((m) => smokeBetween(this.weapons, m.u, st.pos))) this._open(false); }
+      if (this.on && this.waiting) { const hurt = this.men.some((m) => m.u.down || m.u.clip === "hit"); if (this._shotAt() || this.startled > 0) this.startled = (this.startled || 0) + dt; if (hurt || this.startled > STARTLE) this._open(true); else if (!safe && near < (this.eye ? OPEN : OPEN * 0.7) && !up.every((m) => smokeBetween(this.weapons, m.u, st.pos))) this._open(false); }
       else if (this.on && near > CALM && up.every((m) => m.mode === "cover")) { this.waiting = true; this.mg = this.weapons.mgCount; this._point(false); this._mark(up[0].g); for (const m of up) this._go(m, "wait", rnd(1, 5)); }
       if (this.on && near > LOST) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else
       else for (const m of this.men.slice()) if (!this.on && Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z) > 200) { G.soldiers.remove(m.u); this.men.splice(this.men.indexOf(m), 1); }
