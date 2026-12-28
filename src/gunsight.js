@@ -1,4 +1,4 @@
-// The gunner's view (Gal 2026-12-26): the crosshair button above the drive ring sends the camera forward over the turret and
+// The gunner's view (Gal 2026-12-26): the crosshair button under the cannon's sends the camera forward over the turret and
 // in, until the tank is out of the picture and the player looks through the tank's fire control screen.
 //
 // Built after:
