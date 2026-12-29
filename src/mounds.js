@@ -103,6 +103,7 @@ export class Bushes {
     const put = (px, pz, k, t, sink = 0.04) => { if (n < MANY) this.buf.set([k * Math.cos(t), 0, k * Math.sin(t), 0, 0, k * 0.85, 0, 0, -k * Math.sin(t), 0, k * Math.cos(t), 0, px, this.terrain.heightAt(px, pz) - sink, pz, 1], n++ * 16); };
     const crown = (px, pz, key) => { for (let b = 0; b < 3; b++) { const q = (j) => hash(key, b, 70 + j), a = q(0) * 6.28, r = b ? 0.45 + 0.35 * q(1) : 0; put(px + Math.cos(a) * r, pz + Math.sin(a) * r, 1.05 + 0.35 * q(2), q(3) * 6.28, 0.1); } };
     for (const g of groupsNear(x, z, FAR)) for (const m of g.list) if (m.bush) crown(m.x, m.z, Math.round(m.x * 10));
+    if (land.on) for (const p of this.cut || []) crown(p.x, p.z, Math.round(p.x * 7)); // the lookout's hide: a clump on open ground, thicker than any that grows here
     if (land.on) DUG_HEAPS.forEach(([u, v], i) => { const p = toWorld(u, v); crown(p.x, p.z, i); });
     for (let i = Math.floor((x - VIEW) / PATCH); i <= (x + VIEW) / PATCH; i++) for (let j = Math.floor((z - VIEW) / PATCH); j <= (z + VIEW) / PATCH; j++) {
       const px = (i + hash(i, j, 100)) * PATCH, pz = (j + hash(i, j, 101)) * PATCH, k = 0.45 + 0.6 * hash(i, j, 103) ** 2; if (Math.hypot(px - x, pz - z) > VIEW) continue;

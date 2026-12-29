@@ -12,11 +12,13 @@ import { smokePS } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const HIT = { // strength lost: [front, side, rear] of the hull, then of the turret
-  rpg: { hull: [8, 17, 27], turret: [6, 14, 19] }, charge: { hull: [20, 25, 28], turret: [20, 25, 28] },
+  // at least 20 for every rocket that gets through: four at most can be survived, never five (Gal 2026-12-29)
+  rpg: { hull: [21, 24, 33], turret: [20.5, 23, 28], door: 50 }, charge: { hull: [14, 17, 19], turret: [14, 17, 19] },
 };
 const MEND = { track: 16, engine: 18, turret: 12, gun: 16, fire: 6, crew: 15 }; // s until the crew has it going again
 // broken, then patched up in the field: it works again, but not as new, until spare parts come (Gal 2026-12-29: damage has to be felt)
 const BROKEN = { track: 0.32, engine: 0.55, turret: 0.45, gun: 0.55 }, WORN = { track: 0.82, engine: 0.86, turret: 0.8, gun: 0.85 };
+const GLANCE = 1.05, SLOPE = 0.5;    // rad off square: a rocket that strikes flatter than this slides off; and how often the sloped front throws one off that comes straight
 const RIFLE_SIGHT = 0.03, RIFLE_MOST = 2; // a rifle bullet at the sights: how often it does harm, and how far rifles alone can take it
 export const PARTS = { track: "זחל נפגע. בתיקון", engine: "מנוע נפגע", turret: "צידוד נפגע", gun: "תותח נפגע. טעינה איטית", fire: "שריפה בטנק! בכיבוי", crew: "נפגעים בצוות" };
 // The gunner's sight is electronic. Each bullet a sniper puts into it leaves it worse, and it stays so until the tank is
@@ -28,7 +30,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) =
 
 export class Hull {
   constructor(scene, game) { Object.assign(this, { scene, game }); this.onLost = []; this.reset(); }
-  reset() { this.strength = 100; this.parts = {}; this.worn = {}; this.sights = 0; this.pull = 0; this.quiet = 99; this.lost = false; this.count = 0; this.ease = 1; this.floor = 0; this.saves = 0; this._smoke(null); }
+  reset() { this.strength = 100; this.parts = {}; this.worn = {}; this.sights = 0; this.pull = 0; this.quiet = 99; this.lost = false; this.count = 0; this._smoke(null); }
 
   // ---- what the rest of the game asks
   _k(part) { return this.parts[part] ? BROKEN[part] : this.worn[part] ? WORN[part] : 1; }
@@ -44,13 +46,25 @@ export class Hull {
     return { turret: false, face: l > 3.1 ? 0 : l < -3.1 ? 2 : 1, left: w > 0 };
   }
 
+  // the door the crew uses, in the middle of the back: the thinnest place on the tank
+  _door(p, from) {
+    const st = this.game.state, dx = p.x - st.pos.x, dz = p.z - st.pos.z, c = Math.cos(st.heading), s = Math.sin(st.heading); if (dx * s + dz * c > -3.1 || Math.abs(dx * c - dz * s) > 0.85 || p.y > st.y + 2) return false;
+    return !from || -(from.x * s + from.z * c) / (Math.hypot(from.x, from.z) || 1) > 0.7;
+  }
+  // does a rocket slide off? o.from: the way back to where it came from
+  _glances(z, from) {
+    if (z.face === 2 || !from) return false; const st = this.game.state, a = wrap(Math.atan2(from.x, from.z) - st.heading - (z.turret ? st.turretYaw : 0)), off = Math.abs(z.face === 0 ? a : Math.abs(a) - Math.PI / 2);
+    return off > GLANCE || z.face === 0 && Math.random() < SLOPE;
+  }
+
   // something has hit the tank. kind: rpg, charge, mortar (o.near: m from the hull), sniper. o.from: {x, z}, the way back to
-  // where it came from (else: the side of the tank p is on). -> strength lost
+  // where it came from (else: the side of the tank p is on). -> strength lost; 0 for a rocket: it slid off
   hit(kind, p, o = {}) {
     if (this.lost) return 0; const z = this.zone(p), f = z.face; this.count++; this.quiet = 0; let d = 0;
     const out = (part, k = 1) => { const was = this.parts[part]; this.parts[part] = Math.max(was || 0, MEND[part] * k); if (part === "track") this.pull = z.left ? 1 : -1; if (!was) this.game.learn?.say(PARTS[part], 3.2, 3); };
     if (kind === "rpg") {
-      d = HIT.rpg[z.turret ? "turret" : "hull"][f] * rnd(0.85, 1.15);
+      if (this._glances(z, o.from)) { this.game.hitFrom?.show(o.from.x, o.from.z, 0); this.game.learn?.say("ריקושט", 1.6, 1); return 0; }
+      const door = this._door(p, o.from); d = (door ? HIT.rpg.door : HIT.rpg[z.turret ? "turret" : "hull"][f]) * rnd(0.98, 1.04); if (door) this.game.learn?.say("פגיעה בדלת האחורית!", 3, 4); this.pierced = (this.pierced || 0) + 1;
       if (z.turret) { if (f || Math.random() < 0.3) out("turret"); else if (Math.random() < 0.45) out("gun"); }
       else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < (p.y < this.game.state.y + 1.3 ? 0.75 : 0.4)) out("track"); } else { if (Math.random() < 0.6) out("fire"); out("crew"); } // the crew sits at the back, behind the thinnest armour
     } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
@@ -59,13 +73,11 @@ export class Hull {
       if (this.sights >= RIFLE_MOST || Math.random() > RIFLE_SIGHT) { this.count--; return 0; } this.game.jam?.hit(); this.game.learn?.say(SIGHT[++this.sights], 3.2, 3);
     } else if (kind === "sniper") { this.game.jam?.hit(); if (this.sights < SIGHT_GONE) this.game.learn?.say(SIGHT[++this.sights], 3.2, 3); }
     const st = this.game.state, w = o.from || { x: p.x - st.pos.x, z: p.z - st.pos.z }; this.game.hitFrom?.show(w.x, w.z, d);
-    if (d) this._lose(d * this.ease * (this.floor ? (this.strength < 30 ? 0.45 : this.strength < 60 ? 0.75 : 1) : 1));
+    if (d) this._lose(d);
     return d;
   }
   _lose(d) {
     const was = this.strength; this.strength = Math.max(0, was - d);
-    // the first ambush of all: a crew in its first fight holds on a little longer than it should, but not for ever
-    if (this.strength < this.floor && this.saves > 0) { this.strength = Math.min(was, this.floor); if (was <= this.floor + 0.01) this.saves--; }
     if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("נזק כבד! לפרוס עשן", 3.6, 4);
     if (this.strength <= 0) this._destroyed();
   }
@@ -80,10 +92,10 @@ export class Hull {
   update(dt) {
     if (this.lost) { this._place(); return; }
     this.quiet += dt; for (const k of Object.keys(this.parts)) {
-      if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * this.ease * dt);
+      if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * dt);
       if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (BROKEN[k]) this.worn[k] = true; if (k === "track") { this.pull = 0; this.game.learn?.say("זחל תוקן חלקית", 2.2, 2); } }
     }
-    if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
+    if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting && !this.game.squad?.on) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
     this._smoke(this.parts.fire ? "fire" : this.strength < 22 ? "bad" : this.strength < 45 ? "some" : null); this._place();
   }
   // smoke out of the damage: thin and grey, then thick and dark
