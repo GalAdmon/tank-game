@@ -30,6 +30,14 @@ export const CREDITS = [
     changes: "Recoloured and animated.",
   },
   {
+    what: "Rusty steel of the burning drum on the target range (Barrel Stove)",
+    by: "Poly Haven",
+    source: "https://polyhaven.com/a/barrel_stove",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Only its picture is used: rearranged, sooted and dusted. The drum's shape and the fire are our own.",
+  },
+  {
     what: "Ammunition crates and cans (Wooden Military Crate, Old Military Crate, Ammo Box)",
     by: "Poly Haven",
     source: "https://polyhaven.com/models",
