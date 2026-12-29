@@ -40,6 +40,7 @@ const WATCH = [7, 11], BLINK = [1.5, 2.6]; // s the lookout watches, s his head 
 const RUN = 5.4;                     // m/s, running for cover
 const ROCKET = 80;                   // m/s
 const AIM = [3.2, 2.1];              // s of aiming before a shot: until the player has used the Trophy once, and after
+const POTS = 2;                       // smoke pots a small team carries
 const LOAD = [6, 9];                 // s behind cover between two rockets
 const STARTLE = 0.7;                 // s from the first machine gun round until they drop: a round outruns its own noise, so nobody ducks before it is there
 const REACH = 125;                   // m: further than this nobody shoots
@@ -85,7 +86,7 @@ export class Squad {
       const m = { g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "wait", eye: i === looks.length - 1, t: 0, left: i * 1.6 + rnd(0, 1.5) }, p = this._spot(m); // not all looking out at the same moment
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
-    this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.count++; this.mg = this.weapons.mgCount;
+    this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.pots = POTS; this.hot = -9; this.time = 0; this.count++; this.mg = this.weapons.mgCount;
     this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. לסרוק בכוונת", 5, 3);
     return true;
   }
@@ -99,7 +100,7 @@ export class Squad {
     this._point(!found && (this.count === 1 || this.drill));
   }
   // a shell or a bomb has landed
-  onBlast(p) { if (this.waiting && this.men.some((m) => Math.hypot(m.u.x - p.x, m.u.z - p.z) < 25)) this._open(true); }
+  onBlast(p) { if (this.on && this.men.some((m) => !m.u.down && Math.hypot(m.u.x - p.x, m.u.z - p.z) < 18)) this.hot = this.time; if (this.waiting && this.men.some((m) => Math.hypot(m.u.x - p.x, m.u.z - p.z) < 25)) this._open(true); }
   hitTest() { return null; } onHit() {}
   // the machine gun is being fired their way
   _shotAt() {
@@ -135,8 +136,13 @@ export class Squad {
   }
   // one of them is under fire: the others shoot, he gets away
   _cover(m, st) {
-    if (this.covered > 0) return; const list = this.men.filter((o) => o !== m && !o.u.down && o.mode === "cover"); if (!list.length) return; this.covered = 6;
+    this.hot = this.time; if (this.covered > 0) return; const list = this.men.filter((o) => o !== m && !o.u.down && o.mode === "cover"); if (!list.length) return; this.covered = 6;
     for (const o of list) o.left = Math.min(o.left, rnd(0.1, 0.6)); if (!m.u.down && m.mode === "cover") { m.move = true; m.t = 0; }
+  }
+  // across the open under fire: smoke first, and he runs a moment later
+  _screen(m, to, st) {
+    if (this.pots <= 0 || !to || this.time - this.hot > 6 || this.time - (this.screened ?? -9) < 7 && this.pots < POTS) return; const run = Math.hypot(to.x - m.u.x, to.z - m.u.z), d = Math.hypot(st.pos.x - m.u.x, st.pos.z - m.u.z); if (run < 8 || d < 30 || !this.game.ambush) return;
+    this.pots--; this.screened = this.time; m.wait = 1.2; this.game.ambush.smoke({ x: (m.u.x + to.x) / 2, z: (m.u.z + to.z) / 2 }, st.pos);
   }
   // the others go and get whoever was hit. The last man with a launcher keeps fighting
   _rescue(st) {
@@ -158,7 +164,7 @@ export class Squad {
     const run = (to) => { turn(to, 5); u.rush = RUN / (PACE.run * u.speed * u.tall); u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; this._clip(m, "run"); };
     if (m.mode === "help" && dist >= 22) return; // evac.js moves him
     if (m.mode !== "go" && m.mode !== "flee") u.rush = 1;
-    if (dist < 32 && dist >= 22 && m.mode === "cover" && !m.move && m.t > 0.5) { const h = this._hop(m, st); if (h && h.run < 30) { m.hop = h; this._go(m, "flee"); } } // out before it gets here, while there is a heap close by
+    if (dist < 32 && dist >= 22 && m.mode === "cover" && !m.move && m.t > 0.5) { const h = this._hop(m, st); if (h && h.run < 30) { m.hop = h; this._go(m, "flee"); this._screen(m, h.at, st); } } // out before it gets here, while there is a heap close by
     if (dist < 22 && m.mode !== "flee") { if (m.mode === "aim") this.game.trophy.unlock(m); m.hop = null; this._go(m, "flee"); }
     switch (m.mode) {
       case "wait": { // lying in wait: mostly behind the heap, now and then a look over it. The launcher stays down longer than the others
@@ -169,6 +175,7 @@ export class Squad {
         break;
       }
       case "go": {
+        if (m.wait > 0) { m.wait -= dt; this._clip(m, "crouch"); break; } // till the smoke has spread
         const s = m.dest ||= this._spot(m), ex = s.x - u.x, ez = s.z - u.z, d = Math.hypot(ex, ez);
         if (d < 0.35 || (d < 0.9 && m.near !== undefined && d > m.near)) { m.near = undefined; S.play(u, "duck", "crouch"); this._go(m, "cover", u.rpg ? rnd(2.5, 5) : rnd(1, 4)); if (u.rpg && !u.loaded) m.left = Math.max(m.left, 4); break; }
         m.near = d; run(Math.atan2(ex, ez)); break;
@@ -198,7 +205,8 @@ export class Squad {
         this._down(m, u.rpg ? rnd(...LOAD) : rnd(3, 7)); if (Math.random() < (u.rpg ? 0.6 : 0.3)) m.move = true;
         break;
       case "flee": { // the tank is on top of him, or the fight is lost: away, but from one heap to the next
-        let s = m.hop?.at; if (!s || Math.hypot(s.x - st.pos.x, s.z - st.pos.z) < Math.min(18, Math.hypot(s.x - u.x, s.z - u.z) + 11)) /* the tank would be there first */ { m.hop = this._hop(m, st); s = m.hop?.at; }
+        if (m.wait > 0 && dist > 26) { m.wait -= dt; this._clip(m, "crouch"); break; }
+        let s = m.hop?.at; if (!s || Math.hypot(s.x - st.pos.x, s.z - st.pos.z) < Math.min(18, Math.hypot(s.x - u.x, s.z - u.z) + 11)) /* the tank would be there first */ { m.hop = this._hop(m, st); s = m.hop?.at; this._screen(m, s, st); }
         if (!s) { run(face + Math.PI); break; } // nothing to hide behind out here
         const ex = s.x - u.x, ez = s.z - u.z; if (Math.hypot(ex, ez) > 0.5) { run(Math.atan2(ex, ez)); break; }
         m.was = { g: m.g, heap: m.heap }; m.g = m.hop.g; m.heap = m.hop.heap; m.aside = 0; m.hop = null; S.play(u, "duck", "crouch"); this._go(m, "hide", rnd(1.4, 2.8)); break;
@@ -208,8 +216,8 @@ export class Squad {
         if (m.t < 6 && this.men.some((o) => o !== m && !o.u.down && o.mode === "flee")) break; this._go(m, "flee"); break;
       }
     }
-    if (m.mode === "cover" && m.move && m.t > 0.8) { // to another heap, if there is a free one
-      m.move = false; const free = this._free(m); if (free !== undefined) { m.heap = free; m.aside = 0; this._go(m, "go"); }
+    if (m.mode === "cover" && m.move && m.t > 0.8 && !this.men.some((o) => o !== m && !o.u.down && o.mode === "go")) { // to another heap, if there is a free one. One at a time, the others cover him
+      m.move = false; const free = this._free(m); if (free !== undefined) { m.heap = free; m.aside = 0; this._go(m, "go"); this._screen(m, this._spot(m), st); for (const o of this.men) if (o !== m && !o.u.down && !o.u.rpg && o.mode === "cover") o.left = Math.min(o.left, rnd(0.1, 0.8)); }
     }
   }
   // the sun on the lookout's field glasses: only when it stands in front of him
@@ -292,7 +300,7 @@ export class Squad {
   // ---------- every frame
   update(dt, st, rock, view) {
     if (document.body.classList.contains("lobby")) { if (this.on || this.rockets.length) this.clear(); return; }
-    const safe = inCompound(st.pos.x, st.pos.z), G = this.game;
+    this.time = (this.time || 0) + dt; const safe = inCompound(st.pos.x, st.pos.z), G = this.game;
     if (this.due && !this.on && !this.evac.jobs.length && !safe && !G.ambush?.busy && G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length && !G.supply?.pending) {
       if ((this.wait -= dt) <= 0 && !this._start()) { this.wait = 1; this.tried++; } // no heaps near here: look again as the tank drives on
     }
@@ -307,6 +315,7 @@ export class Squad {
         this.gone = true; let i = 0; for (const m of up) if (m.mode !== "flee" && m.mode !== "help") { G.soldiers.low(m.u) || G.soldiers.play(m.u, "duck", "crouch"); this._go(m, "hide", 0.4 + 1.3 * i++); }
       }
       if (this.on) this.gone = false;
+      if (this.on && !this.waiting && this._shotAt()) this.hot = this.time;
       if (this.on && this.waiting) { const hurt = this.men.some((m) => m.u.down || m.u.clip === "hit"); if (this._shotAt() || this.startled > 0) this.startled = (this.startled || 0) + dt; if (hurt || this.startled > STARTLE) this._open(true); else if (!safe && near < (this.eye ? OPEN : OPEN * 0.7) && !up.every((m) => smokeBetween(this.weapons, m.u, st.pos))) this._open(false); }
       else if (this.on && near > CALM && up.every((m) => m.mode === "cover")) { this.waiting = true; this.mg = this.weapons.mgCount; this._point(false); this._mark(up[0].g); for (const m of up) this._go(m, "wait", rnd(1, 5)); }
       if (this.on && near > LOST) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else
