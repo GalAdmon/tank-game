@@ -199,7 +199,8 @@ export class Squad {
     this.weapons._pooledFlash(at, 0.7, 0.05, 4); this.game.sound?.rifle?.(at);
     if (Math.random() < 0.35) { // rings off the armour
       const h = st.heading, a = rnd(-2.5, 2.5), side = -Math.sign(wrap(Math.atan2(u.x - st.pos.x, u.z - st.pos.z) - h)) || 1, p = new Vector3(st.pos.x + Math.sin(h) * a - Math.cos(h) * 1.8 * side, st.y + rnd(1, 2), st.pos.z + Math.cos(h) * a + Math.sin(h) * 1.8 * side);
-      if (!this.game.sight?.on) this.weapons.sparks(p, new Vector3(-s, 0.4, -c), 0.12); // (right before the zoomed lens a spark would fill the screen) this.game.sound?.plink?.(p);
+      if (!this.game.sight?.on) this.weapons.sparks(p, new Vector3(-s, 0.4, -c), 0.12); // (right before the zoomed lens a spark would fill the screen)
+      this.game.sound?.plink?.(p); this.game.hitFrom?.graze(u.x - st.pos.x, u.z - st.pos.z);
     }
   }
 
