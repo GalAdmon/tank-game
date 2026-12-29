@@ -63,6 +63,9 @@ export class Squad {
   // a giant spider has died: once its young are dealt with, a team comes
   next() { if (!this.on) { this.due = true; this.wait = 6; this.tried = 0; } }
 
+  // the tank was destroyed: the same fight again, from the start
+  reset() { if (!this.on) return; const drill = this.drill; this.clear(); this.drill = drill; if (this.count) this.count--; this.next(); }
+
   // ---------- arriving
   _start() {
     const st = this.game.state, S = this.game.soldiers; if (!S.lods) return false;

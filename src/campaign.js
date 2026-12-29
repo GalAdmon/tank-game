@@ -10,7 +10,8 @@ export class Campaign {
     this.game = game; this.teams = 0; this.stage = "ambush"; this.off = false; this.wait = 0;
     const G = game, el = this.el = document.createElement("div"); el.id = "lostBox"; el.dir = "rtl";
     el.innerHTML = `<b>הטנק הושמד</b><p></p><button class="primary">חזרה לקרב</button>`; document.body.appendChild(el);
-    el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); this.retry(); });
+    // on the press, like every button in the game: a phone sends no click here (main.js stops it, against the magnifier)
+    el.querySelector("button").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - this.shown > 400) this.retry(); }); // (not a finger that was still firing)
     addEventListener("keydown", (e) => { if (e.code === "Enter" && el.classList.contains("on")) this.retry(); });
     G.hull.onLost.push(() => { this.wait = 2.6; document.body.classList.add("lost"); G.sight.toggle(false); });
     G.ambush.onEnd = (how, r) => this._after(how, r);
@@ -33,7 +34,7 @@ export class Campaign {
 
   retry() {
     const G = this.game, A = G.ambush, st = G.state; if (!G.hull.lost) return; this.el.classList.remove("on"); document.body.classList.remove("lost"); this.wait = 0;
-    let at = null; if (A.phase !== "off" && A.phase !== "over") { A.tries++; at = A.again(); } else G.squad.reset?.();
+    let at = null; if (A.phase !== "off" && A.phase !== "over") { A.tries++; at = A.again(); } else G.squad.reset();
     G.hull.reset(); G.hitFrom.clear(); G.squad.rockets.length = 0; G.weapons.rearm(); G.weapons.addShells?.(8); G.weapons.addMg?.(400); G.mortar.reload = 0; G.mortar.bombs = 10; for (const L of G.trophy.launchers) L.charges = 3; G.trophy.locks = [];
     if (at) { st.pos.set(at.x, 0, at.z); st.heading = G.view.yaw = at.yaw; }
     st.speed = st.turn = st.turretYaw = 0; st.y = G.terrain.heightAt(st.pos.x, st.pos.z);
@@ -41,7 +42,7 @@ export class Campaign {
   }
   update(dt) {
     if (this.wait > 0 && (this.wait -= dt) <= 0) {
-      this.el.querySelector("p").textContent = this.game.ambush.busy ? "חזית לאויב. לא לעצור" : "חזית לאויב. להפעיל מעיל רוח"; this.el.classList.add("on");
+      this.el.querySelector("p").textContent = this.game.ambush.busy ? "חזית לאויב. לא לעצור" : "חזית לאויב. להפעיל מעיל רוח"; this.el.classList.add("on"); this.shown = performance.now();
     }
     if (this.later > 0 && (this.later -= dt) <= 0 && !this.off) this._drop();
   }
