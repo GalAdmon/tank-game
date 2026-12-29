@@ -5,13 +5,13 @@
 // A hint is one short line, shown once ever, at the moment it is useful, and never two together.
 const KEY = "tankLearned";
 const HINTS = { // event -> [text, seconds, how urgent]
-  mortar: ["מרגמה: להחזיק, לכוון, לשחרר", 5, 3],
+  mortar: ["מרגמה: החזק, כוון, שחרר", 5, 3],
   squad: ["היתקלות! חוליית נ״ט", 3.2, 3],
   trophy: [(g) => (g.slew?.on ? "יורט. על היורה, אש!" : "יורט"), 3, 2],
-  grab: [(g) => (g.spin?.unlocked ? "נתפסנו! מכת צריח" : "נתפסנו! לצודד צריח"), 4, 4], // the button only comes with the brood
-  retreat: ["לנגוח במלוא המהירות", 3.5, 1],
-  brood: ["עכבישונים! מקלע או דריסה", 4, 3],
-  riders: ["אויב על הטנק! מכת צריח", 4, 4],
+  grab: [(g) => (g.spin?.unlocked ? "נתפסנו! הפעל מכת צריח" : "נתפסנו! צודד צריח"), 4, 4], // the button only comes with the brood
+  retreat: ["נגח במלוא המהירות", 3.5, 1],
+  brood: ["עכבישונים! רסס או דרוס", 4, 3],
+  riders: ["אויב על הטנק! הפעל מכת צריח", 4, 4],
 };
 
 export class Learn {

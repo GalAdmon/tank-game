@@ -19,7 +19,7 @@ export function setupMobile(touch) {
   const body = document.body;
   const ui = document.createElement("div");
   ui.innerHTML = `
-    <div id="rotate"><div class="phone"></div><p dir="rtl">לסובב לרוחב</p></div>
+    <div id="rotate"><div class="phone"></div><p dir="rtl">סובב לרוחב</p></div>
     <div id="tiltBar"><i></i></div>
     <div id="tiltCtl"><button id="tiltToggle" title="היגוי בהטיה" aria-label="היגוי בהטיה"></button><button id="tiltCenter" title="Re-centre steering" aria-label="Re-centre steering"></button></div>
     <div id="toast"></div>`;
@@ -73,12 +73,12 @@ export function setupMobile(touch) {
   const enableTilt = async () => {
     clearTimeout(enableTilt.t);
     enableTilt.t = setTimeout(() => { // nothing arrived: fall back to the thumb
-      if (!tilt.live) { say("אין הטיה. היגוי באגודל שמאל"); setOn(false); }
+      if (!tilt.live) { say("אין הטיה. נהג באגודל שמאל"); setOn(false); }
     }, 4000);
     try {
       if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
         const r = await DeviceOrientationEvent.requestPermission();
-        if (r !== "granted") { clearTimeout(enableTilt.t); say("הטיה לא אושרה. היגוי באגודל שמאל"); setOn(false); return; }
+        if (r !== "granted") { clearTimeout(enableTilt.t); say("הטיה לא אושרה. נהג באגודל שמאל"); setOn(false); return; }
       }
     } catch { /* not allowed here (e.g. inside another page): fall back below */ }
     addEventListener("deviceorientation", onOrient);

@@ -26,7 +26,7 @@ export const PARTS = { track: "זחל נפגע. בתיקון", engine: "מנוע
 // 4 = gone, and only the outside view is left (gunsight.js draws it, jam.js breaks up the picture at each hit)
 export const SIGHT_GONE = 4;
 const SIGHT_BACK = [15, 20], SIGHT_WAKES = 2.5; // s until it starts to work again, and s of noise while it comes up
-const SIGHT = [null, "אש צלף! כוונת נפגעה", "כוונת משובשת", "כוונת קורסת. לחסל צלף", "כוונת מושבתת"];
+const SIGHT = [null, "אש צלף! כוונת נפגעה", "כוונת משובשת", "כוונת קורסת. חסל צלף", "כוונת מושבתת"];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 
 export class Hull {
@@ -84,7 +84,7 @@ export class Hull {
   }
   _lose(d) {
     const was = this.strength; this.strength = Math.max(0, was - d);
-    if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("נזק כבד! לפרוס עשן", 3.6, 4);
+    if (was >= 35 && this.strength < 35 && this.strength > 0) this.game.learn?.say("נזק כבד! פרוס עשן", 3.6, 4);
     if (this.strength <= 0) this._destroyed();
   }
   _destroyed() {
