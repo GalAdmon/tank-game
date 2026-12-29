@@ -249,7 +249,7 @@ export class Site {
     const cost = new Map([[from, 0]]), prev = new Map(), heap = [[0, from]], seen = new Map(), ti = to % NU, tj = (to / NU) | 0, done = new Set();
     const push = (e) => { let i = heap.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const r = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let i = 0; for (;;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[c][0] >= heap[i][0]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; i = c; } } return r; };
-    const open = (c) => { if (!eye) return 0; const key = ((c / NU / 3) | 0) * 1000 + (((c % NU) / 3) | 0); let s = seen.get(key); if (s === undefined) { const p = toWorld(((c % NU) + 0.5) * STEP - BOX.u, (((c / NU) | 0) + 0.5) * STEP + BOX.v0); s = this.los(eye.x, eye.y, eye.z, p.x, this.ground(p.x, p.z) + 1.2, p.z) ? 1.4 : 0; seen.set(key, s); } return s; };
+    const open = (c) => { if (!eye) return 0; const key = ((c / NU / 3) | 0) * 1000 + (((c % NU) / 3) | 0); let s = seen.get(key); if (s === undefined) { const p = toWorld(((c % NU) + 0.5) * STEP - BOX.u, (((c / NU) | 0) + 0.5) * STEP + BOX.v0); s = this.los(eye.x, eye.y, eye.z, p.x, this.ground(p.x, p.z) + 1.2, p.z) ? 2.6 : 0; seen.set(key, s); } return s; };
     let k = 0;
     while (heap.length && k++ < 4000) {
       const [, c] = pop(); if (c === to) break; if (done.has(c)) continue; done.add(c); const i = c % NU, j = (c / NU) | 0, g = cost.get(c);

@@ -36,24 +36,38 @@ function group(i, j) {
   cache.set(key, g); return g;
 }
 
-export function forgetMounds() { cache.clear(); } // an ambush site has been put down or taken away
+// Between the groups, single heaps on two sides of every square: a man on foot gets from one group to the next without a long run in the open (Gal 2026-12-29)
+const alone = new Map(), NONE = [];
+function lone(i, j) {
+  const key = i * 100003 + j; let l = alone.get(key); if (l !== undefined) return l; l = [];
+  for (let n = 0; n < 2; n++) {
+    const p = 8 + 3 * hash(i, j, 110 + n), q = SIDE * (0.2 + 0.6 * hash(i, j, 112 + n)), x = i * SIDE + (n ? q : p), z = j * SIDE + (n ? p : q), t = BLOWN + (hash(i, j, 114 + n) - 0.5) * 0.44;
+    if (x > START.x0 - 8 && x < START.x1 + 8 && z > START.z0 - 8 && z < START.z1 + 8) continue; if (land.on && [[0, 0], [-8, 0], [8, 0], [0, -8], [0, 8]].some(([a, b]) => landClears(x + a, z + b))) continue;
+    l.push({ x, z, lone: true, list: [{ x, z, a: 5 + 1.4 * hash(i, j, 116 + n), b: 3.4 + 0.5 * hash(i, j, 118 + n), h: 1.2 + 0.2 * hash(i, j, 120 + n), c: Math.cos(t), s: Math.sin(t) }] });
+  }
+  if (!l.length) l = NONE; if (alone.size > 400) alone.clear(); alone.set(key, l); return l;
+}
+
+export function forgetMounds() { cache.clear(); alone.clear(); } // an ambush site has been put down or taken away
 
 export function moundHeight(x, z) {
-  const g = group(Math.floor(x / SIDE), Math.floor(z / SIDE)); // a group never reaches out of its own square
-  if (!g || Math.abs(x - g.x) > REACH || Math.abs(z - g.z) > REACH) return 0;
-  let h = 0;
-  for (const m of g.list) {
-    const dx = x - m.x, dz = z - m.z, u = (dx * m.c + dz * m.s) / m.a, v = (dz * m.c - dx * m.s) / m.b, d = u * u + v * v;
+  const i = Math.floor(x / SIDE), j = Math.floor(z / SIDE), g = group(i, j); // nothing reaches out of its own square
+  let h = 0; if (x - i * SIDE < 18 || z - j * SIDE < 18) for (const o of lone(i, j)) h = rise(o.list, x, z, h);
+  return !g || Math.abs(x - g.x) > REACH || Math.abs(z - g.z) > REACH ? h : rise(g.list, x, z, h);
+}
+function rise(list, x, z, h) {
+  for (const m of list) {
+    const dx = x - m.x, dz = z - m.z; if (dx > 7 || dx < -7 || dz > 7 || dz < -7) continue; const u = (dx * m.c + dz * m.s) / m.a, v = (dz * m.c - dx * m.s) / m.b, d = u * u + v * v;
     if (d < 1) { const k = Math.min(1, (1 - Math.sqrt(d)) / 0.72); h = Math.max(h, m.h * k * k * (3 - 2 * k)); }
   }
   return h;
 }
 
 // the groups within r of a point
-export function groupsNear(x, z, r) {
+export function groupsNear(x, z, r, singles = false) { // singles: the lone heaps between them too
   const out = [];
   for (let i = Math.floor((x - r) / SIDE); i <= Math.floor((x + r) / SIDE); i++) for (let j = Math.floor((z - r) / SIDE); j <= Math.floor((z + r) / SIDE); j++) {
-    const g = group(i, j); if (g && Math.hypot(g.x - x, g.z - z) < r) out.push(g);
+    const g = group(i, j); if (g && Math.hypot(g.x - x, g.z - z) < r) out.push(g); if (singles) for (const o of lone(i, j)) if (Math.hypot(o.x - x, o.z - z) < r) out.push(o);
   }
   return out;
 }

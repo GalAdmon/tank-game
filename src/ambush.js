@@ -42,6 +42,7 @@ const HURT = [1.2, 0.95, 0.9, 1];  // how much of the full damage: the first has
 const LOAD = [4.5, 6.5];                // s to put the next rocket in
 const ROCKETS = 4;                   // each gunner carries
 const TICK = 1.3;                    // s between the commander's decisions
+const RUSH = 2.2;                    // s a man runs before he looks for something to drop behind
 const DELAY = [0.7, 1.7];            // s for an order to reach a man
 const BOMBS = 9, BOMB_EVERY = [6, 8]; // mortar rounds, s between them
 const BOMB_FLIGHT = 3.6;             // s
@@ -272,7 +273,14 @@ export class Ambush {
     const cover = this._able(near.filter((m) => m.role === "rpg"), E).slice(-1); if (cover.length && this.level) this._volley(cover, 1);
     near.forEach((m, i) => this._do(cover.includes(m) ? 6 : 0.4 + i * 0.35, () => { if (m.mode !== "help") this._flee(m); })); // whoever is dragging a man brings him in first for (const m of men) if (m.role === "mortar") this._do(2 + rnd(0, 1), () => this._flee(m));
   }
-  _flee(m) { if (m.u.down) return; this.game.trophy.unlock(m); m.order = null; const e = this.seen || this.game.state.pos, l = this.site.local(m.u.x, m.u.z), t = this.site.local(e.x, e.z), v = l.v < -20 && t.v > l.v ? -106 : 168, p = this.site.at(clamp(l.u * 1.1, -80, 80), v); this._go(m, "flee"); m.path = this.site.path(m.u.x, m.u.z, p.x, p.z, this.seen); m.pi = 0; }
+  // out of the fight, but not across the open: from one place the tank cannot see to the next, with a breath at each (Gal 2026-12-29)
+  _flee(m) {
+    if (m.u.down) return; this.game.trophy.unlock(m); m.order = null; const T = this.game.state.pos, E = { x: T.x, y: this.game.state.y + 2.4, z: T.z }, now = dist(m.u, T), list = [];
+    for (const s of this.site.spots) { const run = dist(m.u, s), gain = dist(s, T) - now; if (run < 6 || run > 50 || gain < 5 || dist(s, T) < 24 || this.men.some((o) => o !== m && !o.u.down && dist(o.spot, s) < 3)) continue; list.push([run - gain * 0.6, s]); }
+    list.sort((a, b) => a[0] - b[0]); const s = now < 130 && list.slice(0, 60).find((q) => this.site.hides(q[1].x, q[1].z, E))?.[1]; m.exit = !s;
+    if (s) { this._go(m, "flee"); m.spot = { x: s.x, z: s.z }; m.path = this.site.path(m.u.x, m.u.z, s.x, s.z, E); m.pi = 0; } else this._out(m);
+  }
+  _out(m) { const e = this.seen || this.game.state.pos, l = this.site.local(m.u.x, m.u.z), t = this.site.local(e.x, e.z), v = l.v < -20 && t.v > l.v ? -106 : 168, p = this.site.at(clamp(l.u * 1.1, -80, 80), v); this._go(m, "flee"); m.path = this.site.path(m.u.x, m.u.z, p.x, p.z, this.seen); m.pi = 0; }
 
   // ---------- places to fight from
   _find(m, far = 0, rear = false) { // rear: behind the tank, whatever it takes
@@ -283,7 +291,7 @@ export class Ambush {
     }
     list.sort((a, b) => a[0] - b[0]); for (let i = 0; i < Math.min(110, list.length); i++) { const s = list[i][1]; if (X.hides(s.x, s.z, E) && X.shows(s.x, s.z, E)) return s; } return null;
   }
-  _shift(m, far = 0, rear = false) { if (m.u.down || m.gone || m.mode === "flee" || m.mode === "aim" || m.mode === "shoot" || m.mode === "help" || m.role === "mortar") return false; const s = this._find(m, far, rear); if (!s) return false; m.spot = { x: s.x, z: s.z }; m.path = this.site.path(m.u.x, m.u.z, s.x, s.z, this.seen); m.pi = 0; m.order = null; this._go(m, "run"); return true; }
+  _shift(m, far = 0, rear = false) { if (m.u.down || m.gone || m.mode === "flee" || m.mode === "aim" || m.mode === "shoot" || m.mode === "help" || m.role === "mortar") return false; const s = this._find(m, far, rear); if (!s) return false; m.spot = { x: s.x, z: s.z }; m.path = this.site.path(m.u.x, m.u.z, s.x, s.z, this.seen); m.pi = 0; m.rest = 0; m.ran = 0; m.order = null; this._go(m, "run"); return true; }
   _go(m, mode, left = 0) { m.mode = mode; m.t = 0; m.left = left; }
   _clip(m, want) { const u = m.u; if (u.clip === want || (["rise", "duck", "hit"].includes(u.clip) && u.then)) return; this.game.soldiers.play(u, want); }
 
@@ -301,7 +309,11 @@ export class Ambush {
     switch (m.mode) {
       case "help": break; // evac.js moves him
       case "run": case "flee": {
-        const p = m.path?.[m.pi]; if (!p) { if (m.mode === "flee") { u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; if (now > 120) this._gone(m); break; } S.play(u, "duck", "crouch"); this._go(m, "cover"); m.check = 0.8; break; }
+        const p = m.path?.[m.pi];
+        if (m.rest > 0 && now > CLOSE) { m.rest -= dt; turn(face, 3); this._clip(m, "crouch"); break; } // down behind something, before the next rush
+        if (!p && m.mode === "flee" && !m.exit) { S.play(u, "duck", "crouch"); this._flee(m); m.rest = this.why === "panic" ? rnd(0.3, 0.9) : rnd(1, 2.2); m.ran = 0; break; }
+        m.ran = (m.ran || 0) + dt; if (p && m.ran > RUSH && now > 34 && (m.path.length - m.pi > 1 || dist(p, u) > 6)) { m.ran = RUSH - 0.35; if (this.site.hides(u.x, u.z, { x: st.pos.x, y: st.y + 2.4, z: st.pos.z })) { m.ran = 0; m.rest = rnd(0.7, 1.5); S.play(u, "duck", "crouch"); break; } } // out of sight on the way: he drops there
+        if (!p) { if (m.mode === "flee") { u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; if (now > 120) this._gone(m); break; } S.play(u, "duck", "crouch"); this._go(m, "cover"); m.check = 0.8; break; }
         const dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz), v = RUN * (m.mode === "flee" ? 1.08 : 1) * (m.pinned > 0 ? 0.92 : 1), step = Math.min(d, v * dt); if (d < 0.5) { m.pi++; break; }
         turn(Math.atan2(dx, dz), 8); u.rush = v / (PACE.run * u.speed * u.tall); u.x += (dx / d) * step; u.z += (dz / d) * step; this._clip(m, "run"); if (m.mode === "flee" && now > 165) this._gone(m); break;
       }
