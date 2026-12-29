@@ -197,19 +197,20 @@ export class Squad {
   _bullet(u, st) {
     const s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, at = new Vector3(u.x + s * 0.85 - c * 0.12, u.y + 1.45 * k, u.z + c * 0.85 + s * 0.12);
     this.weapons._pooledFlash(at, 0.7, 0.05, 4); this.game.sound?.rifle?.(at);
-    if (Math.random() < 0.35) { // rings off the armour
-      const h = st.heading, a = rnd(-2.5, 2.5), side = -Math.sign(wrap(Math.atan2(u.x - st.pos.x, u.z - st.pos.z) - h)) || 1, p = new Vector3(st.pos.x + Math.sin(h) * a - Math.cos(h) * 1.8 * side, st.y + rnd(1, 2), st.pos.z + Math.cos(h) * a + Math.sin(h) * 1.8 * side);
+    if (Math.random() < 0.35) { // the armour does not mind a rifle, so they go for the glass on the roof: the gunner's sight (Gal 2026-12-29)
+      const y = st.heading + st.turretYaw, l = rnd(0.2, 1.3), w = rnd(-0.9, 0.9), p = new Vector3(st.pos.x + Math.sin(y) * l + Math.cos(y) * w, st.y + rnd(2.3, 2.8), st.pos.z + Math.cos(y) * l - Math.sin(y) * w);
       if (!this.game.sight?.on) this.weapons.sparks(p, new Vector3(-s, 0.4, -c), 0.12); // (right before the zoomed lens a spark would fill the screen)
       this.game.sound?.plink?.(p); this.game.hitFrom?.graze(u.x - st.pos.x, u.z - st.pos.z);
+      this.game.hull?.hit("rifle", p, { from: { x: u.x - st.pos.x, z: u.z - st.pos.z } });
     }
   }
 
   // ---------- the rocket
   // o: lead (how well he aims ahead of a moving tank, 1 = perfectly), miss (m)
-  _launch(m, st, { lead: ahead = 0.6, miss = 0.8 } = {}) {
+  _launch(m, st, { lead: ahead = 0.6, miss = 0.8, low = false } = {}) { // low: at the tracks and the hull, to stop it
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, from = new Vector3(u.x + s * 0.8, u.y + 1.55 * k, u.z + c * 0.8);
     const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed; // he aims a little ahead, not enough for a fast tank
-    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + rnd(1.1, 2.1), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
+    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + (low ? rnd(0.7, 1.4) : rnd(1.1, 2.1)), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
     this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u);
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
