@@ -119,19 +119,19 @@ export class Squad {
   }
   _taken(g, i, m = null) { return this.men.some((o) => o !== m && !o.u.down && (o.g === g && o.heap === i || o.hop?.g === g && o.hop.heap === i)); }
   // the nearest heap of his group with nobody behind it
-  _free(m) { const d = (i) => { const p = this._spot({ g: m.g, heap: i, aside: 0 }); return Math.hypot(p.x - m.u.x, p.z - m.u.z); }; return [0, 1, 2, 3].filter((i) => !this._taken(m.g, i)).sort((a, b) => d(a) - d(b))[0]; }
+  _free(m) { const d = (i) => { const p = this._spot({ g: m.g, heap: i, aside: 0 }); return Math.hypot(p.x - m.u.x, p.z - m.u.z); }; return [...m.g.list.keys()].filter((i) => !this._taken(m.g, i)).sort((a, b) => d(a) - d(b))[0]; }
   // the next heap on the way out: close to him, further from the tank, and not past it
   _hop(m, st) {
     const u = m.u, now = Math.hypot(u.x - st.pos.x, u.z - st.pos.z); let best = null, least = Infinity;
-    for (const g of groupsNear(u.x, u.z, 110)) for (let heap = 0; heap < 4; heap++) {
-      if (g === m.g && heap === m.heap || this._taken(g, heap, m)) continue; const p = this._spot({ g, heap, aside: 0 }), dx = p.x - u.x, dz = p.z - u.z, run = Math.hypot(dx, dz), gain = Math.hypot(p.x - st.pos.x, p.z - st.pos.z) - now; if (run < 4 || gain < 3) continue;
-      const k = Math.max(0, Math.min(1, ((st.pos.x - u.x) * dx + (st.pos.z - u.z) * dz) / (run * run))), pass = Math.hypot(u.x + dx * k - st.pos.x, u.z + dz * k - st.pos.z), cost = run - gain * 0.45 + Math.max(0, now - pass) * 3; if (cost < least) { least = cost; best = { g, heap }; }
+    for (const g of groupsNear(u.x, u.z, 80, true)) for (let heap = 0; heap < g.list.length; heap++) {
+      if (g === m.g && heap === m.heap || this._taken(g, heap, m)) continue; const p = this._spot({ g, heap, aside: 0 }), dx = p.x - u.x, dz = p.z - u.z, run = Math.hypot(dx, dz), gain = Math.hypot(p.x - st.pos.x, p.z - st.pos.z) - now; if (run < 4 || gain < 3 || g === m.was?.g && heap === m.was.heap) continue;
+      const k = Math.max(0, Math.min(1, ((st.pos.x - u.x) * dx + (st.pos.z - u.z) * dz) / (run * run))), pass = Math.hypot(u.x + dx * k - st.pos.x, u.z + dz * k - st.pos.z), cost = run + run * run * 0.02 - gain * 0.4 + Math.max(0, Math.min(now, 26) - pass) * 3; if (cost < least) { least = cost; best = { g, heap, run, at: p }; }
     }
     return best;
   }
   // behind another heap, as near as there is
   _shelter(m) {
-    const d = (p) => Math.hypot(p.x - m.u.x, p.z - m.u.z); return [0, 1, 2, 3].filter((i) => i !== m.heap).map((heap) => this._spot({ g: m.g, heap, aside: 1.1 })).filter((p) => d(p) > 4).sort((a, b) => d(a) - d(b))[0] || null;
+    const d = (p) => Math.hypot(p.x - m.u.x, p.z - m.u.z); return [...m.g.list.keys()].filter((i) => i !== m.heap).map((heap) => this._spot({ g: m.g, heap, aside: 1.1 })).filter((p) => d(p) > 4).sort((a, b) => d(a) - d(b))[0] || null;
   }
   // one of them is under fire: the others shoot, he gets away
   _cover(m, st) {
@@ -144,7 +144,7 @@ export class Squad {
     const m = this.men.find((o) => o.u.down && !o.saved && o.fell > (this.gone ? 0.6 : 2) && (o.tries || 0) < 2 && far(o)); if (!m) return;
     able.sort((a, b) => Math.hypot(a.u.x - m.u.x, a.u.z - m.u.z) - Math.hypot(b.u.x - m.u.x, b.u.z - m.u.z)); this.evac.start(m, able);
   }
-  _go(m, mode, left = 0) { m.mode = mode; m.t = 0; m.left = left; }
+  _go(m, mode, left = 0) { m.dest = null; m.mode = mode; m.t = 0; m.left = left; }
   _clip(m, want) { // on the way up, on the way down or flinching: let him finish
     const u = m.u; if (u.clip === want || (["rise", "duck", "hit"].includes(u.clip) && u.then)) return;
     this.game.soldiers.play(u, want);
@@ -158,6 +158,7 @@ export class Squad {
     const run = (to) => { turn(to, 5); u.rush = RUN / (PACE.run * u.speed * u.tall); u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; this._clip(m, "run"); };
     if (m.mode === "help" && dist >= 22) return; // evac.js moves him
     if (m.mode !== "go" && m.mode !== "flee") u.rush = 1;
+    if (dist < 32 && dist >= 22 && m.mode === "cover" && !m.move && m.t > 0.5) { const h = this._hop(m, st); if (h && h.run < 30) { m.hop = h; this._go(m, "flee"); } } // out before it gets here, while there is a heap close by
     if (dist < 22 && m.mode !== "flee") { if (m.mode === "aim") this.game.trophy.unlock(m); m.hop = null; this._go(m, "flee"); }
     switch (m.mode) {
       case "wait": { // lying in wait: mostly behind the heap, now and then a look over it. The launcher stays down longer than the others
@@ -168,7 +169,7 @@ export class Squad {
         break;
       }
       case "go": {
-        const s = this._spot(m), ex = s.x - u.x, ez = s.z - u.z, d = Math.hypot(ex, ez);
+        const s = m.dest ||= this._spot(m), ex = s.x - u.x, ez = s.z - u.z, d = Math.hypot(ex, ez);
         if (d < 0.35 || (d < 0.9 && m.near !== undefined && d > m.near)) { m.near = undefined; S.play(u, "duck", "crouch"); this._go(m, "cover", u.rpg ? rnd(2.5, 5) : rnd(1, 4)); if (u.rpg && !u.loaded) m.left = Math.max(m.left, 4); break; }
         m.near = d; run(Math.atan2(ex, ez)); break;
       }
@@ -197,10 +198,10 @@ export class Squad {
         this._down(m, u.rpg ? rnd(...LOAD) : rnd(3, 7)); if (Math.random() < (u.rpg ? 0.6 : 0.3)) m.move = true;
         break;
       case "flee": { // the tank is on top of him, or the fight is lost: away, but from one heap to the next
-        let s = m.hop && this._spot({ ...m.hop, aside: 0 }); if (!s || Math.hypot(s.x - st.pos.x, s.z - st.pos.z) < 18) { m.hop = this._hop(m, st); s = m.hop && this._spot({ ...m.hop, aside: 0 }); }
+        let s = m.hop?.at; if (!s || Math.hypot(s.x - st.pos.x, s.z - st.pos.z) < Math.min(18, Math.hypot(s.x - u.x, s.z - u.z) + 11)) /* the tank would be there first */ { m.hop = this._hop(m, st); s = m.hop?.at; }
         if (!s) { run(face + Math.PI); break; } // nothing to hide behind out here
         const ex = s.x - u.x, ez = s.z - u.z; if (Math.hypot(ex, ez) > 0.5) { run(Math.atan2(ex, ez)); break; }
-        m.g = m.hop.g; m.heap = m.hop.heap; m.aside = 0; m.hop = null; S.play(u, "duck", "crouch"); this._go(m, "hide", rnd(1.4, 2.8)); break;
+        m.was = { g: m.g, heap: m.heap }; m.g = m.hop.g; m.heap = m.hop.heap; m.aside = 0; m.hop = null; S.play(u, "duck", "crouch"); this._go(m, "hide", rnd(1.4, 2.8)); break;
       }
       case "hide": { // down behind it for a breath, then on, one at a time. With the tank far enough away he stays and fights
         turn(face, 3); this._clip(m, "crouch"); if (m.left > 0) break; if (!this.gone && dist > 40) { this._go(m, "cover", rnd(1, 3)); break; }
