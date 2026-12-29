@@ -38,7 +38,7 @@ import { Q } from "./quality.js";
 const AHEAD = [285, 330, 250];       // m in front of the tank: far enough to come out of the haze by itself
 const RUN = 5.1;                     // m/s
 const AIM = [2.7, 2.4, 1.9];         // s a launcher is held on the tank before it fires: first ambush, second, later ones
-const HURT = [1, 0.85, 0.8, 1];       // how much of the full damage: the first has its own mercy (hull.js), then it grows to the real thing
+const HURT = [1.2, 0.95, 0.9, 1];  // how much of the full damage: the first has its own mercy (hull.js), then it grows to the real thing
 const LOAD = [4.5, 6.5];                // s to put the next rocket in
 const ROCKETS = 4;                   // each gunner carries
 const TICK = 1.3;                    // s between the commander's decisions
@@ -167,7 +167,7 @@ export class Ambush {
     const c = this.chief; if (c) this.game.sound?.whistle?.(new Vector3(c.u.x, c.u.y + 1.6, c.u.z), 1);
     this.say(why === "found" ? (told ? "זיהוי! חוליות נ״ט" : "תצפיתן חוסל") : "היתקלות! נ״ט", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
-    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 9; } // the first one is meant to be survived, only just
+    const hu = this.game.hull; hu.ease = HURT[Math.min(this.level, 3)] * Math.max(0.45, 1 - this.tries * 0.2); if (this.level < 2) { hu.floor = 12; hu.saves = this.level ? 1 : 6; } // the first one is meant to be survived, only just
     const ready = G.filter((m) => this._angle(m, this.seen) > FRONT && this.site.shows(m.u.x, m.u.z, this.seen)), go = this._pair(ready.filter((m) => dist(m.u, this.seen) < 125), this.seen); if (go.length > 1) this._volley(go, told ? (why === "found" ? 1.2 : 0.4) : 4);
     this.tick = go.length > 1 ? 1.5 : 0.3; this.bomb = 5; this.stage = s.v; // nobody in a good place? then they run to one at once
   }
@@ -187,7 +187,7 @@ export class Ambush {
     const me = this.site.local(E.x, E.z), guns = men.filter((m) => m.role === "rpg"), rockets = guns.reduce((n, m) => n + m.rockets, 0), mood = men.reduce((n, m) => n + m.morale, 0) / men.length, share = men.length / this.total;
     if (this.level && this.eyeDown && this.clock - this.eyeDown > 20 && !this.men.some((m) => m.eye && !m.u.down && !m.gone)) { const n = men.filter((m) => m.role === "rifle" || m.role === "trigger").sort((a, b) => b.morale - a.morale)[0]; if (n) n.eye = true; this.eyeDown = 0; } // from the second ambush on, somebody takes his place
     // is it still worth it?
-    if (share <= 0.42 || !rockets || mood < 0.28 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.62) || this.t > 210) return this._leave(!rockets ? "dry" : "broken");
+    if (share <= 0.34 || !rockets || mood < 0.24 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.5) || this.t > 210) return this._leave(!rockets ? "dry" : "broken");
     for (const m of this.men) if (m.u.down && !m.saved && this.clock - m.downAt > 2) this._rescue(m);
     this._plan(E, guns);
     const moved = this.last ? dist(E, this.last) : 9; this.still = moved < 2.5 ? this.still + TICK : 0; const back = this.last && me.v < this.site.local(this.last.x, this.last.z).v - 2; this.last = { x: E.x, z: E.z };
