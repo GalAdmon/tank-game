@@ -58,7 +58,8 @@ export class Thief {
   _start(site) {
     this.remove(); this.site = site;
     const st = this.game.state, dx = site.x - st.pos.x, dz = site.z - st.pos.z, d = Math.hypot(dx, dz), out = Math.atan2(dx, dz);
-    const far = COME * (6 + 1.45 * (d / 13)); // the tank, driving straight there, arrives well before it has loaded
+    const round = Math.abs(wrap(out - st.heading)) / 0.85; // s: the ammunition is off to the side, so the tank has to turn first
+    const far = COME * (6 + round + 1.45 * (d / 13)); // the tank, driving straight there, arrives well before it has loaded
     let best = null;
     for (const a of [0.5, -0.5, 0.9, -0.9, 0.15, -0.15, 1.3, -1.3]) { // out of the dust, from the far side
       const y = out + a * (0.8 + Math.random() * 0.4), p = { x: site.x + Math.sin(y) * far, z: site.z + Math.cos(y) * far };
@@ -271,7 +272,7 @@ export class Thief {
       if (this.v < 0.1 && l < 12) { this.mode = "load"; this.left = LOAD_TIME; this.game.sound?.pickupSkid?.(this.pos); }
     } else if (this.mode === "load") {
       this.v = 0; this.dive *= 0.95;
-      if (site.landed && (this.left -= dt) <= 0) { const got = this._take(); this._run(got ? "תחמושת נבזזה. מלאי חלקי" : null); }
+      if ((this.left -= dt) <= 0) { const got = this._take(); this._run(got ? "תחמושת נבזזה. מלאי חלקי" : null); }
     } else {
       // zigzags while the tank is near; further off, where the dust hides him, he runs straighter
       const k = Math.max(0.5, Math.min(1, (190 - d) / 90)), brake = Math.random() < 0.3; // now and then he stamps on the brake to turn sharper

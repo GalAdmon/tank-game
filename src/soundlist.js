@@ -39,8 +39,6 @@ export const SOUNDS = [
     { id: "mortarHit", name: "פיצוץ מרגמה", what: "הפצצה פוגעת בקרקע. ככל שהיא רחוקה יותר, הפיצוץ חלש ועמום יותר", fresh: true, play: (s, at) => s.mortarHit(at) },
   ] },
   { group: "איסוף תחמושת", list: [
-    { id: "supplyOut", name: "מצנח נפתח", what: "תחמושת מוצנחת בדרך", fresh: true, play: (s) => s.supplyOut() },
-    { id: "supplyLand", name: "הצנחה נוחתת", what: "הארגזים נוחתים על החול", fresh: true, play: (s, at) => s.supplyLand(at) },
     { id: "supply:mg", name: "העמסת כדורי מקלע", what: "הצוות מעמיס ארגזי כדורים. עשן ומרגמה נשמעים דומה, בגובה אחר", fresh: true, play: (s) => s.supply("mg") },
     { id: "supply:shells", name: "העמסת פגזים", what: "הצוות מעמיס פגזים לתותח", fresh: true, play: (s) => s.supply("shells") },
   ] },
