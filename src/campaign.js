@@ -1,5 +1,5 @@
 // What comes after what, once the practice on the range is over (Gal 2026-12-26: the anti-tank ambush in place of the spiders):
-//   an ammunition drop -> the ambush -> a drop with spare parts -> two small RPG teams -> another ambush, harder, and so on
+//   ammunition -> the ambush -> ammunition with spare parts -> two small RPG teams -> another ambush, harder, and so on
 // And what happens when the tank is destroyed: a short look at the wreck, one button, and the same fight again.
 // The spiders stay in the game as practice scenarios only.
 
@@ -30,7 +30,7 @@ export class Campaign {
     this.stage = "teams"; this.later = 7;
   }
   // the ammunition after a fight: nobody else goes for this one
-  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; S.again(); this.game.learn?.say("הצנחת תחמושת. לנוע לסימון", 5, 4); }
+  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; S.again("תחמושת בשטח. לנוע לסימון"); }
 
   retry() {
     const G = this.game, A = G.ambush, st = G.state; if (!G.hull.lost) return; this.el.classList.remove("on"); document.body.classList.remove("lost"); this.wait = 0;

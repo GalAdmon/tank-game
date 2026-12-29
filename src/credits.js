@@ -43,7 +43,7 @@ export const CREDITS = [
     source: "https://polyhaven.com/models",
     license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     why: "CC0 doesn't require credit, but we give it anyway (good practice).",
-    changes: "Simplified, recoloured, put on one shared picture and stacked into an airdrop bundle and an abandoned pile. Shells, bombs, straps, pallet and parachute are our own.",
+    changes: "Simplified, recoloured, put on one shared picture and stacked into a packed bundle and an abandoned pile. Shells, bombs, straps and pallet are our own.",
   },
   {
     what: "Loading ammunition (Metal Ammo Box, Box of Ammo)",

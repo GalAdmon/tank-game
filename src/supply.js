@@ -1,13 +1,15 @@
 // Ammunition out in the desert (Gal 2026-12-25), two kinds:
-//   drop: comes down by parachute, strapped and orderly. Fills everything up to a full load
+//   drop: a stack left for the tank, strapped and orderly. Fills everything up to a full load
 //   loot: crates somebody left behind, opened, tipped over and half sunk in the sand. Gives only what is still in them
-// The first drop is sent as soon as the practice on the range is over; the spiders wait until it has been collected (or
+// Both are simply there, lying on the sand (Gal 2026-12-29; before that the stack came down by parachute). They are put
+// down where the player is not looking, so nothing ever pops into view.
+// The first one is there as soon as the practice on the range is over; the spiders wait until it has been collected (or
 // the tank has driven well away from it). After that, when ammunition runs low, more turns up out in the dust.
 // To collect: drive up to it. The crew loads one kind after the other, and each kind has its own crates in the pile,
 // which go as they are loaded: long wooden crates = shells, small green crates = mortar bombs, steel cans = machine-gun
 // rounds, fibre tubes = smoke grenades.
 // One mesh for the whole pile and one for its shadow (draw calls are tight), parts moved by rewriting their own vertices.
-import { Texture, Mesh, MeshBuilder, VertexData, VertexBuffer, StandardMaterial, MaterialPluginBase, Color3, Vector3, Matrix } from "./babylon.js";
+import { Texture, Mesh, VertexData, VertexBuffer, StandardMaterial, MaterialPluginBase, Color3, Vector3, Matrix } from "./babylon.js";
 import { openModel } from "./files.js";
 import dropUrl from "./assets/supply-drop.glb?url";
 import lootUrl from "./assets/supply-loot.glb?url";
@@ -20,10 +22,10 @@ import { FULL } from "./weapons.js";
 // ---- numbers to play with ----
 const LOOT = { shells: 6, mg: 200, mortar: 3, smoke: 1 };  // what is left in an abandoned pile
 const LOW = { shells: 4, mg: 100 };                       // this little left of either: something turns up
-const DROP_EVERY = 3;                                     // later on, every third one is a full airdrop, the others are leftovers
+const DROP_EVERY = 3;                                     // later on, every third one is a full stack, the others are leftovers
 const FIRST_AT = 95, LATER_AT = 225;                      // m from the tank. Later ones start out hidden by the dust
 const REACH = 12;                                         // m: close enough to load
-const FALL_FROM = 45, FALL_SPEED = 6.5;                    // m, m/s (a real cargo parachute comes down at 7 to 9; a touch slower, to be seen)
+const WAIT_UNSEEN = 10;                                   // s: how long an emptied pile still in view holds back the next one, which takes its place
 const SHADE_STEP = 6000;                                  // corners of the shadow worked out per frame: all at once is a visible hitch on a phone
 const LAYER = 0.45;                                       // m: height of the layer of shell crates the others stand on
 const LEFT_BEHIND = 230;                                  // m: driven this far from the first drop = not interested
@@ -70,7 +72,7 @@ async function open(scene, url) { // -> { data, groups: { name: { start, count }
 export class Supply {
   constructor(scene, terrain, game) {
     Object.assign(this, { scene, terrain, game }); this.site = null; this.pending = false; this.sent = 0; this.quiet = 0;
-    this.onSent = []; // called with the site { kind, x, z, first, safe, landed, near, taken, robbed } each time the player is told of one
+    this.onSent = []; // called with the site { kind, x, z, first, safe, near, taken, robbed } each time the player is told of one
     const m = this.mat = new StandardMaterial("supply", scene);
     m.specularColor = new Color3(0.07, 0.065, 0.055); m.specularPower = 20; m.emissiveColor = new Color3(0.22, 0.205, 0.17); m.backFaceCulling = false; m.twoSidedLighting = true;
     m.diffuseTexture = new Texture(picUrl, scene, false, false); new SandOnTop(m);
@@ -87,56 +89,64 @@ export class Supply {
     const shade = new Mesh("supplyShadow", this.scene), d = new VertexData(), out = new Float32Array(data.positions.length); d.positions = out; d.indices = data.indices; d.applyToMesh(shade, true);
     shade.material = this.shadeMat; shade.isPickable = false;
     this.mat.forceCompilation(mesh); this.shadeMat.forceCompilation(shade);
-    if (!this.canopy) { this.canopy = this._canopy(); this.canopy.setEnabled(false); }
     mesh.setEnabled(false); shade.setEnabled(false);
     return { mesh, posed: new Posed(mesh), shade, out, groups };
   }
 
-  // practice is over: the first drop, close by and in view
-  first(text = "מטווח הושלם. לנוע לתחמושת") {
+  // practice is over: the first drop, close by
+  // open: the game only now begins, so it may stand in plain view
+  first(text = "מטווח הושלם. לנוע לתחמושת", open = false) {
     if (this.sent || this.failed) return;
-    this.pending = true; this.sent = 1; this.next = { t: 0 }; // sent over the next few frames (update): together with the end of practice it was one long one
+    this.pending = true; this.sent = 1; this.next = { t: 0, open }; // sent over the next few frames (update): together with the end of practice it was one long one
     this.game.learn?.say(text, 6, 4);
   }
   // the first drop was robbed: another one, close by, that nobody else goes for. Comes by itself once the leftovers are
   // collected, or at once when asked for
-  again() {
-    if (this.failed) return; this.follow = 0; this._send("drop", 80); 
-    this.game.learn?.say("הצנחה נוספת. לנוע לסימון", 5, 4);
+  again(text = "תחמושת נוספת. לנוע לסימון") {
+    if (this.failed) return; this.follow = 0; this._call("drop", 80, text, 4);
   }
+  // the next one, as soon as it can be put down without the player seeing it happen (update)
+  _call(kind, dist, text, rank) { this.queued = { kind, dist, text, rank, t: 0 }; }
   // a practice scenario starts: nothing lying about from before
   clear() { this._remove(); this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
 
-  // a clear, fairly level place, as near as possible to where the player is looking
-  _spot(dist) {
-    const st = this.game.state, yaw = this.game.view.yaw, R = this.game.range;
+  // is this place inside the picture now?  (with room to spare, for the pile's size and its shadow)
+  _seen(x, z) {
+    const cam = this.scene.activeCamera, f = cam.getForwardRay(1).direction, dx = x - cam.globalPosition.x, dz = z - cam.globalPosition.z;
+    return Math.abs(Math.atan2(dx * f.z - dz * f.x, dx * f.x + dz * f.z)) < this._half() + 0.1;
+  }
+  _half() { const cam = this.scene.activeCamera; return Math.atan(Math.tan(cam.fov / 2) * cam.getEngine().getAspectRatio(cam)); } // half the width of the picture, as an angle
+
+  // a clear, fairly level place, as near as possible to where the player is looking but outside the picture (open: inside it)
+  _spot(dist, open = false) {
+    const st = this.game.state, yaw = this.game.view.yaw, R = this.game.range, e = this._half() + 0.2;
+    const turns = open ? [0.35, -0.35, 0.7, -0.7, 0, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1] : [e, -e, e + 0.25, -e - 0.25, e + 0.5, -e - 0.5, e + 0.9, -e - 0.9, e + 1.4, -e - 1.4, 3.1];
     const things = R && !R.gone ? R._all().map((t) => t.pos || t) : [];
-    for (const far of [1, 1.2, 0.8, 1.45]) for (const a of [0.35, -0.35, 0.7, -0.7, 0, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
+    for (const far of [1, 1.2, 0.8, 1.45]) for (const a of turns) {
       const x = st.pos.x + Math.sin(yaw + a) * dist * far, z = st.pos.z + Math.cos(yaw + a) * dist * far, h = (dx, dz) => this.terrain.heightAt(x + dx, z + dz);
+      if (!open && this._seen(x, z)) continue;
       if (inCompound(x, z, 18) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 16)) continue;
       let ok = true; for (let q = 0; q < 8 && ok; q++) ok = extraHeight(x + Math.cos(q * 0.785) * 8, z + Math.sin(q * 0.785) * 8) < 0.05;
       if (ok && Math.abs(h(2, 0) - h(-2, 0)) < 0.6 && Math.abs(h(0, 2) - h(0, -2)) < 0.6) return { x, z };
     }
-    return { x: st.pos.x + Math.sin(yaw) * dist, z: st.pos.z + Math.cos(yaw) * dist };
+    const a = open ? 0 : Math.PI; return { x: st.pos.x + Math.sin(yaw + a) * dist, z: st.pos.z + Math.cos(yaw + a) * dist };
   }
 
   _send(kind, dist, at = this._spot(dist), patch = null) {
     const f = this.files[kind], T = this.terrain;
-    if (!f) { this.queued = [kind, dist]; return; } // still loading
-    this.queued = null; this._remove();
+    this._remove();
     const y = T.heightAt(at.x, at.z), pitch = -Math.atan2(T.heightAt(at.x, at.z + 1) - T.heightAt(at.x, at.z - 1), 2), roll = Math.atan2(T.heightAt(at.x + 1, at.z) - T.heightAt(at.x - 1, at.z), 2);
     const mesh = f.mesh; mesh.setEnabled(true);
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
     const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: patch || new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
-    s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo"); if (kind === "drop") this.game.markers?.falling?.(s.marker, true);
-    if (kind === "drop") { s.fall = FALL_FROM; s.sway = 0; this._show(s, "chute", 0); s.canopy = this.canopy; s.canopy.setEnabled(true); this.game.sound?.supplyOut?.(); this._fall(s, 0); }
-    else this._land(s);
+    s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo");
+    this._shade(s);
     s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; for (const f of this.onSent) f(s);
   }
 
   // somebody else got here first: only this share of everything is left (rounded up), and most of the crates are gone
   rob(share = 0.15) {
-    const s = this.site; if (!s?.landed || s.taken || s.robbed) return false;
+    const s = this.site; if (!s || s.taken || s.robbed) return false;
     s.robbed = share; if (this.pending) this.wasRobbed = true;
     for (const g of ["straps", "bombs", "shells"]) this._show(s, g, 0);
     s.posed.commit(); this._shade(s); return true;
@@ -152,38 +162,10 @@ export class Supply {
     }
   }
 
-  // the open parachute, only while it is in the air: a gored dome with its lines
-  _canopy() {
-    const R = 5.4, seg = 28, pos = [], nor = [], idx = [], col = [], uv = [], rows = 9;
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= seg; j++) {
-      const e = (i / rows) * 1.62, a = (j / seg) * Math.PI * 2, r = R * Math.sin(e) * (1 + 0.035 * Math.cos(a * seg / 2) * (i / rows)), y = 5.2 + R * 0.72 * Math.cos(e), k = 0.86 + 0.14 * Math.cos(j * Math.PI);
-      pos.push(Math.cos(a) * r, y, Math.sin(a) * r); nor.push(Math.cos(a) * Math.sin(e), Math.cos(e), Math.sin(a) * Math.sin(e)); col.push(k, k, k, 1);
-      uv.push((1040 + 220 * (j / seg)) / 2048, (1040 + 220 * (i / rows)) / 1536); // the canvas corner of the picture
-      if (i < rows && j < seg) { const q = i * (seg + 1) + j; idx.push(q, q + 1, q + seg + 1, q + 1, q + seg + 2, q + seg + 1); }
-    }
-    const m = new Mesh("canopy", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.indices = idx; d.colors = col; d.uvs = uv; d.applyToMesh(m);
-    m.material = this.mat; m.isPickable = false;
-    const lines = []; for (let j = 0; j < 14; j++) { const a = (j / 14) * Math.PI * 2; lines.push([new Vector3(0, 0, 0), new Vector3(Math.cos(a) * R, 5.0, Math.sin(a) * R)]); }
-    const l = MeshBuilder.CreateLineSystem("canopyLines", { lines }, this.scene); l.color = new Color3(0.32, 0.31, 0.22); l.isPickable = false; l.parent = m;
-    return m;
-  }
-
-  _fall(s, dt) {
-    s.fall = Math.max(0, s.fall - FALL_SPEED * dt); s.sway += dt;
-    const k = Math.min(1, s.fall / 12), sx = Math.sin(s.sway * 0.9) * 0.09 * k, sz = Math.cos(s.sway * 0.7) * 0.07 * k;
-    const dx = -1.5 * (s.fall / FALL_SPEED) * 0.6, dz = -0.55 * (s.fall / FALL_SPEED) * 0.6; // carried in by the breeze
-    s.mesh.position.set(s.x + dx, s.y + s.fall, s.z + dz);
-    s.canopy.position.set(s.x + dx + sx * 14, s.y + s.fall + 2.35, s.z + dz + sz * 14); s.canopy.rotation.set(sz, 0, -sx);
-    if (s.fall > 0) return;
-    s.fall = undefined; s.canopy.setEnabled(false); s.canopy = null; s.settle = 0;
-    const p = new Vector3(s.x, s.y, s.z); this.game.weapons?.dustPuff?.(p, 1.2); this.game.sound?.supplyLand?.(p);
-    this._show(s, "chute", 5); s.posed.commit(); this._land(s);
-  }
-  _land(s) { s.landed = true; if (s.marker) this.game.markers?.falling?.(s.marker, false); this._shade(s); }
   // the pile's shadow on the sand, worked out again a slice per frame; until it is ready the one from before stays
   _shade(s) { s.shadeAt = 0; }
   _shadeStep(s) {
-    if (s.shadeAt === undefined || !s.landed) return;
+    if (s.shadeAt === undefined) return;
     const m = s.mesh.computeWorldMatrix(true).m, P = s.posed.livePos, o = s.out, sun = this.sun ||= sunDirection(), at = s.patch.at, end = Math.min(P.length, s.shadeAt + SHADE_STEP * 3);
     for (let i = s.shadeAt; i < end; i += 3) {
       const a = P[i], b = P[i + 1], c = P[i + 2], x = a * m[0] + b * m[4] + c * m[8] + m[12], y = a * m[1] + b * m[5] + c * m[9] + m[13], z = a * m[2] + b * m[6] + c * m[10] + m[14];
@@ -196,7 +178,7 @@ export class Supply {
   _remove() {
     const s = this.site; if (!s) return; this.site = null; this._glow(null);
     if (s.marker) this.game.markers?.remove(s.marker);
-    s.canopy?.setEnabled(false); s.shade.setEnabled(false); s.mesh.setEnabled(false);
+    s.shade.setEnabled(false); s.mesh.setEnabled(false);
     for (const g of Object.values(s.groups)) s.posed.pose(g.start, g.count, Matrix.IdentityReadOnly); // whole again for the next time
     s.posed.commit();
   }
@@ -235,32 +217,33 @@ export class Supply {
 
   // the pile is solid: 65 tonnes could flatten it, but nobody drives over live shells
   blocks(st) {
-    const s = this.site; if (!s?.landed) return false;
+    const s = this.site; if (!s) return false;
     const dx = s.x - st.pos.x, dz = s.z - st.pos.z, c = Math.cos(st.heading), n = Math.sin(st.heading), l = Math.abs(dx * n + dz * c), w = Math.abs(dx * c - dz * n);
     return l < 4 + s.r && w < 1.9 + s.r;
   }
 
   update(dt, pos) {
     if (document.body.classList.contains("lobby")) return;
-    if (this.queued && this.files[this.queued[0]]) this._send(...this.queued);
-    if (this.next && this.files.drop) { const n = this.next; if (++n.t === 2) n.at = this._spot(FIRST_AT); else if (n.t === 3) n.patch = new Patch(this.terrain, n.at.x, n.at.z, 14); else if (n.t === 4) { this.next = null; this._send("drop", FIRST_AT, n.at, n.patch); } }
+    const q = this.queued;
+    if (q && this.files[q.kind]) {
+      const o = this.site; q.t += dt;
+      if (!o || !this._seen(o.x, o.z) || q.t > WAIT_UNSEEN) { this.queued = null; this._send(q.kind, q.dist); if (q.text) this.game.learn?.say(q.text, 5, q.rank); }
+    }
+    if (this.next && this.files.drop) { const n = this.next; if (++n.t === 2 || (n.t > 2 && !n.open && this._seen(n.at.x, n.at.z))) { n.at = this._spot(FIRST_AT, n.open); n.t = 2; } else if (n.t === 3) n.patch = new Patch(this.terrain, n.at.x, n.at.z, 14); else if (n.t === 4) { this.next = null; this._send("drop", FIRST_AT, n.at, n.patch); } }
     if (this.failed) { this._free(); return; }
     if (this.follow > 0 && (this.follow -= dt) <= 0) this.again();
     const s = this.site;
     if (s) {
       const d = Math.hypot(s.x - pos.x, s.z - pos.z);
-      if (s.fall !== undefined) this._fall(s, dt);
-      else if (s.settle !== undefined && s.settle < 1.4) { s.settle += dt; this._show(s, "chute", Math.max(1, 1 + 4 * (1 - s.settle / 1.4) ** 2)); if (s.settle >= 1.4) { s.posed.commit(); this._shade(s); } }
-      if (s.landed && !s.taken) { if (d < REACH + (s.near ? 3 : 0)) { s.near = true; this._load(s, dt); } else if (s.near) { s.near = false; this._glow(null); } }
+      if (!s.taken) { if (d < REACH + (s.near ? 3 : 0)) { s.near = true; this._load(s, dt); } else if (s.near) { s.near = false; this._glow(null); } }
       s.posed.commit(); this._shadeStep(s);
       if (this.pending && d > LEFT_BEHIND) this._free();
       if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > 420)) this._remove(); // out of sight in the dust
       if (!s.taken) return;
     }
-    if (this.pending || this.game.ambush?.busy || this.game.hull?.lost || !this.sent || (this.quiet -= dt) > 0) return;
+    if (this.queued || this.pending || this.game.ambush?.busy || this.game.hull?.lost || !this.sent || (this.quiet -= dt) > 0) return;
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
-    this._send(drop ? "drop" : "loot", drop ? 110 : LATER_AT);
-    this.game.learn?.say(drop ? "הצנחת תחמושת. לנוע לסימון" : "תחמושת אוזלת. לנוע לסימון", 5, 2);
+    this._call(drop ? "drop" : "loot", drop ? 110 : LATER_AT, "תחמושת אוזלת. לנוע לסימון", 2);
   }
 }

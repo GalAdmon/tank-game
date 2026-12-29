@@ -753,8 +753,6 @@ export function initSound(game) {
     if (S.ammoBox) for (const d of kind === "shells" ? [0, 0.75, 1.45] : [0, 0.6]) play(S.ammoBox, { at: t + d, gain: 0.5, rate: r * rnd(0.95, 1.05), lowpass: 5500, pan: rnd(-0.25, 0.25) });
     if (S.ammoRattle && kind !== "shells") play(S.ammoRattle, { at: t + 0.12, gain: 0.45, rate: r, lowpass: 7000 });
   };
-  api.supplyOut = () => { if (S?.canvasRec) play(S.canvasRec, { dest: S.weapons, gain: 0.3, rate: 0.6, send: 0.5, lowpass: 1800 }); }; // the parachute opens, high up
-  api.supplyLand = (p) => { hitAt("thumpRec", p, 1.2, { rate: 0.7, lp: 1200 }); hitAt("ammoBox", p, 0.9, { rate: 0.6, after: 0.04, lp: 2500 }); hitAt("sandRec", p, 0.6, { after: 0.1 }); };
   api.rackDone = () => { if (S?.breechRec) play(S.breechRec, { gain: 0.4, rate: 0.8, lowpass: 3500 }); };
   api.mgHot = () => { // the barrel too hot to go on: it ticks and sizzles
     if (!S?.sizzleRec) return; const t = ctx.currentTime;
