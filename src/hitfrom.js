@@ -8,10 +8,12 @@
 // In the gunner's view, and when aiming so high that the tank is out of the picture, there is no tank to put it beside: there it is drawn round the sight, up = where the gun looks.
 import { Constants, Effect, Mesh, ShaderMaterial, VertexBuffer, VertexData } from "./babylon.js";
 
+const LIGHT = 0.7;                       // size of the mark for rifle fire, which rings off the armour (1 = a solid hit)
 const MARKS = 4, COLS = 29, ROWS = 6;     // at most this many at once, and the grid of each, enough to lie on the bumps
 const HOLD = 1.7, FADE = 0.9, POP = 0.14; // s
 const SAME = 0.45;                        // rad: another hit from about the same side renews the mark instead of adding one
 const RISE = 2.7;                         // m: how far the ring is raised on the side of the camera
+const WIDE = 4.4;                         // m: no further out to the side than this, or it slips under the buttons on a phone
 const LOW = -0.76;                        // when that side is lower than this on the screen (-1 = bottom), the tank is out of the picture
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -59,7 +61,18 @@ export class HitFrom {
     if (!x && !z) return;
     const a = Math.atan2(x, z), size = 0.85 + 0.3 * Math.min(1, lost / 25);
     const near = this.marks.find((m) => m.t < HOLD + FADE && Math.abs(wrap(m.a - a)) < SAME), m = near || this.marks.reduce((p, q) => (q.t > p.t ? q : p));
-    m.a = a; m.t = 0; m.size = near ? Math.max(size, near.size) : size;
+    m.a = a; m.t = near ? Math.min(m.t, POP) : 0; m.size = near ? Math.max(size, near.size) : size; // one already up stays up, without a blink
+  }
+  // rifle fire (Gal 2026-12-29): the same mark, smaller. Round after round keeps it up, and it never takes the place of a
+  // heavier hit still showing
+  graze(x, z) {
+    const a = Math.atan2(x, z), up = (m) => m.t < HOLD + FADE, near = this.marks.find((m) => up(m) && Math.abs(wrap(m.a - a)) < SAME);
+    if (near) {
+      if (near.size > LIGHT) { if (near.t < HOLD) return; near.size = LIGHT; }
+      near.a = wrap(near.a + wrap(a - near.a) * 0.5); near.t = Math.min(near.t, POP); return;
+    }
+    const m = this.marks.reduce((p, q) => (q.t > p.t ? q : p)); if (up(m) && m.size > LIGHT) return;
+    m.a = a; m.t = 0; m.size = LIGHT;
   }
   clear() { for (const m of this.marks) m.t = 99; }
 
@@ -80,13 +93,13 @@ export class HitFrom {
       if (!world && m.drawn === 0) return; m.drawn = world;
       // its middle on the ring, and how long, deep and thick it is there: about the same on the screen all the way round
       const ahead = Math.cos(m.a - yaw), far = Math.max(0, ahead) ** 2, close = Math.max(0, -ahead) ** 2, s = Math.sin(m.a), k = Math.cos(m.a);
-      const R = (5.2 + 11.5 * far - 1.2 * close) * (1 + 0.25 * (1 - Math.min(1, m.t / POP)) ** 2); // lands from a little further out
+      const R = Math.min(4.7 + 12 * far - 0.7 * close, WIDE / Math.max(0.01, Math.abs(Math.sin(m.a - yaw)))) * (1 + 0.25 * (1 - Math.min(1, m.t / POP)) ** 2); // lands from a little further out
       const long = (1.75 + 1.3 * far) * m.size, deep = (1 + 2.4 * far + 0.2 * close) * m.size;
       for (let c = 0; c < COLS; c++) {
         const u = (c / (COLS - 1) * 2 - 1) * 1.3, l = u * long;
         for (let r = 0; r < ROWS; r++) {
           const v = r / (ROWS - 1) * 2 - 0.5, i = ((n * COLS + c) * ROWS + r) * 3, d = R - (0.85 * u * u + 0.62 * (1 - v)) * deep, x = state.pos.x + s * d + k * l, z = state.pos.z + k * d - s * l;
-          this.pos[i] = x; this.pos[i + 1] = this.terrain.heightAt(x, z) + 0.07 + RISE * Math.max(0, 0.35 - ahead) / 1.35; this.pos[i + 2] = z;
+          this.pos[i] = x; this.pos[i + 1] = this.terrain.heightAt(x, z) + 0.07 + RISE * Math.min(1, Math.max(0, 0.9 - ahead) / 1.4); this.pos[i + 2] = z;
           this.mark[i] = u; this.mark[i + 1] = v; this.mark[i + 2] = world;
         }
       }
