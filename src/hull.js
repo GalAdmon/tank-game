@@ -102,22 +102,21 @@ export class Hull {
       if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (BROKEN[k]) this.worn[k] = true; if (k === "track") { this.pull = 0; this.game.learn?.say("זחל תוקן חלקית", 2.2, 2); } }
     }
     if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting && !this.game.squad?.on) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
-    this._smoke(this.parts.fire ? "fire" : this.strength < 22 ? "bad" : this.strength < 45 ? "some" : null); this._place();
+    this._smoke(this.parts.fire ? "fire" : null); this._place();
   }
-  // smoke out of the damage: thin and grey, then thick and dark
+  // fire and its smoke: at the back while it burns, all of it once it is destroyed. A hit engine does not smoke (Gal 2026-12-29)
   _smoke(kind) {
     if (kind === this.kind) return; this.kind = kind; if (this.ps) { this.ps.disposeOnStop = true; this.ps.stop(); this.ps = null; } if (this.flame) { this.flame.disposeOnStop = true; this.flame.stop(); this.flame = null; } if (!kind) return;
-    const big = kind === "lost", k = { some: 0.35, bad: 0.7, fire: 0.75, lost: 1 }[kind], ps = this.ps = smokePS("hullSmoke", big ? 320 : 120, this.scene), c = big ? 0.16 : kind === "some" ? 0.62 : 0.34;
+    const big = kind === "lost", k = big ? 1 : 0.75, ps = this.ps = smokePS("hullSmoke", big ? 320 : 120, this.scene), c = big ? 0.16 : 0.34;
     ps.emitter = new Vector3(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5); ps.direction1 = new Vector3(-0.5, 2, -0.5); ps.direction2 = new Vector3(0.7, big ? 6 : 3.6, 0.7); ps.minEmitPower = 0.6; ps.maxEmitPower = 1;
     ps.addColorGradient(0, new Color4(c, c * 0.95, c * 0.88, 0)); ps.addColorGradient(0.08, new Color4(c, c * 0.95, c * 0.88, 0.75 * k + 0.1)); ps.addColorGradient(1, new Color4(c + 0.35, c + 0.32, c + 0.27, 0));
     ps.addSizeGradient(0, 0.7 + k * 0.6); ps.addSizeGradient(1, big ? 11 : 3 + 3 * k); ps.minLifeTime = big ? 4 : 1.8; ps.maxLifeTime = big ? 8 : 3.4; ps.gravity = new Vector3(1.3, big ? 0.5 : 0.3, 0.5); ps.blendMode = ParticleSystem.BLENDMODE_STANDARD; ps.emitRate = (big ? 36 : 14 + 16 * k) * Q.particles; ps.start();
-    if (kind !== "lost" && kind !== "fire") return;
     const f = this.flame = smokePS("hullFire", 90, this.scene); f.emitter = new Vector3(); f.minEmitBox = new Vector3(-0.6, 0, -0.6); f.maxEmitBox = new Vector3(0.6, 0.2, 0.6); f.direction1 = new Vector3(-0.4, 2, -0.4); f.direction2 = new Vector3(0.5, big ? 5 : 3, 0.5); f.minEmitPower = 0.6; f.maxEmitPower = 1;
     f.addColorGradient(0, new Color4(2.4, 1.7, 0.7, 0.9)); f.addColorGradient(0.5, new Color4(1.8, 0.7, 0.22, 0.75)); f.addColorGradient(1, new Color4(0.4, 0.3, 0.25, 0)); f.addSizeGradient(0, big ? 1.4 : 0.6); f.addSizeGradient(1, big ? 2.6 : 1);
     f.minLifeTime = 0.35; f.maxLifeTime = 0.8; f.spriteCellChangeSpeed = 1.5; f.blendMode = ParticleSystem.BLENDMODE_STANDARD; f.emitRate = (big ? 60 : 30) * Q.particles; f.start();
   }
   _place() {
-    const st = this.game.state, s = Math.sin(st.heading), c = Math.cos(st.heading), back = this.kind === "fire" ? -3.4 : this.kind === "lost" ? 0 : 2.4;
+    const st = this.game.state, s = Math.sin(st.heading), c = Math.cos(st.heading), back = this.kind === "fire" ? -3.4 : 0;
     if (this.ps) this.ps.emitter.set(st.pos.x + s * back, st.y + (this.kind === "lost" ? 2.4 : 1.7), st.pos.z + c * back); if (this.flame) this.flame.emitter.set(st.pos.x + s * back, st.y + (this.kind === "lost" ? 2.3 : 1.5), st.pos.z + c * back);
   }
 }
