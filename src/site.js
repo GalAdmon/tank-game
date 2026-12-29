@@ -43,6 +43,7 @@ const THINGS = [
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
 ];
 const CAR = { u: -3.4, v: 46.5, yaw: 1.15 };
+export const ROCK = { v: [-48, -36], size: 0.52, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m
 export const CHARGES = [{ u: 11, v: 46.5, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first where the road is blocked and the tank has to turn, the second past the way round
 const RADIUS = { barrier: 0, boulder2: 1.05, boulder3: 1.25, boulder5: 0.55, tyre: 0.35, barrel: 0.33 }, TOP = { boulder2: 0.8, boulder3: 1.4, boulder5: 0.5, tyre: 0.2, barrel: 0.93 };
 
@@ -193,6 +194,15 @@ export class Site {
       }
     }
     // the side charges, hidden under a few stones: small, but there to be found
+    { // the false rock: a hollow plaster shell, painted. Too round, too smooth and one flat colour, with a cast seam round it, and alone
+      const v = ROCK.v[land.level % 2 || 0], p = toWorld(roadU(v) + ROAD.half + 0.5, v), g = this.ground(p.x, p.z), start = pos.length / 3, A = 18, B = 10, R = ROCK.size;
+      for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
+        const a = (i / A) * Math.PI * 2, b = (j / B) * Math.PI * 0.8, r = R * (1 + 0.07 * Math.sin(a * 2 + 1) * Math.sin(b) + 0.05 * Math.sin(a * 3 + b * 4)), x = Math.sin(b) * Math.cos(a), y = Math.cos(b), z = Math.sin(b) * Math.sin(a), seam = Math.abs(j / B - 0.5) < 0.06 ? 1.025 : 1;
+        pos.push(p.x + x * r * 1.12 * seam, g + R * 0.72 + y * r * 0.95, p.z + z * r * 0.95 * seam); nor.push(x, y, z); uv.push(0.1 + i * 0.006, 0.1 + j * 0.006); const k = 0.8 + 0.12 * Math.max(0, y) + (j > B - 2 ? 0.2 : 0) - (seam > 1 ? 0.14 : 0); col.push(k * 0.9, k, k * 1.12, 1);
+        if (i && j) { const q = start + j * (A + 1) + i; idx.push(q, q - A - 1, q - 1, q - 1, q - A - 1, q - A - 2); }
+      }
+      this.charges.push({ rock: true, reach: ROCK.side, x: p.x, z: p.z, y: g + R * 0.75, live: true, start, count: pos.length / 3 - start });
+    }
     const m = this.walls = new Mesh("ruins", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.colors = col; d.indices = idx; d.applyToMesh(m, true);
     m.material = this.wallMat; m.isPickable = false; m.receiveShadows = true; this.wallPose = new Posed(m);
     for (const p of this.panels) this.wallPose.pose(p.rub, p.rubN, Matrix.Translation(0, -60, 0)); this.wallPose.commit(); m.alwaysSelectAsActiveMesh = true;
@@ -217,7 +227,7 @@ export class Site {
     for (const [cu, cv, w] of [[-8.4, 53.4, 1.5], [8.6, 54.2, 1.6], [12.2, 50.6, 1.2]]) for (let k = 0; k < 13; k++) { // earth and stones a bulldozer has pushed up at the ends of the block
       const a = srnd(0, 6.28), r = w * Math.sqrt(srnd()), p = toWorld(cu + Math.cos(a) * r * 1.5, cv + Math.sin(a) * r), z = srnd(2.2, 5) * (1.25 - 0.5 * r / w), up = 0.5 * (1 - r / w); put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), srnd(-0.5, 0.5), srnd(-0.4, 0.4)), new Vector3(p.x, this.ground(p.x, p.z) - 0.08 + up, p.z)));
     }
-    for (let k = 0; k < 46; k++) { const u = srnd(-60, 60), w = srnd(-60, 120), p = toWorld(u, w); if (Math.abs(u - roadU(w)) < 3.4) continue; const z = srnd(1.2, 3.4); put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), 0, 0), new Vector3(p.x, this.ground(p.x, p.z) - 0.04, p.z))); } // loose stones lying about, so the charges are not the only ones
+    for (let k = 0; k < 46; k++) { const u = srnd(-60, 60), w = srnd(-60, 120), p = toWorld(u, w); const z = srnd(1.2, 3.4), rock = this.charges.find((c) => c.rock); if (Math.abs(u - roadU(w)) < 3.4 || rock && Math.hypot(p.x - rock.x, p.z - rock.z) < 13) continue; put("rock" + (k % 4), Matrix.Compose(new Vector3(z, z, z), Quaternion.RotationYawPitchRoll(srnd(0, 6), 0, 0), new Vector3(p.x, this.ground(p.x, p.z) - 0.04, p.z))); } // loose stones lying about, so the charges are not the only ones
     const m = this.stuff = new Mesh("siteThings", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.indices = idx; d.applyToMesh(m, true); m.material = this.thingMat; m.isPickable = false; m.receiveShadows = true; this.stuffPose = new Posed(m); m.alwaysSelectAsActiveMesh = true;
     { // the burnt car, slewed across the road
       const p = toWorld(CAR.u, CAR.v), g = this.ground(p.x, p.z), M = Matrix.RotationYawPitchRoll(land.yaw + CAR.yaw * land.m, 0.02, 0.05).multiply(Matrix.Translation(p.x, g - 0.12, p.z)), P = [], N = [], U = [], I = [];
@@ -332,7 +342,7 @@ export class Site {
     o.up = false; this.stuffPose.pose(o.start, o.count, Matrix.Translation(-o.x, -o.g, -o.z).multiply(Matrix.Scaling(1.2, 0.22, 1.5)).multiply(Matrix.Translation(o.x, o.g, o.z))); this._reshade(1, this.stuffPose.livePos, o.start, o.count);
     this.game.weapons.sparks(new Vector3(o.x, o.g + 0.7, o.z), new Vector3(0, 1, 0), 0.6); this.game.sound?.wallFall?.(new Vector3(o.x, o.g, o.z), 0.7); this._net();
   }
-  hideCharge(c) { this.stuffPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(1, this.stuffPose.livePos, c.start, c.count); }
+  hideCharge(c) { if (c.rock) { this.wallPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(0, this.wallPose.livePos, c.start, c.count); return; } this.stuffPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(1, this.stuffPose.livePos, c.start, c.count); }
 
   // ---------- the tank against it
   _in(st, x, z, r, hw = 1.9, hl = 4) { const dx = x - st.pos.x, dz = z - st.pos.z, c = Math.cos(st.heading), s = Math.sin(st.heading); return Math.abs(dx * s + dz * c) < hl + r && Math.abs(dx * c - dz * s) < hw + r; }

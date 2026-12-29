@@ -54,7 +54,7 @@ const lump = (t) => 0.5 * Math.sin(t * 0.33) + 0.3 * Math.sin(t * 0.81 + 1.3) + 
 
 export const land = { on: false, x: 0, z: 0, s: 0, c: 1, m: 1 }; // where it is now: middle, sine and cosine of the way in, and which way round
 export function setLand(x, z, yaw, m, level = 0) {
-  Object.assign(land, { on: true, x, z, yaw, s: Math.sin(yaw), c: Math.cos(yaw), m }); all = HEAPS.slice(); ditches = DITCHES.filter((d) => level >= d.from).map(layDitch);
+  Object.assign(land, { on: true, level, x, z, yaw, s: Math.sin(yaw), c: Math.cos(yaw), m }); all = HEAPS.slice(); ditches = DITCHES.filter((d) => level >= d.from).map(layDitch);
   const lay = ([u, v], i, turn, half, w, h) => { const a = BLOWN + turn, wx = Math.cos(a) * half, wz = Math.sin(a) * half, du = (wx * land.c - wz * land.s) * m, dv = wx * land.s + wz * land.c; all.push({ a: [u - du, v - dv], b: [u + du, v + dv], h, w, k: i * 1.7 }); };
   BLOWN_HEAPS.forEach((p, i) => lay(p, i, 0.16 * lump(i * 5), 2.4, 3.7, 1.25 + 0.2 * lump(i * 3)));
   DUG_HEAPS.forEach((p, i) => lay(p, i, Math.PI / 2 + 0.2 * lump(i * 5), 2.3, 4, 1.8));

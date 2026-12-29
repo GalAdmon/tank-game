@@ -70,9 +70,9 @@ export const CREDITS = [
     changes: "Simplified, packed into one picture and dusted with sand. The ruins, breastworks and charges are our own.",
   },
   {
-    what: "Ambush sounds: whistle, sniper shot, side charge, falling wall, the tank destroyed",
-    by: "SpliceSound, qubodup, deleted_user_1887925, greyfeather and Nox_Sound, via Freesound",
-    source: "https://freesound.org/s/218318/, https://freesound.org/s/855607/, https://freesound.org/s/132929/, https://freesound.org/s/712918/ and https://freesound.org/s/560510/",
+    what: "Ambush sounds: sniper shot, side charge, falling wall, the tank destroyed",
+    by: "qubodup, deleted_user_1887925, greyfeather and Nox_Sound, via Freesound",
+    source: "https://freesound.org/s/855607/, https://freesound.org/s/132929/, https://freesound.org/s/712918/ and https://freesound.org/s/560510/",
     license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
     why: "CC0 doesn't require credit, but we give it anyway (good practice).",
     changes: "Trimmed, made mono, volume evened out; quieter and duller with distance.",

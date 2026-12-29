@@ -8,7 +8,7 @@ import { smokePS, START } from "./weapons.js";
 import { Q } from "./quality.js";
 
 const G = 9.81;
-export const MORTAR_RELOAD = 3; // s: 20 bombs a minute, what a real 60 mm crew keeps up. Too short a gap for an RPG man to finish aiming, so steady fire pins him (Gal 2026-12-27)
+export const MORTAR_RELOAD = 2.4; // s: 25 bombs a minute, between the 20 a real 60 mm crew keeps up and the 30 it can do for a few minutes (Gal 2026-12-29: a little faster). Too short a gap for an RPG man to finish aiming, so steady fire pins him (Gal 2026-12-27)
 const MIN = 22, MAX = 180; // m. The real one reaches 2,700 m; the dust hides anything past ~200
 const YAW_PX = 0.0042, DIST_PX = 0.011; // how the circle follows the finger: rad per pixel sideways, share of the distance per pixel up or down
 const PAN_AT = 0.45, SIDE = 0.72; // rad off the middle of the screen where the view starts to turn after the circle, and the furthest it goes
