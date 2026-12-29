@@ -257,7 +257,7 @@ export class Thief {
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
     if (this.mode === "wreck") { this._wreck(dt); if (d > 340) this.remove(); return; }
     if (this.mode !== "flee") {
-      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לתחמושת. לעצור אותו!", 4); }
+      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לתחמושת. עצור אותו!", 4); }
       if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("טנדר נמלט");
     }
     // the driver sees the gun on him: a new course at once

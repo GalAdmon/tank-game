@@ -75,7 +75,7 @@ export class Intro {
       this.shown = on;
       if (!on) { this._clear(); return; }
       this._shade("soft"); document.body.classList.add("showAim"); this.hand.classList.add("on"); this.t0 = this.t;
-      this._say(this.touch ? "החלקה: צידוד" : "קליק והזזת עכבר: צידוד");
+      this._say(this.touch ? "החלק לצידוד" : "לחץ והזז עכבר לצידוד");
     }
     if (!on) return;
     const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.5, t - STREAK)) * REACH, len = Math.abs(x - from);
@@ -97,6 +97,6 @@ export class Intro {
     if (this.t < MARK_FIRST || this.dark) return;
     this.dark = true;
     this._shade("deep", document.getElementById(this.touch ? "joy" : "hud"));
-    this._say(this.touch ? "לנוע לנקודה א׳" : "W A S D: לנוע לנקודה א׳");
+    this._say(this.touch ? "נוע לנקודה א׳" : "W A S D: נוע לנקודה א׳");
   }
 }

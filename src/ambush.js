@@ -235,7 +235,7 @@ export class Ambush {
     if (list.length < 2 && !(armed.length === 1 && list.length && since > ALONE)) list = []; // never one alone, unless there is only one left
     if (list.length && since > wait) {
       const rear = this.plan === "finish" && list.some((m) => this._angle(m, E) > REAR); const n = (this.learned ? TOGETHER + 1 : TOGETHER) - (this.tries > 1 ? 1 : 0), back = list.filter((m) => this._angle(m, E) > REAR); this._volley(list.length < 2 ? list : this.plan === "finish" && back.length ? [...back, ...list.filter((m) => !back.includes(m))].slice(0, n) : this._pair(list, E, n), rnd(...DELAY) * (this.confused > 0 ? 2 : 1)); this.shotsAt++;
-      if (rear && !this.behind) { this.behind = true; this.say("אויב מאחור! חזית לאויב", 3.2, 3); }
+      if (rear && !this.behind) { this.behind = true; this.say("אויב מאחור! הפנה חזית לאויב", 3.2, 3); }
     }
     // whoever has the tank's front before him, or nothing, works his way round. While it is pinned they all go for its rear, two at a time and under smoke
     const ring = this.plan !== "cripple", good = ring ? REAR : FRONT, poor = guns.filter((m) => m.mode === "cover" && !m.order && m.pinned <= 0 && m.rockets && (this._angle(m, E) < good || !this.site.shows(m.u.x, m.u.z, E)) && this.clock - (m.moved ?? -9) > 3 && !this._waits(m, E)).filter((m) => this._gun(m) > 0.4 || !all.length).sort((a, b) => this._gun(b) - this._gun(a)); // nobody gets up while the gun is on him
@@ -259,7 +259,7 @@ export class Ambush {
     const P = this.game.hull.parts, slow = P.track || P.engine || this.stuck; this.free = slow || Math.abs(E.speed) < 3 ? 0 : this.free + TICK; const to = (p) => { this.plan = p; this.planned = this.clock; };
     if (this.plan === "cripple") {
       if (!slow) return; to("pin"); this.range = null; this.bomb = Math.min(this.bomb ?? 9, 1.5); for (const m of this.men) if (m.role === "sniper") m.wait = Math.min(m.wait, 2);
-      this.say("כיתור! חזית לאויב", 3.4, 3); return;
+      this.say("כיתור! הפנה חזית לאויב", 3.4, 3); return;
     }
     if (!slow || this.free > LAME) return to("cripple"); // it drives again: back to the start
     const armed = guns.filter((m) => m.rockets > 0), behind = this._able(armed, E).filter((m) => this._angle(m, E) > REAR).length;
@@ -447,7 +447,7 @@ export class Ambush {
         const r = this.range, a = rnd(0, 6.28), q = r.e * rnd(0.45, 1), at = new Vector3(r.x + Math.cos(a) * q, 0, r.z + Math.sin(a) * q); at.y = this.terrain.heightAt(at.x, at.z); this.fired++;
         const t = this.tube.position, from = new Vector3(t.x, t.y + 1.2, t.z), T = BOMB_FLIGHT, v = new Vector3((at.x - from.x) / T, (at.y - from.y + 4.905 * T * T) / T, (at.z - from.z) / T); this.bombs.push({ p: from.clone(), v, t: 0, at }); for (const m of crew) m.serve = 1.4;
         this.game.weapons._pooledFlash(from, 1.2, 0.1, 6); this.game.sound?.theirMortar?.(from); const s = smokePS("tubeSmoke", 26, this.scene); s.emitter = from; s.minEmitBox = s.maxEmitBox = Vector3.Zero(); s.direction1 = new Vector3(-0.8, 2.5, -0.8); s.direction2 = new Vector3(0.8, 8, 0.8); s.minEmitPower = 0.5; s.maxEmitPower = 1; s.addColorGradient(0, new Color4(1.1, 1.07, 1, 0.8)); s.addColorGradient(1, new Color4(1.1, 1.06, 1, 0)); s.addSizeGradient(0, 0.6); s.addSizeGradient(1, 4.5); s.minLifeTime = 1.6; s.maxLifeTime = 3.4; s.addDragGradient(0, 0.6); s.addDragGradient(1, 0.97); s.gravity = new Vector3(1, 0.3, 0.4); s.manualEmitCount = 20; s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
-        if (this.fired === 1) this.say("פצמ״ר! לא לעצור", 3);
+        if (this.fired === 1) this.say("פצמ״ר! אל תעצור", 3);
       }
     }
     for (const b of this.bombs.slice()) {
@@ -489,7 +489,7 @@ export class Ambush {
   // ---------- every frame
   update(dt) {
     const G = this.game, st = G.state; if (document.body.classList.contains("lobby") || G.hull.lost) { this._mortarStop?.(); return; }
-    if (this.brief > 0 && (this.brief -= dt) <= 0 && this.phase === "set") G.learn?.say("אויב בגזרה. לנוע לנקודה ב׳", 5, 3);
+    if (this.brief > 0 && (this.brief -= dt) <= 0 && this.phase === "set") G.learn?.say("אויב בגזרה. נוע לנקודה ב׳", 5, 3);
     // building the place takes one long frame: do it while the tank stands (it has just loaded ammunition), and only after a long wait while it drives
     if (this.due !== null && !inCompound(st.pos.x, st.pos.z) && (this.due -= dt) <= 0 && (Math.abs(st.speed) < 0.6 || this.due < -25)) { if (!this._begin()) this.due = 2; else this.brief = 4.5; return; }
     if (this.phase === "off") return; this.clock += dt; const me = this.site.on ? this.site.local(st.pos.x, st.pos.z) : { u: 0, v: 0 }, from = Math.hypot(me.u, me.v - 20);

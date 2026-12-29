@@ -12,7 +12,7 @@ export const SOUNDS = [
     { id: "simulate:tracks", name: "זחלים", what: "הזחלים מתגלגלים על החול, מתגבר עם המהירות", play: (s) => s.simulate("tracks") },
     { id: "simulate:squeal", name: "זחלים בפנייה", what: "חול וחריקת פלדה כשהטנק פונה", play: (s) => s.simulate("squeal") },
     { id: "simulate:chains", name: "שרשראות הצריח", what: "השרשראות מתנדנדות חזק בקפיצות ובעצירות", play: (s) => s.simulate("chains") },
-    { id: "cough", name: "שיעול אגזוז", what: "נשיפה קצרה של עשן כשהטנק נעצר", fresh: true, play: (s) => s.cough() },
+    { id: "cough", name: "שיעול אגזוז", what: "נשיפה קצרה של המנוע כשהטנק נעצר", fresh: true, play: (s) => s.cough() },
   ] },
   { group: "צריח ותותח", list: [
     { id: "simulate:turret", name: "סיבוב צריח", what: "הצריח מסתובב אל המקום שמכוונים אליו", play: (s) => s.simulate("turret") },

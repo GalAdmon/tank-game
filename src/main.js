@@ -490,7 +490,7 @@ scene.onBeforeRenderObservable.add(() => {
   const vR = state.speed + slip * 3 + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
-  exhaust.update(dt, state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
+  exhaust.update(state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
   spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
@@ -655,7 +655,7 @@ const newGame = () => { wipe(); learn.clear(); campaign.reset(); spiders = drill
 const mission = () => {
   newGame(); G.training = false; if (G.everything) G.unlockAll = true;
   intro.skip(); drilled = true; range.end(); drilled = false; // the range stands there, but teaches nothing
-  park(CHECKPOINT); supply.first("תחמושת בשטח. לנוע לסימון", true);
+  park(CHECKPOINT); supply.first("תחמושת בשטח. נוע לסימון", true);
 };
 // the practice from its first step: aiming, driving, the range
 G.train = () => {
@@ -682,7 +682,7 @@ G.practice = (kind) => {
   if (kind === "soldiers") { soldierDrill.start(state.pos, view.yaw); spider.wait = 100000; } // only the soldiers, for as long as the player likes
   if (kind === "squad") { squad.count = 0; squad.next(); squad.wait = 0.5; squad.drill = true; spider.wait = 100000; } // one team after another
   if (kind === "atambush") { ambush.level = 0; ambush.next(0.3); campaign.off = false; campaign.stage = "ambush"; } // and then the game goes on from there
-  if (kind === "thief") { thief.without = 9; supply._call("drop", 110, "תחמושת בשטח. לנוע לסימון", 2); }
+  if (kind === "thief") { thief.without = 9; supply._call("drop", 110, "תחמושת בשטח. נוע לסימון", 2); }
 };
 initSound(window.__game);
 // the sounds are fetched once everything that is seen is here, so they are ready for the first touch or soon after

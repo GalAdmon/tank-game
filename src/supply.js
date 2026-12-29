@@ -95,14 +95,14 @@ export class Supply {
 
   // practice is over: the first drop, close by
   // open: the game only now begins, so it may stand in plain view
-  first(text = "מטווח הושלם. לנוע לתחמושת", open = false) {
+  first(text = "מטווח הושלם. נוע לתחמושת", open = false) {
     if (this.sent || this.failed) return;
     this.pending = true; this.sent = 1; this.next = { t: 0, open }; // sent over the next few frames (update): together with the end of practice it was one long one
     this.game.learn?.say(text, 6, 4);
   }
   // the first drop was robbed: another one, close by, that nobody else goes for. Comes by itself once the leftovers are
   // collected, or at once when asked for
-  again(text = "תחמושת נוספת. לנוע לסימון") {
+  again(text = "תחמושת נוספת. נוע לסימון") {
     if (this.failed) return; this.follow = 0; this._call("drop", 80, text, 4);
   }
   // the next one, as soon as it can be put down without the player seeing it happen (update)
@@ -244,6 +244,6 @@ export class Supply {
     if (this.queued || this.pending || this.game.ambush?.busy || this.game.hull?.lost || !this.sent || (this.quiet -= dt) > 0) return;
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
-    this._call(drop ? "drop" : "loot", drop ? 110 : LATER_AT, "תחמושת אוזלת. לנוע לסימון", 2);
+    this._call(drop ? "drop" : "loot", drop ? 110 : LATER_AT, "תחמושת אוזלת. נוע לסימון", 2);
   }
 }

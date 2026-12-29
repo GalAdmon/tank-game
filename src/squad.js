@@ -97,7 +97,7 @@ export class Squad {
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
     this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.pots = POTS; this.hot = -9; this.time = 0; this.count++; this.mg = this.weapons.mgCount;
-    this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. לסרוק בכוונת", 5, 3);
+    this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. סרוק בכוונת", 5, 3);
     return true;
   }
   // roughly where they are: the area, not the men

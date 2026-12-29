@@ -9,7 +9,7 @@ export class Campaign {
   constructor(game) {
     this.game = game; this.teams = 0; this.stage = "ambush"; this.off = false; this.wait = 0;
     const G = game, el = this.el = document.createElement("div"); el.id = "lostBox"; el.dir = "rtl";
-    el.innerHTML = `<b>הטנק הושמד</b><p></p><button class="primary">חזרה לקרב</button>`; document.body.appendChild(el);
+    el.innerHTML = `<b>הטנק הושמד</b><p></p><button class="primary">חזור לקרב</button>`; document.body.appendChild(el);
     // on the press, like every button in the game: a phone sends no click here (main.js stops it, against the magnifier)
     el.querySelector("button").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - this.shown > 400) this.retry(); }); // (not a finger that was still firing)
     addEventListener("keydown", (e) => { if (e.code === "Enter" && el.classList.contains("on")) this.retry(); });
@@ -30,7 +30,7 @@ export class Campaign {
     this.stage = "teams"; this.later = 7;
   }
   // the ammunition after a fight: nobody else goes for this one
-  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; S.again("תחמושת בשטח. לנוע לסימון"); }
+  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; S.again("תחמושת בשטח. נוע לסימון"); }
 
   retry() {
     const G = this.game, A = G.ambush, st = G.state; if (!G.hull.lost) return; this.el.classList.remove("on"); document.body.classList.remove("lost"); this.wait = 0;
@@ -38,11 +38,11 @@ export class Campaign {
     G.hull.reset(); G.hitFrom.clear(); G.squad.rockets.length = 0; G.weapons.rearm(); G.weapons.addShells?.(8); G.weapons.addMg?.(400); G.mortar.reload = 0; G.mortar.bombs = 10; for (const L of G.trophy.launchers) L.charges = 3; G.trophy.locks = [];
     if (at) { st.pos.set(at.x, 0, at.z); st.heading = G.view.yaw = at.yaw; }
     st.speed = st.turn = st.turretYaw = 0; st.y = G.terrain.heightAt(st.pos.x, st.pos.z);
-    if (at) G.learn?.say(A.tries > 1 ? "לפרוס עשן. לא לעצור" : "אויב בגזרה. לנוע לנקודה ב׳", 5, 4);
+    if (at) G.learn?.say(A.tries > 1 ? "פרוס עשן. אל תעצור" : "אויב בגזרה. נוע לנקודה ב׳", 5, 4);
   }
   update(dt) {
     if (this.wait > 0 && (this.wait -= dt) <= 0) {
-      this.el.querySelector("p").textContent = this.game.ambush.busy ? "חזית לאויב. לא לעצור" : "חזית לאויב. להפעיל מעיל רוח"; this.el.classList.add("on"); this.shown = performance.now();
+      this.el.querySelector("p").textContent = this.game.ambush.busy ? "הפנה חזית לאויב. אל תעצור" : "הפנה חזית לאויב. הפעל מעיל רוח"; this.el.classList.add("on"); this.shown = performance.now();
     }
     if (this.later > 0 && (this.later -= dt) <= 0 && !this.off) this._drop();
   }
