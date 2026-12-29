@@ -205,10 +205,10 @@ export class Squad {
 
   // ---------- the rocket
   // o: lead (how well he aims ahead of a moving tank, 1 = perfectly), miss (m)
-  _launch(m, st, { lead: ahead = 0.6, miss = 0.8 } = {}) {
+  _launch(m, st, { lead: ahead = 0.6, miss = 0.8, low = false } = {}) { // low: at the tracks and the hull, to stop it
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, from = new Vector3(u.x + s * 0.8, u.y + 1.55 * k, u.z + c * 0.8);
     const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed; // he aims a little ahead, not enough for a fast tank
-    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + rnd(1.1, 2.1), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
+    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + (low ? rnd(0.7, 1.4) : rnd(1.1, 2.1)), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
     this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u);
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
