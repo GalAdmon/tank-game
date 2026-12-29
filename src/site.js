@@ -6,7 +6,7 @@
 // Drawn as three meshes and one shadow. A wall falls to a shell or to the tank driving into it: then its part of the mesh is
 // pressed down to a stump and a heap of rubble comes up in its place.
 import { Mesh, VertexData, StandardMaterial, Texture, DynamicTexture, Color3, Vector3, Matrix, Quaternion } from "./babylon.js";
-import { land, setLand, clearLand, toWorld, toLocal, landArea, landHump, wadi, DUG_HEAPS, BOX, ROAD, roadU } from "./ambushland.js";
+import { land, setLand, clearLand, toWorld, toLocal, landArea, landHump, wadi, DUG_HEAPS, BOX, ROAD, roadU, ditches, ditchNear, ditchHeight, landShade, DITCH, DITCH_SIDE } from "./ambushland.js";
 import { forgetMounds } from "./mounds.js";
 import { Posed } from "./debris.js";
 import { sunDirection } from "./lighting.js";
@@ -17,6 +17,7 @@ const CELL = 2, STEP = 1.5;           // m: the ground's grid, and the grid men 
 const NU = Math.ceil((BOX.u * 2) / STEP), NV = Math.ceil((BOX.v1 - BOX.v0) / STEP);
 const TILE = 2.3;                     // m of wall per picture
 const THICK = 0.46;
+const ESCAPE = 5;                     // s of steady pulling before the tracks bite and the tank climbs out of a ditch
 const SILL = 1.12, LINTEL = 1.86;      // m: a window, in the middle fifth of a piece of house wall
 
 // a wall from [u, v] to [u, v], height, and the gaps in it (from, to, in metres along it)
@@ -42,7 +43,7 @@ const THINGS = [
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
 ];
 const CAR = { u: -3.4, v: 46.5, yaw: 1.15 };
-export const CHARGES = [{ u: 9.2, v: 27, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first beside the road, the second past the way round
+export const CHARGES = [{ u: 11, v: 46.5, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first where the road is blocked and the tank has to turn, the second past the way round
 const RADIUS = { barrier: 0, boulder2: 1.05, boulder3: 1.25, boulder5: 0.55, tyre: 0.35, barrel: 0.33 }, TOP = { boulder2: 0.8, boulder3: 1.4, boulder5: 0.5, tyre: 0.2, barrel: 0.93 };
 
 let seed = 1; const srnd = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
@@ -82,8 +83,35 @@ export class Site {
   }
   _road() {
     const pos = [], nor = [], uv = [], col = [], idx = [], X = [-1, -0.5, 0, 0.5, 1]; let n = 0;
-    for (let v = ROAD.v0; v <= ROAD.v1; v += 2) { const a = Math.max(0, Math.min(1, (v - ROAD.v0) / 50, (ROAD.v1 - v) / 40)); for (const e of X) { const p = toWorld(roadU(v) + e * (ROAD.half + 0.9), v); pos.push(p.x, this.ground(p.x, p.z) + 0.04, p.z); nor.push(0, 1, 0); uv.push((e + 1) / 2, v / 18); col.push(1, 1, 1, a); } if (n++) for (let i = 0; i < 4; i++) { const q = (n - 2) * 5 + i; idx.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } }
+    for (let v = ROAD.v0; v <= ROAD.v1; v += 2) { const a = Math.max(0, Math.min(1, (v - ROAD.v0) / 50, (ROAD.v1 - v) / 40)) * (ditchNear(...Object.values(toWorld(roadU(v), v)), 5) ? 0 : 1); for (const e of X) { const p = toWorld(roadU(v) + e * (ROAD.half + 0.9), v); pos.push(p.x, this.ground(p.x, p.z) + 0.04, p.z); nor.push(0, 1, 0); uv.push((e + 1) / 2, v / 18); col.push(1, 1, 1, a); } if (n++) for (let i = 0; i < 4; i++) { const q = (n - 2) * 5 + i; idx.push(q, q + 1, q + 5, q + 1, q + 6, q + 5); } }
     const m = this.road = new Mesh("siteRoad", this.scene), d = new VertexData(); d.positions = pos; d.normals = nor; d.uvs = uv; d.colors = col; d.indices = idx; d.applyToMesh(m); m.hasVertexAlpha = true; m.material = this.roadMat; m.isPickable = false; m.receiveShadows = true;
+  }
+  // the ditches are drawn by themselves: the ground's own grid is too coarse for them (terrain.js sinks it out of the way there)
+  _ditch() {
+    const X = [-DITCH_SIDE, -6, -5, -4, -3.1, -DITCH - 0.06, -DITCH + 0.06, -1.2, -0.06, 0.06, 1.2, DITCH - 0.06, DITCH + 0.06, 3.1, 4.6, DITCH_SIDE], pos = [], nor = [], uv = [], col = [], idx = [], H = (x, z) => this.terrain.heightAt(x, z), sun = sunDirection().scale(-1);
+    for (const d of ditches) {
+      const n = Math.ceil((d.L + DITCH_SIDE * 2) / 1.2), first = pos.length / 3;
+      for (let i = 0; i <= n; i++) for (let j = 0; j < X.length; j++) {
+        const t = -DITCH_SIDE + ((d.L + DITCH_SIDE * 2) * i) / n, s = X[j], x = d.x + d.dx * t + d.nx * s, z = d.z + d.dz * t + d.nz * s, y = H(x, z), e = 0.05, N = new Vector3((H(x - e, z) - H(x + e, z)) / (2 * e), 1, (H(x, z - e) - H(x, z + e)) / (2 * e)).normalize(), rim = j === 0 || j === X.length - 1 || i === 0 || i === n;
+        const k = Math.max(0, Math.min(1, t / 2.4, (d.L - t) / 2.4)), a = Math.abs(s), fresh = a <= DITCH ? 0.36 + 0.14 * (1 - a / DITCH) : s < 0 && a < 5.6 ? 0.17 : a < 3.2 ? 0.1 : 0, lit = Math.max(-0.4, Math.min(0.1, (Vector3.Dot(N, sun) / sun.y - 1) * 0.7)), tone = (0.985 + 0.012 * y) * (fresh ? (1 + lit * k) * (1 - fresh * k * (0.85 + 0.3 * Math.abs(Math.sin(t * 2.3 + j)))) : landShade(x, z, N.x, N.y, N.z)); // damp, freshly turned earth
+        pos.push(x, y + (rim ? 0.01 : 0.03), z); nor.push(N.x, N.y, N.z); uv.push(x / 7, z / 7); col.push(tone, tone * 0.99, tone * 0.97, 1);
+        if (i && j) { const q = first + i * X.length + j; idx.push(q, q - 1, q - X.length, q - 1, q - X.length - 1, q - X.length); }
+      }
+    }
+    if (!pos.length) return; const m = this.dug = new Mesh("ditches", this.scene), v = new VertexData(); v.positions = pos; v.normals = nor; v.uvs = uv; v.colors = col; v.indices = idx; v.applyToMesh(m); m.material = this.terrain.mesh.material; m.isPickable = false; m.receiveShadows = true;
+  }
+  // The tank in a ditch: once its middle is over the edge the nose falls in and digs into the other side. It cannot go on, and has to work its
+  // way back out over the edge it came from. -> how much the tracks slip (0: not stuck). fwd: where the hull points
+  trap(st, dt, throttle, drive) {
+    const q = this.on && ditches.length ? ditchNear(st.pos.x, st.pos.z, DITCH - 0.1) : null; if (!q || q.k < 0.6) { this.stuck = null; return 0; }
+    const d = q.d, f = Math.sin(st.heading) * d.nx + Math.cos(st.heading) * d.nz, G = this.game;
+    if (!this.stuck) {
+      this.stuck = { side: q.s < 0 ? -1 : 1, grip: 0, free: false }; const v = Math.abs(st.speed); G.weapons.shake = Math.max(G.weapons.shake, Math.min(0.9, 0.2 + v * 0.06)); G.sound?.ram?.(Math.min(1, 0.3 + v * 0.06)); G.haptic?.(0.8);
+      G.learn?.say(f * this.stuck.side > 0 ? "הטנק נתקע. לנוע קדימה" : "הטנק נתקע. לנוע לאחור", 4, 4);
+    }
+    const S = this.stuck, deep = (DITCH - 0.75) - q.s * S.side; if (deep > 0) { st.pos.x += d.nx * S.side * deep; st.pos.z += d.nz * S.side * deep; }
+    const out = throttle * f * S.side; S.grip = Math.max(0, S.grip + (out > 0.15 ? (dt * Math.max(0.5, drive)) / ESCAPE : -dt * 0.25)); if (S.grip >= 1) S.free = true;
+    if (S.free && out > 0.15) return 0; st.speed = 0; return throttle * 0.7;
   }
   _warm() { // the drawing programs are made ready now, not at the moment the site comes out of the haze
     for (const m of [this.wallMat, this.thingMat, this.carMat, this.shadeMat, this.roadMat]) {
@@ -93,16 +121,16 @@ export class Site {
   }
 
   // ---------- putting it down and taking it away
-  place(x, z, yaw, m = 1) {
+  place(x, z, yaw, m = 1, level = 0) {
     if (!this.files) return false; this.remove(); seed = 7;
-    setLand(x, z, yaw, m); this.area = landArea(); this._changed(); this.on = true;
+    setLand(x, z, yaw, m, level); this.stuck = null; this.area = landArea(); this._changed(); this.on = true;
     this.grid = new Map(); this.sun ||= sunDirection();
-    this._road(); this._walls(); this._things(); this._shade(); this._net(); this._spots();
+    this._road(); this._ditch(); this._walls(); this._things(); this._shade(); this._net(); this._spots();
     return true;
   }
   remove() {
     if (!this.on) return; this.on = false; clearLand(); this._changed();
-    for (const k of ["road", "walls", "stuff", "wreck", "shade"]) { this[k]?.dispose(false, false); this[k] = null; } // (the pictures and materials stay for the next one)
+    this.stuck = null; this.dug?.dispose(false, false); this.dug = null; for (const k of ["road", "walls", "stuff", "wreck", "shade"]) { this[k]?.dispose(false, false); this[k] = null; } // (the pictures and materials stay for the next one)
     this.panels.length = this.things.length = this.charges.length = this.spots.length = this.falling.length = 0;
   }
   _changed() { forgetMounds(); this.terrain.refresh(this.area); if (this.game.bushes) this.game.bushes.at = null; }
@@ -227,7 +255,7 @@ export class Site {
 
   // every place worth taking cover at: behind walls, over the crest of the ridges, beside boulders
   _spots() {
-    const add = (x, z, kind) => { const l = toLocal(x, z); if (Math.abs(l.u) < BOX.u - 4 && l.v > BOX.v0 + 4 && l.v < BOX.v1 - 4) this.spots.push({ x, z, u: l.u, v: l.v, kind }); };
+    const add = (x, z, kind) => { const l = toLocal(x, z); if (Math.abs(l.u) < BOX.u - 4 && l.v > BOX.v0 + 4 && l.v < BOX.v1 - 4 && !ditchNear(x, z, 3.4)) this.spots.push({ x, z, u: l.u, v: l.v, kind }); };
     for (const p of this.panels) for (const e of [1, -1]) add(p.cx + p.nx * e * 1.05, p.cz + p.nz * e * 1.05, "wall");
     for (const o of this.things) if (o.r > 1) for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; add(o.x + Math.cos(a) * (o.r + 0.55), o.z + Math.sin(a) * (o.r + 0.55), o.what === "car" ? "car" : "rock"); }
     for (let u = -80; u <= 80; u += 2) for (let v = -76; v <= 146; v += 3.5) { const p = toWorld(u + (Math.round(v / 3.5) % 2), v), h = landHump(u, v); if (h > 0.7 && h < 3) add(p.x, p.z, "slope"); }
@@ -242,6 +270,7 @@ export class Site {
     const n = this.net = new Uint8Array(NU * NV), mark = (x, z) => { const l = toLocal(x, z), c = this._cell(l.u, l.v); if (c >= 0) n[c] = 1; };
     for (const p of this.panels) if (p.up) for (let t = 0; t <= 1; t += 0.25) mark(p.ax + (p.bx - p.ax) * t, p.az + (p.bz - p.az) * t);
     for (const o of this.things) if (o.up && (o.r > 1 || o.what === "barrier")) mark(o.x, o.z);
+    for (const d of ditches) for (let t = 0.5; t < d.L; t += 0.7) for (let s = -1.8; s <= 1.8; s += 0.6) mark(d.x + d.dx * t + d.nx * s, d.z + d.dz * t + d.nz * s); // nobody climbs through the ditches
   }
   // from here to there round the walls, keeping out of the tank's sight where that costs little. -> points in the world
   path(ax, az, bx, bz, eye = null) {

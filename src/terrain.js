@@ -3,7 +3,7 @@
 // at the same place, and the tank can ask for the exact height anywhere (heightAt).
 import { extraHeight } from "./berms.js";
 import { moundHeight, moundShade } from "./mounds.js";
-import { landHeight, landShade } from "./ambushland.js";
+import { landHeight, landShade, ditchHeight, ditchSink } from "./ambushland.js";
 import shadeUrl from "./assets/sand-shade.webp?url";
 import reliefUrl from "./assets/sand-relief.webp?url";
 import { Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Texture, Color3 } from "./babylon.js";
@@ -131,8 +131,8 @@ export class Terrain {
     const fx = gx - i, fz = gz - j;
     const h = (ii, jj) => rawHeight(ii * CELL, jj * CELL);
     const ha = h(i, j), hd = h(i + 1, j + 1);
-    if (fx >= fz) { const hb = h(i + 1, j); return ha + (hb - ha) * fx + (hd - hb) * fz + extraHeight(x, z); }
-    const hc = h(i, j + 1); return ha + (hc - ha) * fz + (hd - hc) * fx + extraHeight(x, z);
+    if (fx >= fz) { const hb = h(i + 1, j); return ha + (hb - ha) * fx + (hd - hb) * fz + extraHeight(x, z) + ditchHeight(x, z); }
+    const hc = h(i, j + 1); return ha + (hc - ha) * fz + (hd - hc) * fx + extraHeight(x, z) + ditchHeight(x, z);
   }
   // the bare ground, without the start compound's berms
   groundAt(x, z) { return this.heightAt(x, z) - extraHeight(x, z); }
@@ -184,7 +184,7 @@ export class Terrain {
         const x = ox + i * CELL, z = oz + j * CELL;
         const v = j * n + i, k = (j + 1) * m + (i + 1);
         const y = H[k];
-        P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z;
+        P[v * 3] = x; P[v * 3 + 1] = y + ditchSink(x, z); P[v * 3 + 2] = z;
         const dx = (H[k + 1] - H[k - 1]) / (2 * CELL);
         const dz = (H[k + m] - H[k - m]) / (2 * CELL);
         const inv = 1 / Math.hypot(dx, 1, dz);

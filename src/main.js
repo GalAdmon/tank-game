@@ -463,6 +463,8 @@ scene.onBeforeRenderObservable.add(() => {
     } // runs things down (Gal 2026-12-22)
   }
 
+  const slip = site.trap(state, dt, throttle, drive); if (slip) state.turn *= Math.exp(-dt * 12); // nose down in an anti-tank ditch: the tracks turn and it stays where it is
+
   // sit on the sand
   const lie = restOn((x, z) => terrain.heightAt(x, z), state.pos.x, state.pos.z, state.heading);
   const ease = (err, more) => err * (1 - Math.exp(-dt * (8 + more * Math.max(0, Math.abs(err) - 0.05)))); // soft over ripples, quick where the ground really rises, or it would drive through it
@@ -484,8 +486,8 @@ scene.onBeforeRenderObservable.add(() => {
   tank.root.rotationQuaternion = Quaternion.RotationYawPitchRoll(state.heading, state.pitch + state.lean + rock.x * Math.cos(state.turretYaw), state.roll - rock.x * Math.sin(state.turretYaw));
 
   // wheels and tracks
-  const vL = state.speed - state.turn * HALF_TRACK; // left track is on the inside of a left turn
-  const vR = state.speed + state.turn * HALF_TRACK;
+  const vL = state.speed + slip * 3 - state.turn * HALF_TRACK; // left track is on the inside of a left turn
+  const vR = state.speed + slip * 3 + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
   exhaust.update(dt, state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
