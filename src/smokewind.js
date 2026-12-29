@@ -22,10 +22,10 @@ export function ageClouds(w, dt) {
   w.smokeClouds = w.smokeClouds.filter((c) => c.age < GONE);
 }
 
-// how far a cloud hides whoever is behind it, and where it is now
+// how far a cloud hides whoever is behind it (k: a hand grenade makes less of it than the tank's launchers), and where it is now
 export function smokeSize(c) {
   const a = c.age;
-  return { r: a < CLOSED ? R * a / CLOSED : R * (1 - step(HOLD + 3, GONE - 2, a)), x: c.p.x + WIND.x * c.moved, z: c.p.z + WIND.z * c.moved };
+  return { r: (c.k || 1) * (a < CLOSED ? R * a / CLOSED : R * (1 - step(HOLD + 3, GONE - 2, a))), x: c.p.x + WIND.x * c.moved, z: c.p.z + WIND.z * c.moved };
 }
 
 // the puffs of a cloud: carried off by the wind, the side it blows from first, each in its own time, so gaps open instead of

@@ -30,12 +30,31 @@ export const DUG_HEAPS = [[27, 15], [29, -14], [-38, -68]];
 export const BLOWN = Math.atan2(0.55, 1.6); // the way the wind lies, from +x towards +z (the same breeze as in weapons.js)
 // a dry stream bed: comes down from the right, turns and runs beside the road, back the way the tank has come
 export const WADI = [[-98, -8], [-60, -5], [-40, -13], [-30, -29], [-27.5, -50], [-26, -80], [-30, -112]];
+// Anti-tank ditches (Gal 2026-12-29): dug like a V, both sides at 45 deg. The field manuals: at least 1.8 m deep in sand, wider than the
+// 3.5 m a tank can bridge, the spoil thrown loose towards the enemy, the ends tied into something that cannot be driven round.
+// So the nose drops in and digs into the far side. [u, v] to [u, v]; from: the first ambush (0, 1, ...) that has it
+const DITCHES = [{ a: [-37, 49], b: [-10.5, 49], from: 0 }, { a: [-25.5, 7.5], b: [9.5, 8], from: 1 }];
+export const DITCH = 2.3, DITCH_SIDE = 7.2; // m: depth, which is also half its width; how far from its middle the ground is drawn by itself (site.js)
+export let ditches = [];
+const layDitch = (d) => { const A = toWorld(...d.a), B = toWorld(...d.b), L = Math.hypot(B.x - A.x, B.z - A.z), dx = (B.x - A.x) / L, dz = (B.z - A.z) / L, e = toWorld(d.a[0], d.a[1] + 1), w = (e.x - A.x) * -dz + (e.z - A.z) * dx > 0 ? 1 : -1; return { x: A.x, z: A.z, L, dx, dz, nx: -dz * w, nz: dx * w }; }; // n: across it, away from where the tank comes
+// the ditch near this point: s, how far across from its middle (-: the side the tank comes from), t along it, k how deep it is there (1: all of it)
+export function ditchNear(x, z, reach = DITCH) {
+  if (!land.on) return null;
+  for (const d of ditches) { const px = x - d.x, pz = z - d.z, t = px * d.dx + pz * d.dz; if (t < -reach || t > d.L + reach) continue; const s = px * d.nx + pz * d.nz; if (Math.abs(s) < reach) return { d, s, t, k: Math.max(0, Math.min(1, t / 2.4, (d.L - t) / 2.4)) }; }
+  return null;
+}
+// how much the digging has changed the height of the ground here
+export function ditchHeight(x, z) {
+  const q = ditchNear(x, z, 5.6); if (!q || !q.k) return 0; const s = Math.abs(q.s); if (s < DITCH) return -(DITCH - s) * q.k;
+  return q.s < 0 ? 0.26 * q.k * Math.sin(Math.PI * (s - DITCH) / 3.3) * (1 + 0.5 * lump(q.t * 2.1)) : 0;
+}
+export const ditchSink = (x, z) => (land.on && ditches.length && ditchNear(x, z, 4.3) ? -3.2 : 0); // the coarse ground is taken out of the way there
 const DEEP = 1.55, FLOOR = 1.5, EDGE = 4.6; // m: depth, middle to the foot of the bank, middle to its top
 const lump = (t) => 0.5 * Math.sin(t * 0.33) + 0.3 * Math.sin(t * 0.81 + 1.3) + 0.2 * Math.sin(t * 1.7 + 0.5);
 
 export const land = { on: false, x: 0, z: 0, s: 0, c: 1, m: 1 }; // where it is now: middle, sine and cosine of the way in, and which way round
-export function setLand(x, z, yaw, m) {
-  Object.assign(land, { on: true, x, z, yaw, s: Math.sin(yaw), c: Math.cos(yaw), m }); all = HEAPS.slice();
+export function setLand(x, z, yaw, m, level = 0) {
+  Object.assign(land, { on: true, x, z, yaw, s: Math.sin(yaw), c: Math.cos(yaw), m }); all = HEAPS.slice(); ditches = DITCHES.filter((d) => level >= d.from).map(layDitch);
   const lay = ([u, v], i, turn, half, w, h) => { const a = BLOWN + turn, wx = Math.cos(a) * half, wz = Math.sin(a) * half, du = (wx * land.c - wz * land.s) * m, dv = wx * land.s + wz * land.c; all.push({ a: [u - du, v - dv], b: [u + du, v + dv], h, w, k: i * 1.7 }); };
   BLOWN_HEAPS.forEach((p, i) => lay(p, i, 0.16 * lump(i * 5), 2.4, 3.7, 1.25 + 0.2 * lump(i * 3)));
   DUG_HEAPS.forEach((p, i) => lay(p, i, Math.PI / 2 + 0.2 * lump(i * 5), 2.3, 4, 1.8));

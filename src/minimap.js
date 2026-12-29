@@ -19,6 +19,7 @@
 import { ICONS } from "./icons.js";
 import { smokeBetween } from "./spider.js";
 import { extraHeight } from "./berms.js";
+import { ditchHeight } from "./ambushland.js";
 import { land, roadU, toWorld, ROAD } from "./ambushland.js";
 
 // ---- numbers to play with ----
@@ -62,7 +63,7 @@ export class MiniMap {
   *_paint() {
     const T = this.game.terrain, H = T.heights, m = T.n + 2, ox = T.ox - 2, oz = T.oz - 2, small = this.small ||= Object.assign(document.createElement("canvas"), { width: m, height: m });
     const g = small.getContext("2d"), I = g.createImageData(m, m), D = I.data, B = new Float32Array(m * m);
-    for (let j = 0; j < m; j++) { for (let i = 0; i < m; i++) B[j * m + i] = H[j * m + i] + extraHeight(ox + i * 2, oz + j * 2); if (j % 40 === 39) yield; }
+    for (let j = 0; j < m; j++) { for (let i = 0; i < m; i++) B[j * m + i] = H[j * m + i] + extraHeight(ox + i * 2, oz + j * 2) + ditchHeight(ox + i * 2, oz + j * 2); if (j % 40 === 39) yield; }
     for (let j = 1; j < m - 1; j++) {
       for (let i = 1; i < m - 1; i++) {
         const k = j * m + i, h = B[k], dx = (B[k + 1] - B[k - 1]) / 4, dz = (B[k + m] - B[k - m]) / 4, s = Math.hypot(dx, dz);
