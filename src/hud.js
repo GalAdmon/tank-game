@@ -49,9 +49,10 @@ export class Hud {
       <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg></div>`);
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
-    // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
-    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><svg class="where" viewBox="-30 -30 60 60"><path d="M0 -27L20 23L0 12L-20 23Z"/></svg>
-      <span><b></b><i></i></span><em class="act">${ICONS.trophy}</em></button>`);
+    // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The button is on the right, by the thumb;
+    // the arrow on the left shows where the threat is (Gal 2026-12-29).
+    this.alert = el(`<button id="trophyAlert" dir="rtl" aria-label="מעיל רוח"><em class="act">${ICONS.trophy}</em>
+      <span><b></b><i></i></span><svg class="where" viewBox="-30 -30 60 60"><path d="M0 -27L20 23L0 12L-20 23Z"/></svg></button>`);
     this.alertT = this.alert.querySelector("b"); this.alertS = this.alert.querySelector("i"); this.where = this.alert.querySelector(".where path");
     // icons and counters on the phone buttons
     this.btn = {};
