@@ -490,7 +490,7 @@ scene.onBeforeRenderObservable.add(() => {
   const vR = state.speed + slip * 3 + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
   dust.update(vL, vR);
-  exhaust.update(dt, state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
+  exhaust.update(state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
   spill.update(vL, vR, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
