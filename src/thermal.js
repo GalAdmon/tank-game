@@ -15,14 +15,14 @@ import { Color3, Color4, Constants, MaterialPluginBase, MeshBuilder, RenderTarge
 import { smokeSize } from "./smokewind.js";
 
 // ---- how hot, 0..1. The ground itself shows as about 0.3 ----
-const ENGINE = 1, PERSON = 0.74, ROCKET = 1, TUBE = 0.6, SPIDER = 0.4, SMALL_SPIDER = 0.37;
+const ENGINE = 1, PERSON = 0.74, ROCKET = 1, TUBE = 0.6, SPIDER = 0.4, SMALL_SPIDER = 0.37, FIRE = 1;
 const COLD = 0, SMOKE = -1; // cold and solid; cold and thin
 const CLOUDS = 14; // smoke clouds that can stand in the way at once
 
-// kind 0: the same all over. 1: a soldier, warmest at the face. 2: the pickup, hottest over its engine
+// kind 0: the same all over. 1: a soldier, warmest at the face. 2: the pickup, hottest over its engine. 3: as hot as its corners say (firedrum.js)
 class HeatPlugin extends MaterialPluginBase {
-  constructor(m, kind = 0) { super(m, "Heat", 220, { HEAT: false, HEATMAN: false, HEATCAR: false }); this.kind = kind; this._enable(true); }
-  prepareDefines(d) { d.HEAT = true; d.HEATMAN = this.kind === 1; d.HEATCAR = this.kind === 2; }
+  constructor(m, kind = 0) { super(m, "Heat", 220, { HEAT: false, HEATMAN: false, HEATCAR: false, HEATOWN: false }); this.kind = kind; this._enable(true); }
+  prepareDefines(d) { d.HEAT = true; d.HEATMAN = this.kind === 1; d.HEATCAR = this.kind === 2; d.HEATOWN = this.kind === 3; }
   getClassName() { return "HeatPlugin"; }
   getCustomCode(type) {
     if (type === "vertex") return {
@@ -34,6 +34,9 @@ class HeatPlugin extends MaterialPluginBase {
         #endif
         #ifdef HEATCAR
         vHeat = mix(0.66, 1.0, smoothstep(0.2, 1.3, position.z));
+        #endif
+        #if defined(HEATOWN) && defined(VERTEXCOLOR)
+        vHeat = color.a;
         #endif`,
     };
     return { CUSTOM_FRAGMENT_DEFINITIONS: "varying float vHeat;\n", CUSTOM_FRAGMENT_MAIN_END: "gl_FragColor = vec4(min(1.0, vEmissiveColor.r * vHeat), vEmissiveColor.g, 0.0, 1.0);" };
@@ -73,6 +76,7 @@ export class Thermal {
     for (const m of [G.thief?.mesh, G.thief?.wheels]) this._add(m, ENGINE, m === G.thief?.mesh ? 2 : 0);
     for (const m of G.spider?.meshes || []) this._add(m, SPIDER);
     this._add(G.brood?.mesh, SMALL_SPIDER, 0, G.brood?.dress);
+    this._add(G.range?.drum?.mesh, FIRE, 3); this._add(G.range?.drum?.hot, FIRE);
     this._add(G.squad?.mesh, ROCKET); this._add(G.ambush?.tube, TUBE);
   }
 

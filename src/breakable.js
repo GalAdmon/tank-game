@@ -21,8 +21,8 @@ export class Breakables {
   // height: how tall (sets how fast it falls). minY/maxY: what a shell must pass through to hit it.
   // hinge {out, y}: falls about a line `out` m from its middle, `y` m up, on the far side (a felled tree); the
   // hinge itself sinks to the ground as it goes. solid: stops a tank that rams it.
-  add({ name, kind, foot, radius, height, maxTilt = 1.5, nodes = [], onBreak, onSettled, hinge, solid }) {
-    const it = { name, kind, foot: foot.clone(), radius, height, maxTilt, nodes, onBreak, onSettled, hinge, solid, ranges: [], state: "up", a: 0, w: 0, k: 0 };
+  add({ name, kind, foot, radius, height, maxTilt = 1.5, nodes = [], onBreak, onSettled, hinge, solid, steel }) {
+    const it = { name, kind, foot: foot.clone(), radius, height, maxTilt, nodes, onBreak, onSettled, hinge, solid, steel, ranges: [], state: "up", a: 0, w: 0, k: 0 };
     this.items.push(it);
     return it;
   }
@@ -145,10 +145,10 @@ export class Breakables {
     }
     if (it.solid) window.__game?.sound?.bend?.(it.foot); // steel tower: the frame groans and bends as it goes
     else if (it.kind === "topple") { // a steel pole or stump rings, a wooden post cracks
-      const s = window.__game?.sound; if (it.name === "flag" || it.name === "towerStub") s?.poleClang?.(it.foot); else s?.woodSnap?.(it.foot);
+      const s = window.__game?.sound; if (it.steel || it.name === "flag" || it.name === "towerStub") s?.poleClang?.(it.foot); else s?.woodSnap?.(it.foot);
     }
     it.onBreak?.(it);
-    if (it.kind === "crush") { window.__game?.weapons?.dustPuff?.(it.foot, 0.5); window.__game?.sound?.sand?.(it.foot, 0.6); window.__game?.sound?.canvas?.(it.foot); } // poodra squeezed out from under the canvas
+    if (it.kind === "crush") { window.__game?.weapons?.dustPuff?.(it.foot, 0.5); window.__game?.sound?.sand?.(it.foot, 0.6); if (it.steel) window.__game?.sound?.poleClang?.(it.foot); else window.__game?.sound?.canvas?.(it.foot); } // poodra squeezed out from under the canvas
   }
 
   update(dt) {

@@ -19,6 +19,7 @@ import { Dugouts } from "./dugout.js";
 import { Hulk } from "./hulk.js";
 import { Patch } from "./debris.js";
 import { loadVehicles } from "./vehicles.js";
+import { FireDrum } from "./firedrum.js";
 
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
@@ -63,6 +64,8 @@ export class FiringRange {
     this.sun = sunDirection();
     this.shade = new Shade(scene, this.sun);
     this._flags(scene, terrain);
+    this.drum = new FireDrum(scene, terrain, this.breakables);
+    { const s = this.shade.add(this.drum.mesh, () => this.drum.mesh._breakBase.livePos, (x, z) => terrain.heightAt(x, z)); this.drum.item.onSettled = () => this.shade.update(s); }
     this.dug = new Dugouts(scene, terrain, game);
     this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => this.dug.posts.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a)).patch.at(x, z));
     this._holes(scene);
@@ -162,7 +165,7 @@ export class FiringRange {
   }
   bump(state) {
     if (this.gone) return 0;
-    this.dug.bump(state); let lose = this.breakables.bump(state);
+    this.dug.bump(state); this.drum.bump(state, this.breakables); let lose = this.breakables.bump(state);
     for (const h of this.hulks) lose = Math.max(lose, h.bump(state));
     return lose;
   }
@@ -258,7 +261,7 @@ export class FiringRange {
     const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 142);
     if (this.done && Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
     this.t += dt;
-    this.breakables.update(dt);
+    this.breakables.update(dt); this.drum.update(this.t);
     let holes = false, moved = [];
     for (const h of this.hulks) { if (h.update(dt)) moved.push(h.shade); if (h.newHoles || moved.length) holes = true; }
     if (this.dug.update(dt)) moved.push(this.dugShade);
@@ -271,7 +274,7 @@ export class FiringRange {
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null);
+    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null);
     this._point(null);
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
