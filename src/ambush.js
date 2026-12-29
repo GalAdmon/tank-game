@@ -50,7 +50,7 @@ const LEAVE = 190;                   // m from the middle: the tank has got away
 const LAME = 2;                      // s of driving freely again before they take the tank for a sound one
 const HALT = 4;                      // s the tank stands still near them before they take their chance
 const CLOSE = 26, UNDER = 15;        // m: a man the tank can see gets out of its way, and one it cannot see does too
-const RING = 15;                     // s they give the launchers to get round behind it
+const RING = 10;                     // s they give the launchers to get round behind it
 const ALONE = 14;                    // s the last launcher waits between rockets, with nobody to fire together with
 const FRONT = 0.75, REAR = 1.95;     // rad from the tank's nose: less than this is its front, more than that its rear
 const COVER = 6;                     // s between two rounds of covering fire
@@ -207,7 +207,7 @@ export class Ambush {
     const all = this._able(guns, E), armed = guns.filter((m) => m.rockets > 0), since = this.clock - (this.volley || 0), hurt = this.game.hull.strength;
     if (this.game.trophy.stopped - this.stopped >= 2 && !this.learned && guns.length > 1) this.learned = true; // from now on: more rockets at once, to beat the Trophy
     let list = [], wait = this.level < 2 && hurt < 35 ? (this.level ? 3 : 7) : this.level ? 0.5 : 1.5; // (the first ambush of all: they leave a crew in its first fight a moment to breathe, and do not press a tank that is nearly done)
-    if (this.plan === "cripple") list = all; else if (this.plan === "finish") { const rear = all.filter((m) => this._angle(m, E) > REAR); if (rear.length || this.clock - this.planned > 5) list = [...rear, ...all.filter((m) => !rear.includes(m))]; }
+    if (this.plan === "cripple" || this.plan === "pin" && since > 5) list = all; else if (this.plan === "finish") { const rear = all.filter((m) => this._angle(m, E) > REAR); if (rear.length || this.clock - this.planned > 5) list = [...rear, ...all.filter((m) => !rear.includes(m))]; }
     if (list.length < 2 && !(armed.length === 1 && list.length && since > ALONE)) list = []; // never one alone, unless there is only one left
     if (list.length && since > wait) {
       const rear = this.plan === "finish" && list.some((m) => this._angle(m, E) > REAR); const n = this.learned || (rear && this.level) ? 3 : 2, back = list.filter((m) => this._angle(m, E) > REAR); this._volley(list.length < 2 ? list : this.plan === "finish" && back.length > 1 ? back.slice(0, n) : this._pair(list, E, n), rnd(...DELAY) * (this.confused > 0 ? 2 : 1)); this.shotsAt++;
@@ -423,9 +423,12 @@ export class Ambush {
   // still hidden: is it time?
   _watch(dt, me, from, st) {
     if (from > 430) { const w = this.level; this.clear(); this.level = w; this.next(1); return; } // the tank went another way: they set up again in front of it
-    const zone = Math.abs(me.u) < 20 && me.v > 17 && me.v < 60, near = this.up((m) => dist(m.u, st.pos) < 22).length, inside = Math.abs(me.u) < 75 && me.v > -75 && me.v < 130; this.idle = inside || from < 150 ? this.idle + dt : 0; this.in = zone ? (this.in || 0) + dt : 0;
+    const zone = Math.abs(me.u) < 20 && me.v > 17 && me.v < 60, e = { x: st.pos.x, y: st.y + 2.4, z: st.pos.z }, near = this.up((m) => { const d = dist(m.u, st.pos); return d < 13 || d < 18 && !this.site.hides(m.u.x, m.u.z, e); }).length, inside = Math.abs(me.u) < 75 && me.v > -75 && me.v < 130; this.idle = inside || from < 150 ? this.idle + dt * (Math.abs(st.speed) < 3 ? 1 : 0.35) : 0; this.in = zone ? (this.in || 0) + dt : 0;
     if (near) return this._open("near"); if (this.in > 1.1) { const c = this.site.charges[0]; if (!c.live || me.v > 36 || Math.abs(st.speed) < 2 || this.in > 3.2) this._open("zone"); return; }
-    this.halt = inside && Math.abs(st.speed) < 1.2 ? (this.halt || 0) + dt : 0; if (this.halt > HALT) return this._open("halt"); // it has stopped short of the place: a tank that stands is a gift all the same
+    this.halt = inside && Math.abs(st.speed) < 1.2 ? (this.halt || 0) + dt : 0; if (this.halt > 1 && this.seen) { // it has stopped short of the place: a tank that stands is a gift all the same. The launchers creep to where they see its flanks, and then
+      const guns = this.up((m) => m.role === "rpg"), able = this._able(guns, this.seen); if (this.halt > HALT && this._pair(able, this.seen).length || this.halt > HALT * 3) return this._open("halt");
+      for (const m of guns) if (!able.includes(m) && m.mode === "cover" && this.clock > (m.crept || 0)) { m.crept = this.clock + 4; this._shift(m); }
+    }
     if (this.idle > GIVE_UP && this.lost < 3) this._open("near"); // it will not come in: they use what they have
     if (this.site.charges.every((c) => c.live) && me.v > 70) this._open("near");
   }
