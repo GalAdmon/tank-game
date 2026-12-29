@@ -5,11 +5,18 @@
 //  - a reload bar under the sight and a ring on the fire button, range next to the sight
 //  - a top-down hull and turret marker at the bottom (which way the hull faces, which way the gun faces)
 //  - dark see-through buttons with icons and round counts
-// No score, timer or health bars. The map is in minimap.js.
+//  - the tank's strength: a bar under that marker, and beside it what is out of order (Gal 2026-12-29)
+// No score or timer. The map is in minimap.js.
 import { ICONS } from "./icons.js";
 import { MORTAR_RELOAD } from "./mortar.js";
 import { MG_BELT_SWAP } from "./weapons.js";
 
+// what is out of order: red = broken, amber = patched up and not as good as new
+const PART = {
+  track: "M6 8h12a4 4 0 0 1 0 8H6a4 4 0 0 1 0-8ZM7.5 12h.1M12 12h.1M16.5 12h.1", engine: "M5 9h4V6h6v3h3l2 2v6h-3v2H8l-3-3ZM2 11v5",
+  turret: "M12 8a5 5 0 1 0 .1 0M12 8V2M3 7a10 10 0 0 0 0 11M21 7a10 10 0 0 1 0 11", gun: "M3 9h6v6H3ZM9 11h9v2H9M18 9.5h3v5h-3Z",
+  sight: "M12 5a7 7 0 1 0 .1 0M12 2v7M12 15v7M2 12h7M15 12h7", crew: "M12 4a3.5 3.5 0 1 0 .1 0M5 21v-3a7 6 0 0 1 14 0v3", fire: "M12 2c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9Z",
+};
 const RING = 2 * Math.PI * 25; // circumference of the reload arc (r = 25 in a 56 box)
 
 export class Hud {
@@ -47,6 +54,8 @@ export class Hud {
       <path class="view" d="M0 0L-9 -27A28 28 0 0 1 9 -27Z"/>
       <g class="hull"><path class="body" d="M-8 -10L-5 -14H5L8 -10V13H-8Z"/><path class="tl" d="M-8 -9v20"/><path class="tr" d="M8 -9v20"/><path class="en" d="M-4.5 -10.5H4.5"/><path class="fi" d="M-5 10.5H5"/></g>
       <g class="turret"><circle r="5.5"/><path d="M0 -5v-17"/></g></svg></div>`);
+    this.bar = el(`<div id="tankBar"><i class="was"></i><i class="now"></i>${[["vehicle", 0, 4], ["people", 4, 7]].map(([c, a, b]) => `<div class="${c}">${Object.entries(PART).slice(a, b).map(([k, d]) => `<svg class="${k}" viewBox="0 0 24 24"><path d="${d}"/></svg>`).join("")}</div>`).join("")}</div>`);
+    this.barNow = this.bar.querySelector(".now"); this.barWas = this.bar.querySelector(".was"); this.partI = Object.keys(PART).map((k) => [k, this.bar.querySelector("svg." + k)]);
     this.hullG = this.dial.querySelector(".hull"); this.turG = this.dial.querySelector(".turret");
     // Trophy: nothing on the screen until something locks on to the tank; then an alert that is itself the button
     // (Gal 2026-12-23). It takes the turret marker's place for those seconds. The arrow shows where the threat is.
@@ -150,6 +159,11 @@ export class Hud {
     if (hull) {
       const hs = hull.lost ? "h4" : hull.strength > 75 ? "" : hull.strength > 50 ? "h1" : hull.strength > 25 ? "h2" : "h3", p = hull.parts, cls = [hs, p.track && (hull.pull > 0 ? "tl" : "tr"), p.engine && "en", p.fire && "fi", p.gun && "gu"].filter(Boolean).join(" ");
       if (this.last.hc !== cls) { this.last.hc = cls; this.dial.className = cls; }
+      const left = Math.ceil(hull.strength); if (this.last.hp !== left) { // what was just lost stays bright for a moment, then runs out
+        const drop = left < (this.last.hp ?? 100) - 1; this.last.hp = left; this.barNow.style.transform = this.barWas.style.transform = `scaleX(${left / 100})`; if (drop) { this.bar.classList.remove("hit"); void this.bar.offsetWidth; this.bar.classList.add("hit"); }
+      }
+      if (this.last.hb !== hs) { this.bar.classList.remove(this.last.hb || "h0"); this.bar.classList.add(hs || "h0"); this.last.hb = hs; }
+      for (const [k, n] of this.partI) this._set("p" + k, n.style, "color", k === "sight" ? (hull.sights >= 3 ? "#ff5a3c" : hull.sights ? "#ffb35c" : "") : p[k] ? "#ff5a3c" : hull.worn[k] ? "#ffb35c" : "");
       if (this.last.si !== hull.sights) { this.last.si = hull.sights; document.body.classList.toggle("sightBroken", hull.sights >= 3); }
     }
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
