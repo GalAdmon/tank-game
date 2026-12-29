@@ -108,7 +108,7 @@ export class Site {
     const d = q.d, f = Math.sin(st.heading) * d.nx + Math.cos(st.heading) * d.nz, G = this.game;
     if (!this.stuck) {
       this.stuck = { side: q.s < 0 ? -1 : 1, grip: 0, free: false }; const v = Math.abs(st.speed); G.weapons.shake = Math.max(G.weapons.shake, Math.min(0.9, 0.2 + v * 0.06)); G.sound?.ram?.(Math.min(1, 0.3 + v * 0.06)); G.haptic?.(0.8);
-      G.learn?.say(f * this.stuck.side > 0 ? "הטנק נתקע. לנוע קדימה" : "הטנק נתקע. לנוע לאחור", 4, 4);
+      G.learn?.say(f * this.stuck.side > 0 ? "הטנק נתקע. נוע קדימה" : "הטנק נתקע. נוע לאחור", 4, 4);
     }
     const S = this.stuck, deep = (DITCH - 0.75) - q.s * S.side; if (deep > 0) { st.pos.x += d.nx * S.side * deep; st.pos.z += d.nz * S.side * deep; }
     const out = throttle * f * S.side; S.grip = Math.max(0, S.grip + (out > 0.15 ? (dt * Math.max(0.5, drive)) / ESCAPE : -dt * 0.25)); if (S.grip >= 1) S.free = true;

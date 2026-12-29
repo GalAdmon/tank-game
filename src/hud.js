@@ -150,7 +150,7 @@ export class Hud {
     const al = !trophy.alert ? "" : trophy.armed ? "armed" : trophy.charges ? "lock" : "empty";
     if (this.last.al !== al) {
       this.last.al = al; this.alert.className = al; document.body.classList.toggle("alert", !!al);
-      const [t, u] = { lock: ["נעילה!", document.body.classList.contains("touch") ? "להפעיל מעיל רוח" : "T: מעיל רוח"], armed: ["מעיל רוח", "מיירט"], empty: ["נעילה!", "לצודד ליורה"] }[al] || ["", ""];
+      const [t, u] = { lock: ["נעילה!", document.body.classList.contains("touch") ? "הפעל מעיל רוח" : "T: הפעל מעיל רוח"], armed: ["מעיל רוח", "מיירט"], empty: ["נעילה!", "צודד ליורה"] }[al] || ["", ""];
       if (al) { this.alertT.textContent = t; this.alertS.textContent = u; }
     }
     if (al && threat !== null) { const th = (threat * 180 / Math.PI).toFixed(0); if (this.last.th !== th) { this.last.th = th; this.where.setAttribute("transform", `rotate(${th})`); } }

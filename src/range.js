@@ -34,21 +34,21 @@ const SPOTS = [
 const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
 const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
   { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח על הנגמ״ש. אש!" },
-  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע על הרכב. להחזיק", keys: "מקלע על הרכב. להחזיק לחצן ימני" },
-  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה על העמדה. להחזיק, לכוון, לשחרר", keys: "מרגמה על העמדה. להחזיק R, לכוון, לשחרר" },
+  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע על הרכב. החזק", keys: "מקלע על הרכב. החזק לחצן ימני" },
+  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה על העמדה. החזק, כוון, שחרר", keys: "מרגמה על העמדה. החזק R, כוון, שחרר" },
 ];
 // the first shell is taught in three steps (Gal 2026-12-27): into the gunner's view, the sight onto the target until its red
 // outline says a shot would hit, and only then the fire button
 const SHELL = {
-  sight: { btn: "btnSight", text: "לעבור לכוונת", keys: "Z: לעבור לכוונת" },
-  aim: { btn: null, text: "לכוון למרכז הנגמ״ש" },
-  fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. קליק: אש!" },
+  sight: { btn: "btnSight", text: "היכנס לכוונת", keys: "Z: היכנס לכוונת" },
+  aim: { btn: null, text: "כוון למרכז הנגמ״ש" },
+  fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. לחץ: אש!" },
 };
 const TIPS = {
-  mgArmor: "מקלע לא חודר. לעבור לתותח",
-  ricochet: "ריקושט. לכוון למרכז הדופן",
-  mortarArmor: "מרגמה לא חודרת. לעבור לתותח",
-  dugShell: "מטרה מאחורי סוללה. לעבור למרגמה",
+  mgArmor: "מקלע לא חודר. החלף לתותח",
+  ricochet: "ריקושט. כוון למרכז הדופן",
+  mortarArmor: "מרגמה לא חודרת. החלף לתותח",
+  dugShell: "מטרה מאחורי סוללה. החלף למרגמה",
 };
 
 export class FiringRange {
@@ -207,7 +207,7 @@ export class FiringRange {
       if (this.here || !this.led) {
         this.here = false; this._cue(null);
         this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + RAMP.park) + 1.6, FIRST_RAMP.z + RAMP.park));
-        if (!this.led) { this.led = true; G.learn?.say("לעלות לעמדת ירי", 5, 2); }
+        if (!this.led) { this.led = true; G.learn?.say("עלה לעמדת ירי", 5, 2); }
       }
       return;
     }

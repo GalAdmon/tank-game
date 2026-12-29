@@ -93,7 +93,7 @@ export class Supply {
   }
 
   // practice is over: the first drop, close by and in view
-  first(text = "מטווח הושלם. לנוע לתחמושת") {
+  first(text = "מטווח הושלם. נוע לתחמושת") {
     if (this.sent || this.failed) return;
     this.pending = true; this.sent = 1; this.next = { t: 0 }; // sent over the next few frames (update): together with the end of practice it was one long one
     this.game.learn?.say(text, 6, 4);
@@ -102,7 +102,7 @@ export class Supply {
   // collected, or at once when asked for
   again() {
     if (this.failed) return; this.follow = 0; this._send("drop", 80); 
-    this.game.learn?.say("הצנחה נוספת. לנוע לסימון", 5, 4);
+    this.game.learn?.say("הצנחה נוספת. נוע לסימון", 5, 4);
   }
   // a practice scenario starts: nothing lying about from before
   clear() { this._remove(); this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
@@ -261,6 +261,6 @@ export class Supply {
     if (this._have("shells") > LOW.shells && this._have("mg") > LOW.mg) return;
     const drop = ++this.sent % DROP_EVERY === 0; this.quiet = 20;
     this._send(drop ? "drop" : "loot", drop ? 110 : LATER_AT);
-    this.game.learn?.say(drop ? "הצנחת תחמושת. לנוע לסימון" : "תחמושת אוזלת. לנוע לסימון", 5, 2);
+    this.game.learn?.say(drop ? "הצנחת תחמושת. נוע לסימון" : "תחמושת אוזלת. נוע לסימון", 5, 2);
   }
 }
