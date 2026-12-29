@@ -39,18 +39,27 @@ const LOOK = [2.2, 4.2], HIDE = [3, 6.5]; // s a waiting man looks out for the t
 const WATCH = [7, 11], BLINK = [1.5, 2.6]; // s the lookout watches, s his head is down
 const RUN = 5.4;                     // m/s, running for cover
 const ROCKET = 80;                   // m/s
-const AIM = [3.2, 2.1];              // s of aiming before a shot: until the player has used the Trophy once, and after
+const AIM = [3.2, 1.8];              // s of aiming before a shot: until the player has used the Trophy once, and after
 const POTS = 2;                       // smoke pots a small team carries
-const LOAD = [6, 9];                 // s behind cover between two rockets
+const LOAD = [4.5, 7];                 // s behind cover between two rockets
 const STARTLE = 0.7;                 // s from the first machine gun round until they drop: a round outruns its own noise, so nobody ducks before it is there
 const REACH = 125;                   // m: further than this nobody shoots
+const PAIR = 8;                       // s a launcher that is ready waits for the others, so that they fire together
+const APART = [28, 80];              // m between the two halves of a team: rockets from two sides
 const LOST = 290;                    // m: the tank has left them behind, and cannot see them go
 const CALM = 165;                    // m: the tank has pulled back this far, so they lie in wait again
-const TEAMS = [[1, 2], [1, 2], [2, 2], [2, 3]]; // [launchers, rifles] in the first team, the second, and so on
+const TEAMS = [[2, 2], [2, 2], [3, 2], [3, 3]]; // [launchers, rifles] in the first team, the second, and so on
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const deal = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+
+// where a trained gunner aims, from where he stands: at the rear door from behind, at the tracks while the tank can still
+// drive, and otherwise under the turret from the side. In the tank's own directions: l along it, w across (+: its left), y up
+export function weakSpot(u, st, stopped) {
+  const a = wrap(Math.atan2(u.x - st.pos.x, u.z - st.pos.z) - st.heading), side = a > 0 ? 1 : -1; if (Math.abs(a) > 2.45) return { l: -3.6, w: 0, y: 1.25 };
+  return stopped ? { l: -0.6, w: side, y: 1.65 } : { l: rnd(-1.6, 1.8), w: side * 1.6, y: 0.8 };
+}
 
 export class Squad {
   constructor(scene, terrain, weapons, game) {
@@ -81,9 +90,10 @@ export class Squad {
     if (!place) return false;
     for (const m of this.men) S.remove(m.u); this.men.length = 0; this.evac.clear();
     const { g } = place, [rpg, rifles] = TEAMS[Math.min(this.count, TEAMS.length - 1)];
-    const looks = [...deal(RPG_LOOKS).slice(0, rpg), ...deal(RIFLE_LOOKS).slice(0, rifles)], heaps = deal([0, 1, 2, 3]).sort((a, b) => !!g.list[b].made - !!g.list[a].made); { const i = looks.length - 1, b = heaps.findIndex((h) => g.list[h].bush); if (b > 0 && i < 4) [heaps[b], heaps[i]] = [heaps[i], heaps[b]]; } // the made ones first, and the lookout under a bush if there is one
+    const far = groupsNear(g.x, g.z, APART[1]).filter((o) => o !== g && Math.hypot(o.x - g.x, o.z - g.z) > APART[0] && Math.hypot(o.x - st.pos.x, o.z - st.pos.z) > NEAR * 0.9 && !inCompound(o.x, o.z, 30)).sort((a, b) => { const side = (o) => Math.abs(wrap(Math.atan2(o.x - st.pos.x, o.z - st.pos.z) - Math.atan2(g.x - st.pos.x, g.z - st.pos.z))); return side(b) - side(a); })[0] || g;
+    const looks = [...Array.from({ length: rpg }, (_, i) => RPG_LOOKS[i % RPG_LOOKS.length]), ...deal(RIFLE_LOOKS).slice(0, rifles)], heaps = deal([0, 1, 2, 3]).sort((a, b) => !!g.list[b].made - !!g.list[a].made); { const i = looks.length - 1, b = heaps.findIndex((h) => g.list[h].bush); if (b > 0 && i < 4) [heaps[b], heaps[i]] = [heaps[i], heaps[b]]; } // the made ones first, and the lookout under a bush if there is one
     looks.forEach((look, i) => {
-      const m = { g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "wait", eye: i === looks.length - 1, t: 0, left: i * 1.6 + rnd(0, 1.5) }, p = this._spot(m); // not all looking out at the same moment
+      const m = { g: i < rpg && i % 2 || i === rpg && looks.length > rpg + 1 ? far : g, heap: heaps[i % 4], aside: i > 3 ? 1.3 : 0, mode: "wait", eye: i === looks.length - 1, t: 0, left: i * 1.6 + rnd(0, 1.5) }, p = this._spot(m); // not all looking out at the same moment
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
     this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.pots = POTS; this.hot = -9; this.time = 0; this.count++; this.mg = this.weapons.mgCount;
@@ -161,6 +171,7 @@ export class Squad {
     const u = m.u, S = this.game.soldiers; m.t += dt; m.left -= dt;
     const dx = st.pos.x - u.x, dz = st.pos.z - u.z, dist = Math.hypot(dx, dz), face = Math.atan2(dx, dz);
     const turn = (to, rate) => { const e = wrap(to - u.yaw); u.yaw += Math.sign(e) * Math.min(Math.abs(e), rate * dt); };
+    const away = (o) => Math.hypot(o.u.x - st.pos.x, o.u.z - st.pos.z);
     const run = (to) => { turn(to, 5); u.rush = RUN / (PACE.run * u.speed * u.tall); u.x += Math.sin(u.yaw) * RUN * dt; u.z += Math.cos(u.yaw) * RUN * dt; this._clip(m, "run"); };
     if (m.mode === "help" && dist >= 22) return; // evac.js moves him
     if (m.mode !== "go" && m.mode !== "flee") u.rush = 1;
@@ -185,9 +196,14 @@ export class Squad {
         if (u.rpg && !u.loaded && m.t > 3.5) { u.loaded = true; }
         const s = this._spot(m); if (Math.hypot(s.x - u.x, s.z - u.z) > 2.2) { this._go(m, "go"); break; } // the tank has come round: so does he
         if (m.left > 0 || safe || dist > REACH || smokeBetween(this.weapons, u, st.pos)) break;
-        if (u.rpg && (!u.loaded || this.game.trophy.lock)) break; // one launcher at a time
+        const drilled = this.game.learn?.has("trophy"); if (u.rpg && (!u.loaded || !drilled && this.game.trophy.lock)) break; // until the player knows the Trophy, one launcher at a time
+        if (u.rpg && drilled) { // from then on together, from both sides, so that the rockets arrive in the same moment
+          const all = this.men.filter((o) => o.u.rpg && !o.u.down && (o.mode === "cover" || o.mode === "go" || o.mode === "hide")), ready = all.filter((o) => o.mode === "cover" && o.u.loaded && o.left <= 0 && away(o) < REACH && !smokeBetween(this.weapons, o.u, st.pos));
+          if (ready.length < all.length && m.left > -PAIR || !ready.includes(m)) break; const last = Math.max(...ready.map(away));
+          for (const o of ready) { S.play(o.u, "rise", "aim"); this._go(o, "aim", AIM[1] + (last - away(o)) / ROCKET); this.game.trophy.lockOn(new Vector3(o.u.x, o.u.y + 1.4, o.u.z), o.left + 0.3, o); } break;
+        }
         S.play(u, "rise", "aim"); this._go(m, "aim");
-        if (u.rpg) { m.left = AIM[this.game.learn?.has("trophy") ? 1 : 0]; this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); } else { m.left = rnd(0.7, 1.6); m.bursts = 1 + (Math.random() * 3 | 0); }
+        if (u.rpg) { m.left = AIM[0]; this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); } else { m.left = rnd(0.7, 1.6); m.bursts = 1 + (Math.random() * 3 | 0); }
         break;
       }
       case "aim": {
@@ -195,14 +211,14 @@ export class Squad {
         if (u.clip === "hit" || safe || smokeBetween(this.weapons, u, st.pos)) { this.game.trophy.unlock(m); this._down(m, rnd(2, 4)); break; } // shaken by something landing close, or he cannot see the tank
         this._clip(m, "aim");
         if (m.left > 0) break;
-        S.play(u, "shoot"); this._go(m, "shoot", u.rpg ? 0.65 : 0.72); m.shots = 0; if (u.rpg) this._launch(m, st, this.eye ? {} : { lead: 0.3, miss: 1.7 });
+        S.play(u, "shoot"); this._go(m, "shoot", u.rpg ? 0.65 : 0.72); m.shots = 0; if (u.rpg) this._launch(m, st, this.eye ? { lead: 0.88, miss: 0.3 + dist * 0.007, at: weakSpot(u, st, Math.abs(st.speed) < 2) } : { lead: 0.4, miss: 1.4 });
         break;
       }
       case "shoot":
         if (!u.rpg) { while (m.shots < 3 && m.t > 0.034 + m.shots * 0.1) { m.shots++; this._bullet(u, st); } }
         if (m.left > 0) break;
         if (!u.rpg && --m.bursts > 0) { S.play(u, "aim"); this._go(m, "aim", rnd(0.3, 0.9)); break; }
-        this._down(m, u.rpg ? rnd(...LOAD) : rnd(3, 7)); if (Math.random() < (u.rpg ? 0.6 : 0.3)) m.move = true;
+        this._down(m, u.rpg ? rnd(...LOAD) : rnd(3, 7)); if (u.rpg || Math.random() < 0.3) m.move = true; // he has shown himself: another heap
         break;
       case "flee": { // the tank is on top of him, or the fight is lost: away, but from one heap to the next
         if (m.wait > 0 && dist > 26) { m.wait -= dt; this._clip(m, "crouch"); break; }
@@ -240,10 +256,10 @@ export class Squad {
 
   // ---------- the rocket
   // o: lead (how well he aims ahead of a moving tank, 1 = perfectly), miss (m)
-  _launch(m, st, { lead: ahead = 0.6, miss = 0.8, low = false } = {}) { // low: at the tracks and the hull, to stop it
+  _launch(m, st, { lead: ahead = 0.6, miss = 0.8, at = null } = {}) { // at: the weak place he picks out (weakSpot below)
     const u = m.u, s = Math.sin(u.yaw), c = Math.cos(u.yaw), k = u.tall, from = new Vector3(u.x + s * 0.8, u.y + 1.55 * k, u.z + c * 0.8);
-    const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed; // he aims a little ahead, not enough for a fast tank
-    const to = new Vector3(st.pos.x + Math.sin(st.heading) * lead + rnd(-miss, miss), st.y + (low ? rnd(0.7, 1.4) : rnd(1.1, 2.1)), st.pos.z + Math.cos(st.heading) * lead + rnd(-miss, miss));
+    const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed + (at?.l || 0), w = at?.w || 0, hs = Math.sin(st.heading), hc = Math.cos(st.heading), y = at ? at.y + rnd(-0.18, 0.18) * (1 + miss) : rnd(1.1, 2.1); // he aims a little ahead, not enough for a fast tank
+    const to = new Vector3(st.pos.x + hs * lead + hc * w + rnd(-miss, miss), st.y + y, st.pos.z + hc * lead - hs * w + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
     this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u);
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
@@ -287,6 +303,9 @@ export class Squad {
   // a hollow charge on thick armour: a hard bang, a jolt, and whatever it breaks (hull.js)
   _struck(r, st, rock, view) {
     const W = this.weapons, p = r.p, back = r.v.scale(-1 / ROCKET);
+    if (!this.game.hull.hit("rpg", p, { from: back })) { // it slid off: a flash and a howl, and the tank drives on
+      W._pooledFlash(p, 2.6, 0.12, 12); W.sparks(p, back.add(new Vector3(rnd(-1, 1), 0.9, rnd(-1, 1))).normalize(), 0.8); W.shake = Math.max(W.shake, 0.4); this.game.sound?.ricochet?.(p); this.game.haptic?.(0.5); return;
+    }
     W._pooledFlash(p, 5.5, 0.16, 24); W.sparks(p, back, 1); W.dustPuff(new Vector3(st.pos.x, st.y + 0.8, st.pos.z), 1.1);
     const s = smokePS("rpgBurst", 34, this.scene); s.emitter = p.clone(); s.minEmitBox = new Vector3(-0.3, -0.2, -0.3); s.maxEmitBox = new Vector3(0.3, 0.4, 0.3);
     s.direction1 = back.scale(3).add(new Vector3(-3, 0.5, -3)); s.direction2 = back.scale(9).add(new Vector3(3, 5, 3)); s.minEmitPower = 0.5; s.maxEmitPower = 1;
@@ -294,7 +313,7 @@ export class Squad {
     s.minLifeTime = 1.2; s.maxLifeTime = 3; s.addDragGradient(0, 0.5); s.addDragGradient(1, 0.95); s.gravity = new Vector3(0.8, 0.9, 0.3); s.manualEmitCount = Math.round(34 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.start();
     st.speed *= 0.45; const twist = rnd(0.02, 0.05) * (Math.random() < 0.5 ? -1 : 1); st.heading += twist; view.yaw += twist; rock.v += rnd(0.35, 0.6) * (Math.random() < 0.5 ? -1 : 1);
     W.shake = Math.max(W.shake, 0.8);
-    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.hull.hit("rpg", p, { from: back }); this.game.ambush?.scored?.();
+    this.game.sound?.rpgHit?.(p); this.game.haptic?.(1); this.game.ambush?.scored?.();
   }
 
   // ---------- every frame

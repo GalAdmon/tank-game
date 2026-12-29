@@ -24,7 +24,7 @@ export class Campaign {
     this.el.classList.remove("on"); document.body.classList.remove("lost");
   }
   _after(how, r) {
-    const G = this.game, won = how === "won"; this.teams = 0; G.hull.floor = 0;
+    const G = this.game, won = how === "won"; this.teams = 0;
     G.learn?.say(won ? `מארב נהדף. נפגעי אויב: ${r.dead}` : "נותק מגע", 5, 4);
     if (won) G.ambush.level++;
     this.stage = "teams"; this.later = 7;
