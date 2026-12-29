@@ -91,7 +91,6 @@ export const SOUNDS = [
     { id: "plink", name: "כדור רובה בשריון", what: "ניתז מהטנק, לא מזיק", fresh: true, play: (s, at) => s.plink(at) },
   ] },
   { group: "מארב נ״ט", list: [
-    { id: "whistle", name: "משרוקית המפקד", what: "שריקה אחת פותחת את המארב, שלוש מורות על נסיגה", fresh: true, play: (s, at) => s.whistle(at) },
     { id: "sniper", name: "ירי צלף", what: "הצלף יורה על הכוונות של הטנק", fresh: true, play: (s, at) => s.sniper(at) },
     { id: "theirMortar", name: "מרגמה של האויב", what: "פצצה נורית אליכם מרחוק", fresh: true, play: (s, at) => s.theirMortar(at) },
     { id: "sideCharge", name: "מטען צד", what: "מטען מתפוצץ בצד הדרך", fresh: true, play: (s, at) => s.sideCharge(at) },

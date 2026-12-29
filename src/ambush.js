@@ -30,6 +30,7 @@ import { smokePS } from "./weapons.js";
 import { addCloud, blowAway } from "./smokewind.js";
 import { PACE, RPG_LOOKS, RIFLE_LOOKS } from "./soldiers.js";
 import { roadU } from "./ambushland.js";
+import { ROCK } from "./site.js";
 import { inCompound } from "./berms.js";
 import { Evac } from "./evac.js";
 import { weakSpot } from "./squad.js";
@@ -38,7 +39,7 @@ import { Q } from "./quality.js";
 // ---- numbers to play with ----
 const AHEAD = [285, 330, 250];       // m in front of the tank: far enough to come out of the haze by itself
 const RUN = 5.1;                     // m/s
-const AIM = [1.9, 1.7, 1.5];         // s a launcher is held on the tank before it fires: first ambush, second, later ones
+const AIM = [1.7, 1.7, 1.5];         // s a launcher is held on the tank before it fires: first ambush, second, later ones
 const LOAD = [3.8, 5.5];                // s to put the next rocket in
 const ROCKETS = 4;                   // each gunner carries
 const TICK = 1.3;                    // s between the commander's decisions
@@ -81,9 +82,9 @@ const FORCE = [
   { team: "D", role: "rpg", at: [30, 60], r: 12 }, { team: "D", role: "rpg", at: [38, 32], r: 12, spare: 2 }, { team: "C", role: "rifle", at: [27, -78], r: 0, eye: true, bush: true },
   { team: "H", role: "leader", at: [6, 109], r: 12 }, { team: "H", role: "sniper", at: [-10, 111], r: 12 }, { team: "H", role: "sniper", at: [36, -16], r: 14, kind: "slope" },
   { team: "M", role: "mortar", at: [-3, 152], r: 0 }, { team: "M", role: "mortar", at: [2, 154], r: 0 },
-  { team: "E", role: "trigger", at: [-26, 42], r: 12 },
+  { team: "E", role: "trigger", at: [-26, 42], r: 12 }, { team: "B", role: "rpg", at: [-34, 2], r: 13, spare: 1 },
 ];
-const MORE = [{ team: "A", role: "rifle", at: [38, 30], r: 12 }, { team: "B", role: "rpg", at: [-34, 2], r: 13 }, { team: "D", role: "rpg", at: [38, 46], r: 12 }];
+const MORE = [{ team: "A", role: "rifle", at: [38, 30], r: 12 }, { team: "D", role: "rpg", at: [38, 46], r: 12 }];
 
 export class Ambush {
   constructor(scene, terrain, site, game) {
@@ -182,7 +183,6 @@ export class Ambush {
     if (why === "found" && this.chief && this.dead < 3 && s.v < EARLY && this.clock - (this.held ??= this.clock) < 16) { if (this.held === this.clock) this.say("זיהוי! חוליות נ״ט", 3.2, 4); this.found = 0; return; } // one of them is found, and the tank is not in the trap yet: the others keep their heads down and their fingers off the trigger
     this.phase = "fight"; this.t = 0; this._mark(null);
     const told = !!this.eye || why !== "found", early = !told && !this.seen; this.seen ||= { x: st.pos.x, y: st.y + 2.4, z: st.pos.z, heading: st.heading, speed: st.speed }; this.lost = early ? 3 : 0; if (!told) this.confused = 8; this.game.learn?.knows?.("squad");
-    const c = this.chief; if (c) this.game.sound?.whistle?.(new Vector3(c.u.x, c.u.y + 1.6, c.u.z), 1);
     this.say(why === "found" ? (told ? "זיהוי! חוליות נ״ט" : "תצפיתן חוסל") : "היתקלות! נ״ט", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
     const ready = G.filter((m) => this._angle(m, this.seen) > FRONT && this.site.shows(m.u.x, m.u.z, this.seen)), go = this._pair(ready.filter((m) => dist(m.u, this.seen) < 125 && this._gun(m) > 0.25), this.seen, this.level ? TOGETHER : 2); if (go.length > 1) this._volley(go, told ? (why === "found" ? 1.2 : 0.4) : 4);
@@ -294,7 +294,7 @@ export class Ambush {
   }
   _takes(o, m) { o.role = "rpg"; o.u.rpg = true; o.u.loaded = false; o.rockets = m.rockets; m.rockets = 0; o.load = 5; }
   // s between volleys. The first ambush opens a little slower, and after every loss they press less hard
-  get _gap() { return (this.level ? 0.5 : this.t < 25 ? 6 : 0.5) + 2.5 * Math.min(5, this.tries); }
+  get _gap() { return 0.5 + 2.5 * Math.min(5, this.tries); }
   _able(list, E) { return list.filter((m) => m.mode === "cover" && m.u.loaded && m.rockets > 0 && !m.order && m.pinned <= 0 && dist(m.u, E) > 20 && dist(m.u, E) < 125 && this._angle(m, E) > FRONT && this.site.shows(m.u.x, m.u.z, E)); }
   _behind(m) { return this.plan !== "cripple" || Math.abs(this.seen?.speed || 0) < 3 || m.team === "C" || m.team === "E"; } // who goes for the rear door: two teams always, and all of them once the tank is not going anywhere
   _gun(m) { const st = this.game.state; return Math.abs(wrap(Math.atan2(m.u.x - st.pos.x, m.u.z - st.pos.z) - st.heading - st.turretYaw)); } // how far the tank's gun is from pointing at him
@@ -303,7 +303,7 @@ export class Ambush {
 
   _leave(why) {
     this.phase = "leave"; this.why = why; this.t = 0; const men = this.up(), E = this.seen || this.game.state.pos; for (const m of men) { m.order = null; }
-    const c = this.chief || men[0]; if (c) { this.game.sound?.whistle?.(new Vector3(c.u.x, c.u.y + 1.6, c.u.z), 3); }
+
     if (why === "panic") { // no order any more: everyone for himself, nobody covers anybody
       this.say("האויב נסוג", 3.8, 4); men.forEach((m) => { m.morale *= 0.4; this._do(rnd(0.1, 1.2), () => this._flee(m)); }); return;
     }
@@ -394,7 +394,7 @@ export class Ambush {
         turn(face, 3); if ((m.role === "rpg" && m.left < 1.1 ? m.pinned > 1 && m.morale < 0.45 : m.pinned > 0.4 && m.morale < 0.75) || u.clip === "hit" || smokeBetween(this.game.weapons, u, st.pos)) { this.game.trophy.unlock(m); m.order = null; this._down(m); break; } // shaken, or the tank has vanished
         this._clip(m, "aim"); if (m.role === "sniper" && !m.glint && m.left < 0.9) { m.glint = true; this.game.weapons._pooledFlash(new Vector3(u.x + Math.sin(u.yaw) * 0.6, u.y + 1.55, u.z + Math.cos(u.yaw) * 0.6), 0.9, 0.22, 1); } // the sun on his glass
         if (m.left > 0) break; S.play(u, "shoot"); this._go(m, "shoot", m.role === "rpg" ? 0.65 : 0.72); m.shots = 0;
-        if (m.role === "rpg") { m.order = null; m.rockets--; m.load = rnd(...LOAD) * (m.morale < 0.4 ? 1.4 : 1); this.game.squad._launch(m, st, { lead: Math.min(1, 0.88 + this.level * 0.04), at: weakSpot(u, st, this.plan !== "cripple"), miss: 0.3 + (1 - m.morale) * 1.2 + dist(u, st.pos) * 0.007 }); }
+        if (m.role === "rpg") { m.order = null; m.rockets--; m.load = rnd(...LOAD) * (m.morale < 0.4 ? 1.4 : 1); this.game.squad._launch(m, st, { lead: Math.min(1, 0.95 + this.level * 0.02), at: weakSpot(u, st, this.plan !== "cripple"), miss: 0.2 + (1 - m.morale) * 1.2 + dist(u, st.pos) * 0.007 }); }
         else if (m.role === "sniper") this._snipe(m, st);
         break;
       }
@@ -459,21 +459,31 @@ export class Ambush {
   }
   _charges(st) { // a man watches each one and closes the circuit as the tank comes level with it. Without him it stays quiet
     const s = this.site, me = s.local(st.pos.x, st.pos.z);
-    for (const c of s.charges) { if (!c.live || c.set) continue; const d = Math.hypot(me.u - c.u, me.v - c.v); if (d > c.reach) { c.was = d; continue; }
+    for (const c of s.charges) { if (!c.live || c.set) continue;
+      if (c.rock) { // nobody watches it: it goes off when the hull is level with it
+        const dx = c.x - st.pos.x, dz = c.z - st.pos.z, S = Math.sin(st.heading), C = Math.cos(st.heading); if (Math.abs(dx * S + dz * C) < ROCK.along && Math.abs(dx * C - dz * S) < ROCK.side) this.blow(c); continue;
+      }
+      const d = Math.hypot(me.u - c.u, me.v - c.v); if (d > c.reach) { c.was = d; continue; }
       const w = this.men.find((m) => m.role === "trigger" && !m.u.down && !m.gone && m.mode !== "flee" && m.pinned < 1), closing = c.was !== undefined && d < c.was - 0.001; c.was = d; if (!w || smokeBetween(this.game.weapons, w.u, st.pos) || (closing && d > 5.5)) continue; c.set = true; this._do(0.15, () => this.blow(c)); }
   }
   blow(c) {
     if (!c.live) return; c.live = false; this.site.hideCharge(c); const st = this.game.state, W = this.game.weapons, p = new Vector3(c.x, c.y, c.z), dx = c.x - st.pos.x, dz = c.z - st.pos.z, d = Math.hypot(dx, dz);
-    this.game.sound?.sideCharge?.(p); W._explode(p, true, 0.55); this._column(p); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
+    this.game.sound?.sideCharge?.(p); this._jet(p, d < 25 ? new Vector3(-dx, 0, -dz).normalize() : this._toRoad(c)); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
     if (d < 14) { const k = d < 7 ? 1 : d < 10 ? 0.55 : 0.2; this.game.hull.hit("charge", new Vector3(c.x, st.y + 1, c.z), { k }); st.speed *= 0.3; W.sparks(new Vector3(st.pos.x + dx * 0.3, st.y + 1, st.pos.z + dz * 0.3), new Vector3(-dx, 2, -dz).normalize(), 1); W.shake = Math.max(W.shake, 0.9); this.game.haptic?.(1); this.scored(); }
-    this.heard(p, 0.5); if (this.phase === "set") this._open("charge");
+    this.heard(p, 0.5); if (this.phase === "set" && !c.rock) this._open("charge"); // the rock only cripples it on the way in: they wait until it is between them
   }
 
-  // explosives in sandy ground: a tall, narrow, dirty column, darker than the sand round it, that leans away with the wind
-  _column(p) {
-    const s = smokePS("chargeColumn", 110, this.scene), W = this.game.weapons; W._pooledFlash(p.add(new Vector3(0, 1.5, 0)), 7, 0.14, 24); s.emitter = p.clone(); s.minEmitBox = new Vector3(-0.8, 0, -0.8); s.maxEmitBox = new Vector3(0.8, 1, 0.8); s.direction1 = new Vector3(-3, 3, -3); s.direction2 = new Vector3(3, 42, 3); s.minEmitPower = 0.8; s.maxEmitPower = 1;
-    s.addColorGradient(0, new Color4(0.66, 0.57, 0.45, 0.9)); s.addColorGradient(0.25, new Color4(0.8, 0.71, 0.58, 0.8)); s.addColorGradient(1, new Color4(1.02, 0.95, 0.83, 0)); s.addSizeGradient(0, 1.6); s.addSizeGradient(0.2, 3.6); s.addSizeGradient(1, 8.5); s.minLifeTime = 4; s.maxLifeTime = 8; s.addDragGradient(0, 0.1); s.addDragGradient(0.12, 0.72); s.addDragGradient(0.35, 0.95); s.addDragGradient(1, 0.97);
-    s.gravity = new Vector3(0.9, 0.2, 0.4); s.blendMode = ParticleSystem.BLENDMODE_STANDARD; s.manualEmitCount = Math.round(95 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; s.start();
+  _toRoad(c) { const l = this.site.local(c.x, c.z), a = this.site.at(roadU(l.v), l.v); return new Vector3(a.x - c.x, 0, a.z - c.z).normalize(); }
+  // a side charge throws everything one way, low over the ground, at the tank: a flat fan of fire, splinters and dirt, with only a small kick behind it
+  _jet(p, dir) {
+    const W = this.game.weapons, a = Math.atan2(dir.x, dir.z), at = p.add(dir.scale(0.5)); W._pooledFlash(p.add(dir.scale(1.4)), 5, 0.13, 26); W.sparks(at, dir.add(new Vector3(0, 0.12, 0)).normalize(), 1.4);
+    const fan = (name, n, wide, slow, fast, up) => {
+      const s = smokePS(name, n, this.scene); s.emitter = at.clone(); s.minEmitBox = new Vector3(-0.2, -0.15, -0.2); s.maxEmitBox = new Vector3(0.2, 0.25, 0.2); s.minEmitPower = s.maxEmitPower = 1; s.updateSpeed = 1 / 60; s.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      s.startDirectionFunction = (wm, d) => { const t = a + (Math.random() + Math.random() - 1) * wide, v = rnd(slow, fast); d.set(Math.sin(t) * v, rnd(up[0], up[1]) * v, Math.cos(t) * v); }; s.manualEmitCount = Math.round(n * 0.9 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; return s;
+    };
+    const fire = fan("chargeFire", 40, 0.45, 12, 34, [-0.02, 0.12]); fire.addColorGradient(0, new Color4(2.8, 2, 0.9, 1)); fire.addColorGradient(0.45, new Color4(1.7, 0.7, 0.25, 0.8)); fire.addColorGradient(1, new Color4(0.35, 0.3, 0.26, 0)); fire.addSizeGradient(0, 0.5); fire.addSizeGradient(1, 2.4); fire.minLifeTime = 0.12; fire.maxLifeTime = 0.3; fire.start();
+    const dirt = fan("chargeDirt", 90, 0.8, 6, 24, [0, 0.3]); dirt.addColorGradient(0, new Color4(0.55, 0.47, 0.38, 0.9)); dirt.addColorGradient(0.3, new Color4(0.72, 0.63, 0.5, 0.75)); dirt.addColorGradient(1, new Color4(1, 0.92, 0.8, 0)); dirt.addSizeGradient(0, 0.7); dirt.addSizeGradient(0.25, 2.2); dirt.addSizeGradient(1, 5); dirt.minLifeTime = 1.6; dirt.maxLifeTime = 3.6; dirt.addDragGradient(0, 0.05); dirt.addDragGradient(0.12, 0.75); dirt.addDragGradient(1, 0.96); dirt.gravity = new Vector3(0.8, 0.1, 0.4); dirt.start();
+    W.dustPuff(p, 0.35);
   }
 
   // ---------- every frame
