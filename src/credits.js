@@ -294,6 +294,14 @@ export const CREDITS = [
     changes: "Eleven sounds picked, some cut short, made mono, converted to MP3; layered with sounds made by the game.",
   },
   {
+    what: "New equipment sounds: the turn and arrival, the flight to the button, the click into place",
+    by: "Wyzowl (SFX Kit 1.0.0)",
+    source: "https://github.com/wyzowl/sfx-kit (via the npm package @fastmotion/sfx 0.7.0)",
+    license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0: free for any use, no credit needed. Named here so we know where they came from.",
+    changes: "Eight sounds picked, layered into three, made mono, converted to MP3.",
+  },
+  {
     what: "Ammo rack, breech, trigger click, hot barrel, machine-gun bolt, burning smoke pellets, wood and canvas breaking, steel pole, ground tremor",
     by: "Leon Lin (earshot 1.0.0), some made from CC0 recordings by BigSoundBank",
     source: "https://github.com/Leonxlnx/earshot (via the npm package @storytype/sounds-earshot 1.6.1)",

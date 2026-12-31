@@ -87,7 +87,7 @@ export class Hud {
   }
 
   // view, gun: screen points {x, y} or null; hullRel / turretRel: angles (radians) relative to the camera view
-  update({ view, gun, range, weapons: w, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull, inside }) {
+  update({ smoke, view, gun, range, weapons: w, hullRel, turretRel, aimAngles, mortar, trophy, threat, slowed, spin, hull, inside }) {
     const show = (node, p) => {
       node.style.opacity = p ? 1 : 0;
       if (p) node.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
@@ -170,6 +170,6 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""} · <b>עשן</b> ${w.smoke}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""}${smoke ? ` · <b>עשן</b> ${w.smoke}` : ""}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }
