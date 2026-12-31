@@ -111,7 +111,7 @@ export const SOUNDS = [
     { id: "songDemo", name: "מוזיקת מסך הבית", what: "השיר של גל, כאילו הוא מתנגן ברדיו ישן. מתנגן בלולאה עד שלוחצים על פעל", fresh: true, play: (s) => s.songDemo() },
     { id: "menu", name: "לחיצה בתפריט", what: "כל כפתור בתפריט", fresh: true, play: (s) => s.menu() },
     { id: "hint", name: "רמז חדש", what: "שורת הסבר מופיעה במשחק", fresh: true, play: (s) => s.hint() },
-    { id: "radio", name: "קשר", what: "רשת הקשר נפתחת. עוד אין הודעות מוקלטות", secs: 2.4, play: (s, at, game) => game.radio?.demo(1.8) },
+    { id: "radio", name: "קשר", what: "הרעש והפצפוצים מאחורי הקול של קודקוד", secs: 2.4, play: (s, at, game) => game.radio?.demo(1.8) },
   ] },
 ];
 

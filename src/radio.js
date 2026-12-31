@@ -2,9 +2,10 @@
 // top-right, in the same see-through fill as the fire buttons, with sound bars that follow the voice.
 // The voice goes through a tank-radio chain: narrow band (300-3000 Hz, like a military headset),
 // a little crunch, a squelch click + short static at the start and end of every transmission.
-// Gal will record the commands in their own voice; drop the files in src/assets/radio and call
-// __game.radio.play(url). Until then __game.radio.demo() plays static only, to see the bar.
+// The voice of קודקוד is recorded clean (src/assets/voice) and gets all its dirt here: __game.radio.play(url). __game.radio.demo() plays static only, to see the bar.
+import blowUrl from "./assets/kod-blow.mp3?url"; // two short breaths into the microphone
 const N = 26; // bars
+const HISS = 0.06, SINK = 0.4; // how loud the hiss under the voice is, and how much of the voice is left when the signal sinks
 
 export function initRadio(game) {
   const bar = document.createElement("div");
@@ -13,7 +14,7 @@ export function initRadio(game) {
   bar.appendChild(cv);
   document.body.appendChild(bar);
   const g = cv.getContext("2d");
-  let talking = null, an = null, data = null, raf = 0, endAt = 0, level = new Float32Array(N);
+  let talking = null, noise = null, puffs = null, turn = 0, an = null, data = null, raf = 0, endAt = 0, level = new Float32Array(N);
 
   const sound = () => game.sound && game.sound.ready && game.sound.ctx && game.sound._parts ? game.sound : null;
 
@@ -36,6 +37,23 @@ export function initRadio(game) {
     const len = Math.floor(ctx.sampleRate * (long ? 0.22 : 0.12)), b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.35 * Math.pow(1 - i / len, 0.6) + (i < 60 ? (1 - i / 60) * 0.8 : 0);
     const s = ctx.createBufferSource(); s.buffer = b; s.connect(dest); s.start(t);
+  }
+
+  // the dirt of a field radio net under the voice, for as long as the key is held (Gal 31.12.2026: a bit more of it): hiss that
+  // breathes, crackles, and now and then the signal sinks for a moment while the hiss comes up. Short orders in a fight do not
+  // sink, and it never goes silent, so no word is lost. Returns the gain the voice goes through
+  function dirt(ctx, dest, t, sec, lead = 0) {
+    const rate = ctx.sampleRate, len = Math.floor(rate * (sec + 0.15)), b = ctx.createBuffer(1, len, rate), d = b.getChannelData(0), voice = ctx.createGain(), sinks = [];
+    if (sec - lead > 1.6) for (let x = lead + 0.5 + Math.random() * 0.8; x < sec - 0.4; x += 1.3 + Math.random() * 1.4) sinks.push(x);
+    for (const x of sinks) { const g = voice.gain, a = t + x; g.setValueAtTime(1, a); g.linearRampToValueAtTime(SINK, a + 0.02); g.setValueAtTime(SINK, a + 0.07); g.linearRampToValueAtTime(1, a + 0.11); }
+    const ph = Math.random() * 9; let pop = 0, next = 0;
+    for (let i = 0; i < len; i++) {
+      const x = i / rate, low = sinks.some((k) => x > k && x < k + 0.1) ? 2.4 : 1;
+      if (i >= next) { pop = (0.25 + Math.random() * 0.5) * (Math.random() < 0.5 ? -1 : 1); next = i + rate * (Math.random() < 0.45 ? 0.006 + Math.random() * 0.02 : 0.08 + Math.random() * 0.35); } // crackles come in little groups
+      pop *= 0.985; d[i] = (Math.random() * 2 - 1) * HISS * low * (0.75 + 0.25 * Math.sin(x * 7 + ph) * Math.sin(x * 2.3)) + pop * (Math.random() * 2 - 1);
+    }
+    const s = noise = ctx.createBufferSource(); s.buffer = b; s.connect(dest); s.start(t); voice.connect(dest);
+    return voice;
   }
 
   function show(on) { bar.classList.toggle("on", on); if (on && !raf) raf = requestAnimationFrame(draw); }
@@ -64,22 +82,25 @@ export function initRadio(game) {
 
   const cache = new Map();
   const api = {
-    // play one recorded command through the radio
-    async play(url) {
+    // play one recorded command through the radio. open: he starts a new transmission, so first he blows twice into the microphone,
+    // as people do to hear that the net works (Gal 31.12.2026). Returns how long it all takes, in s
+    async play(url, open = false) {
       const s = sound(); if (!s) return false;
       const ctx = s.ctx;
-      let buf = cache.get(url);
-      if (!buf) { buf = await fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)); cache.set(url, buf); }
+      const load = async (u) => { if (!cache.has(u)) cache.set(u, await fetch(u).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))); return cache.get(u); };
+      const mine = ++turn, [buf, blow] = await Promise.all([load(url), open ? load(blowUrl) : null]); if (mine !== turn) return 0; // cut off while it was loading
+      const lead = blow ? blow.duration : 0, sec = lead + buf.duration;
       const inp = chain(ctx, s._parts.master), t = ctx.currentTime + 0.05;
       squelch(ctx, inp, t, false);
-      const src = talking = ctx.createBufferSource(); src.buffer = buf; src.connect(inp); src.start(t + 0.1);
-      squelch(ctx, inp, t + 0.12 + buf.duration, true);
-      endAt = performance.now() + (0.4 + buf.duration) * 1000;
+      const src = talking = ctx.createBufferSource(); src.buffer = buf; src.connect(dirt(ctx, inp, t + 0.05, sec, lead)); src.start(t + 0.1 + lead);
+      if (blow) { const b = puffs = ctx.createBufferSource(); b.buffer = blow; b.connect(inp); b.start(t + 0.1); }
+      squelch(ctx, inp, t + 0.12 + sec, true);
+      endAt = performance.now() + (0.4 + sec) * 1000;
       show(true);
-      return buf.duration; // s
+      return sec;
     },
     // cut off in the middle
-    stop() { try { talking?.stop(); } catch { /* it has ended by itself */ } talking = null; endAt = 0; },
+    stop() { turn++; for (const s of [talking, noise, puffs]) try { s?.stop(); } catch { /* it has ended by itself */ } talking = noise = puffs = null; endAt = 0; },
     // placeholder until Gal's recordings: an open channel with static, to see the bar working
     demo(sec = 2.2) {
       const s = sound(); if (!s) return false;

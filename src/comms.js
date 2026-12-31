@@ -8,13 +8,15 @@ const FILES = import.meta.glob("./assets/voice/*.mp3", { eager: true, query: "?u
 const voice = (id) => FILES[`./assets/voice/${id}.mp3`];
 const STALE = 6;          // s a line may wait for its turn
 const REMIND = 8, REMINDERS = 2; // s without an answer until he asks again, and how often
+const OPEN = 10;          // s without קודקוד until his next line is a new transmission, with two breaths into the microphone first
+const URGENT = new Set(["kod_trophy", "kod_move", "kod_miss"]); // an order that cannot wait: no breaths
 const GAP = 0.35;         // s of quiet between two lines
 const TURN = 1.3;         // s between one voice and the other: they do not hear each other, and it must not sound like a conversation
 const reading = (t) => 1.3 + t.length * 0.062; // s a line stays up when nobody speaks it
 
 export class Comms {
   constructor(game) {
-    this.game = game; this.queue = []; this.now = null; this.gap = 0; this.since = 0; this.last = null; // who spoke last, and how long ago
+    this.game = game; this.queue = []; this.now = null; this.gap = 0; this.away = OPEN; this.since = 0; this.last = null; // who spoke last, and how long ago
     const el = this.el = document.createElement("div"); el.id = "comms"; el.dir = "rtl";
     el.innerHTML = `<p><b></b><span></span></p><button>רות</button>`; document.body.appendChild(el);
     [this.who, this.text, this.btn] = ["b", "span", "button"].map((q) => el.querySelector(q));
@@ -41,7 +43,7 @@ export class Comms {
     const kod = id.startsWith("kod_"); this.el.classList.toggle("kod", kod); this.who.textContent = kod ? "קודקוד" : "קרני"; this.text.textContent = LINES[id]; this.el.classList.add("on");
     const n = this.now, url = voice(id), S = this.game.sound; n.left = reading(LINES[id]);
     const length = (sec) => { if (sec > 0 && this.now === n) n.left = Math.max(n.left - n.up, sec + 0.4); }; n.up = 0;
-    if (kod) { if (url) this.game.radio?.play(url).then(length); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
+    if (kod) { if (url) this.game.radio?.play(url, this.away >= OPEN && !URGENT.has(id)).then(length); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
     else if (url) this._clean(url, n).then(length); else S?.hint?.();
   }
   // she is inside the tank: straight to the ear, nothing done to the voice
@@ -53,7 +55,7 @@ export class Comms {
   update(dt) {
     if (document.body.classList.contains("lobby")) return;
     for (const q of this.queue) q.age += dt; this.queue = this.queue.filter((q) => q.keep || q.ask || q.then || q.age < STALE);
-    const n = this.now;
+    const n = this.now; this.away = n?.id.startsWith("kod_") ? 0 : this.away + dt;
     if (!n) { this.gap -= dt; this.since += dt; const q = this.queue[0]; if (this.gap > 0 || !q || (!q.now && this.last && this.last !== q.id.slice(0, 3) && this.since < TURN)) return; this.now = this.queue.shift(); this._show(this.now.id); return; }
     n.left -= dt; n.up += dt; if (n.ask && !n.open && n.up > 0.8) { n.open = true; this.el.classList.add("ask"); }
     if (n.left > 0) return; if (!n.ask) return this._done();

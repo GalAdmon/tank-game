@@ -22,6 +22,14 @@ export const CREDITS = [
     changes: "Made to sound like an old music radio: mono, less bass and treble, warmer, faint static; quieter.",
   },
   {
+    what: "Two breaths into the microphone before קודקוד speaks (Blowing into the mic)",
+    by: "Jaoreir, via Freesound",
+    source: "https://freesound.org/s/533236/",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Cut into two short breaths, less bass, and played through the game's radio.",
+  },
+  {
     what: "Mouse icon in the opening tutorial (computers)",
     by: "Phosphor Icons",
     source: "https://phosphoricons.com (via the npm package @phosphor-icons/core)",
