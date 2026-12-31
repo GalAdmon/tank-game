@@ -577,12 +577,16 @@ export class Weapons {
     grains("sandGrains", Math.round(140 * k), new Vector3(-9, 12, -9), new Vector3(9, 30, 9), 0.55 * Math.sqrt(k), 1.05 * Math.sqrt(k), 2.8 * k); // one system (same cost as the old clods)
     // crater left in the sand
     const size = (4.5 + Math.random()) * k;
+    this.scar(p, size);
+    const cam = s.activeCamera;
+    if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5 * k);
+  }
+
+  scar(p, size) {
     Matrix.ComposeToRef(new Vector3(size, 1, size), Quaternion.RotationAxis(Vector3.Up(), Math.random() * 6.3),
       new Vector3(p.x, this.terrain.heightAt(p.x, p.z) + 0.03, p.z), Matrix.Identity()).copyToArray(this.craterBuf, this.nextCrater * 16);
     this.nextCrater = (this.nextCrater + 1) % 60;
     this.crater.thinInstanceBufferUpdated("matrix");
-    const cam = s.activeCamera;
-    if (cam) this.shake = Math.max(this.shake, Scalar.Clamp(1 - Vector3.Distance(cam.position, p) / 250, 0, 1) * 0.5 * k);
   }
 
   // a low wave of poodra, e.g. where something heavy falls onto the sand

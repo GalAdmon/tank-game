@@ -43,7 +43,7 @@ const THINGS = [
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
 ];
 const CAR = { u: -3.4, v: 46.5, yaw: 1.15 };
-export const ROCK = { v: [-48, -36], size: 0.52, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m
+export const ROCK = { v: [-48, -36], size: 0.36, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m
 export const CHARGES = [{ u: 11, v: 46.5, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first where the road is blocked and the tank has to turn, the second past the way round
 const RADIUS = { barrier: 0, boulder2: 1.05, boulder3: 1.25, boulder5: 0.55, tyre: 0.35, barrel: 0.33 }, TOP = { boulder2: 0.8, boulder3: 1.4, boulder5: 0.5, tyre: 0.2, barrel: 0.93 };
 
@@ -342,7 +342,12 @@ export class Site {
     o.up = false; this.stuffPose.pose(o.start, o.count, Matrix.Translation(-o.x, -o.g, -o.z).multiply(Matrix.Scaling(1.2, 0.22, 1.5)).multiply(Matrix.Translation(o.x, o.g, o.z))); this._reshade(1, this.stuffPose.livePos, o.start, o.count);
     this.game.weapons.sparks(new Vector3(o.x, o.g + 0.7, o.z), new Vector3(0, 1, 0), 0.6); this.game.sound?.wallFall?.(new Vector3(o.x, o.g, o.z), 0.7); this._net();
   }
-  hideCharge(c) { if (c.rock) { this.wallPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(0, this.wallPose.livePos, c.start, c.count); return; } this.stuffPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(1, this.stuffPose.livePos, c.start, c.count); }
+  hideCharge(c) {
+    if (c.rock) { // the shell bursts: a flat, burnt stub of it stays in the hole
+      const g = c.y - ROCK.size * 0.75, col = this.walls.getVerticesData("color"); for (let i = c.start * 4; i < (c.start + c.count) * 4; i += 4) { col[i] *= 0.16; col[i + 1] *= 0.14; col[i + 2] *= 0.12; } this.walls.updateVerticesData("color", col);
+      this.wallPose.pose(c.start, c.count, Matrix.Translation(-c.x, -g, -c.z).multiply(Matrix.Scaling(1.25, 0.24, 1.1)).multiply(Matrix.Translation(c.x, g, c.z))); this._reshade(0, this.wallPose.livePos, c.start, c.count); return;
+    }
+    this.stuffPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(1, this.stuffPose.livePos, c.start, c.count); }
 
   // ---------- the tank against it
   _in(st, x, z, r, hw = 1.9, hl = 4) { const dx = x - st.pos.x, dz = z - st.pos.z, c = Math.cos(st.heading), s = Math.sin(st.heading); return Math.abs(dx * s + dz * c) < hl + r && Math.abs(dx * c - dz * s) < hw + r; }

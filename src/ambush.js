@@ -26,7 +26,7 @@
 // and they act on where it was. His orders take a second or two to arrive, longer once he is dead.
 import { Vector3, Color4, ParticleSystem, Mesh, MeshBuilder, StandardMaterial, Color3, Matrix } from "./babylon.js";
 import { smokeBetween } from "./spider.js";
-import { smokePS } from "./weapons.js";
+import { smokePS, keepTexture } from "./weapons.js";
 import { addCloud, blowAway } from "./smokewind.js";
 import { PACE, RPG_LOOKS, RIFLE_LOOKS } from "./soldiers.js";
 import { roadU } from "./ambushland.js";
@@ -104,7 +104,7 @@ export class Ambush {
   up(f) { return this.men.filter((m) => !m.u.down && !m.gone && (!f || f(m))); }
   // the next ambush, after `wait` seconds
   next(wait = 3, further = 0) { this.due = wait; this.tries = 0; this.further = further; } // further: m added to the way there, for the story
-  clear(keep = false) { for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
+  clear(keep = false) { for (const s of this.burns || []) s.stop(); this.burns = null; for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
   _mark(p) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (p) this.mark = M?.add("ב", p.x, p.z, 30); }
   say(text, secs = 3, level = 2) { if (level < 3 && this.clock - (this.said ?? -9) < 4) return; this.said = this.clock; this.game.learn?.say(text, secs, level); }
 
@@ -468,7 +468,7 @@ export class Ambush {
   }
   blow(c) {
     if (!c.live) return; c.live = false; this.site.hideCharge(c); const st = this.game.state, W = this.game.weapons, p = new Vector3(c.x, c.y, c.z), dx = c.x - st.pos.x, dz = c.z - st.pos.z, d = Math.hypot(dx, dz);
-    this.game.sound?.sideCharge?.(p); this._jet(p, d < 25 ? new Vector3(-dx, 0, -dz).normalize() : this._toRoad(c)); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
+    this.game.sound?.sideCharge?.(p); this._jet(p, d < 14 ? new Vector3(-dx, 0, -dz).normalize() : this._toRoad(c)); this.game.soldiers._blast(p, 7); this.site.onBlast(p, null, { radius: 6 });
     if (d < 14) { const k = d < 7 ? 1 : d < 10 ? 0.55 : 0.2; this.game.hull.hit("charge", new Vector3(c.x, st.y + 1, c.z), { k }); st.speed *= 0.3; W.sparks(new Vector3(st.pos.x + dx * 0.3, st.y + 1, st.pos.z + dz * 0.3), new Vector3(-dx, 2, -dz).normalize(), 1); W.shake = Math.max(W.shake, 0.9); this.game.haptic?.(1); this.scored(); }
     this.heard(p, 0.5); if (this.phase === "set" && !c.rock) this._open("charge"); // the rock only cripples it on the way in: they wait until it is between them
   }
@@ -481,9 +481,21 @@ export class Ambush {
       const s = smokePS(name, n, this.scene); s.emitter = at.clone(); s.minEmitBox = new Vector3(-0.2, -0.15, -0.2); s.maxEmitBox = new Vector3(0.2, 0.25, 0.2); s.minEmitPower = s.maxEmitPower = 1; s.updateSpeed = 1 / 60; s.blendMode = ParticleSystem.BLENDMODE_STANDARD;
       s.startDirectionFunction = (wm, d) => { const t = a + (Math.random() + Math.random() - 1) * wide, v = rnd(slow, fast); d.set(Math.sin(t) * v, rnd(up[0], up[1]) * v, Math.cos(t) * v); }; s.manualEmitCount = Math.round(n * 0.9 * Math.max(0.5, Q.particles)); s.targetStopDuration = 0.1; s.disposeOnStop = true; return s;
     };
-    const fire = fan("chargeFire", 40, 0.45, 12, 34, [-0.02, 0.12]); fire.addColorGradient(0, new Color4(2.8, 2, 0.9, 1)); fire.addColorGradient(0.45, new Color4(1.7, 0.7, 0.25, 0.8)); fire.addColorGradient(1, new Color4(0.35, 0.3, 0.26, 0)); fire.addSizeGradient(0, 0.5); fire.addSizeGradient(1, 2.4); fire.minLifeTime = 0.12; fire.maxLifeTime = 0.3; fire.start();
+    const pic = this.game.thief?.fire; // the pictures of a fuel explosion the pickup goes up in (thief.js), thrown one way: a tongue of flame across the road that turns to black smoke
+    const flame = (name, n) => { const f = new ParticleSystem(name, n, this.scene, null, true); f.particleTexture = pic; keepTexture(f); f.spriteCellWidth = f.spriteCellHeight = 256; f.spriteCellLoop = false; f.spriteCellChangeSpeed = 1; f.blendMode = ParticleSystem.BLENDMODE_STANDARD; f.disposeOnStop = true; f.minInitialRotation = -0.6; f.maxInitialRotation = 0.6; return f; };
+    if (pic) {
+      const ball = flame("chargeBall", 10); ball.startSpriteCellID = 0; ball.endSpriteCellID = 24; ball.emitter = p.add(dir.scale(0.8)).add(new Vector3(0, 0.5, 0)); ball.minEmitBox = new Vector3(-0.3, -0.2, -0.3); ball.maxEmitBox = new Vector3(0.3, 0.3, 0.3); ball.minEmitPower = ball.maxEmitPower = 1;
+      ball.startDirectionFunction = (wm, d) => { const t = a + (Math.random() + Math.random() - 1) * 0.45, v = rnd(3, 17); d.set(Math.sin(t) * v, rnd(0.6, 2.4), Math.cos(t) * v); };
+      ball.addSizeGradient(0, 1.6, 2.4); ball.addSizeGradient(0.18, 4, 5.5); ball.addSizeGradient(1, 6.5, 9); ball.minLifeTime = 1.2; ball.maxLifeTime = 2; ball.addDragGradient(0, 0.1); ball.addDragGradient(0.3, 0.75); ball.addDragGradient(1, 0.92); ball.gravity = new Vector3(0.9, 0.9, 0.4);
+      ball.addColorGradient(0, new Color4(1.2, 1.1, 1, 1)); ball.addColorGradient(0.6, new Color4(1, 1, 1, 0.9)); ball.addColorGradient(1, new Color4(1, 1, 1, 0)); ball.manualEmitCount = 8; ball.targetStopDuration = 0.2; ball.start();
+      const low = flame("chargeFlames", 16); low.startSpriteCellID = 6; low.endSpriteCellID = 13; low.emitter = p.add(dir.scale(0.4)); low.minEmitBox = new Vector3(-0.4, -0.2, -0.4); low.maxEmitBox = new Vector3(0.4, 0.1, 0.4); low.direction1 = new Vector3(-0.2, 0.9, -0.2); low.direction2 = new Vector3(0.4, 1.9, 0.3); low.minEmitPower = 0.7; low.maxEmitPower = 1.1; // what is left burns on for a while
+      low.addSizeGradient(0, 0.7, 1.1); low.addSizeGradient(1, 1.4, 2); low.addColorGradient(0, new Color4(1.2, 1.1, 1, 0)); low.addColorGradient(0.15, new Color4(1.2, 1.1, 1, 0.95)); low.addColorGradient(1, new Color4(1, 0.9, 0.8, 0)); low.minLifeTime = 0.5; low.maxLifeTime = 0.95; low.emitRate = 11; low.targetStopDuration = 14; low.start();
+      const soot = smokePS("chargeSoot", 40, this.scene); soot.emitter = p.add(new Vector3(0, 0.3, 0)); soot.minEmitBox = new Vector3(-0.3, 0, -0.3); soot.maxEmitBox = new Vector3(0.3, 0.2, 0.3); soot.direction1 = new Vector3(-0.2, 1.6, -0.2); soot.direction2 = new Vector3(0.5, 2.8, 0.4); soot.addColorGradient(0, new Color4(0.13, 0.12, 0.11, 0)); soot.addColorGradient(0.1, new Color4(0.15, 0.14, 0.13, 0.6)); soot.addColorGradient(1, new Color4(0.55, 0.52, 0.47, 0));
+      soot.addSizeGradient(0, 0.6); soot.addSizeGradient(1, 4); soot.minLifeTime = 2.5; soot.maxLifeTime = 4.5; soot.gravity = new Vector3(0.8, 0.3, 0.3); soot.blendMode = ParticleSystem.BLENDMODE_STANDARD; soot.emitRate = 7 * Q.particles; soot.targetStopDuration = 18; soot.disposeOnStop = true; soot.start();
+      this.burns = [low, soot];
+    }
     const dirt = fan("chargeDirt", 90, 0.8, 6, 24, [0, 0.3]); dirt.addColorGradient(0, new Color4(0.55, 0.47, 0.38, 0.9)); dirt.addColorGradient(0.3, new Color4(0.72, 0.63, 0.5, 0.75)); dirt.addColorGradient(1, new Color4(1, 0.92, 0.8, 0)); dirt.addSizeGradient(0, 0.7); dirt.addSizeGradient(0.25, 2.2); dirt.addSizeGradient(1, 5); dirt.minLifeTime = 1.6; dirt.maxLifeTime = 3.6; dirt.addDragGradient(0, 0.05); dirt.addDragGradient(0.12, 0.75); dirt.addDragGradient(1, 0.96); dirt.gravity = new Vector3(0.8, 0.1, 0.4); dirt.start();
-    W.dustPuff(p, 0.35);
+    W.dustPuff(p, 0.35); W.scar(p, 2.6);
   }
 
   // ---------- every frame
