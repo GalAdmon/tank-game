@@ -59,6 +59,11 @@ export class Mortar {
     this.queue = { at: this.target.clone() }; // goes off as soon as the tube is up and loaded
     return true;
   }
+  // where the circle is now, and how much of its size is left as the bomb comes down (also drawn on the map, src/minimap.js)
+  get spot() {
+    if (this.aiming) return this.start ? null : { at: this.target, k: 1 }; if (this.queue) return { at: this.queue.at, k: 1 };
+    const s = this.shots[this.shots.length - 1]; return s ? { at: s.at, k: Math.max(0.15, 1 - s.t / s.T) } : null;
+  }
   cancel() { this.aiming = false; this.queue = null; }
 
   // The circle starts where the sight was (measured on open ground, so a berm or ramp in front doesn't shorten it), then
@@ -133,8 +138,7 @@ export class Mortar {
     const show = this.aiming || this.queue || s;
     if (!!show !== this._shown) { this._shown = !!show; this.svg.style.display = show ? "block" : "none"; }
     if (show) {
-      const c = this.aiming ? this.target : this.queue ? this.queue.at : s.at;
-      const r = this.aiming || this.queue || !s ? MORTAR_BLAST * 0.55 : MORTAR_BLAST * 0.55 * Math.max(0.15, 1 - s.t / s.T);
+      const { at: c, k } = this.spot, r = MORTAR_BLAST * 0.55 * k;
       this.path.setAttribute("d", this._spot(c, r, toScreen));
       this.arc.setAttribute("d", this.aiming || this.queue ? this._path(c, toScreen) : "");
     }
