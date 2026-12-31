@@ -108,7 +108,7 @@
     #hitMark.big svg { width: 140%; height: 140%; margin: -20%; }
     body.lobby #hitMark { display: none; }
     /* radio bar (Gal's sketch): top right, long rounded pill, fire-button fill, voice bars inside */
-    #radioBar { position: fixed; top: max(28px, 5vh); right: calc(var(--btnsRight, 40px) + env(safe-area-inset-right));
+    #radioBar { position: fixed; top: max(28px, 5vh); right: 16px; /* close to the edge, like the menu button on the other side (Gal 31.12.2026): this high up it is clear of the notch */
       width: min(34vw, 340px); height: max(30px, 6.5vh); border-radius: 999px; background: rgba(30,26,20,.16);
       z-index: 6; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; }
     #radioBar.on { opacity: 1; transform: none; }
@@ -288,8 +288,9 @@
     #lostBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -40%); opacity: 0; pointer-events: none; transition: opacity .5s, transform .5s; z-index: 20; text-align: center; color: #fffaf0; background: rgba(30,26,20,.72); padding: 20px 34px 24px; border-radius: 0; max-width: 78vw; font-family: "Handjet", system-ui, sans-serif; }
     #lostBox b { font-size: 34px; } #lostBox p { margin: 6px 0 16px; font-size: 19px; } #lostBox button { font: 600 24px "Handjet", system-ui, sans-serif; color: #241d14; background: #ffb35c; border: 0; border-radius: 0; padding: 9px 34px; cursor: pointer; }
     #lostBox.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%); } body.lobby #lostBox { display: none; } body.lost #btns, body.lost #btnSight, body.lost #hintLine, body.lost #joy, body.lost #trophyAlert, body.lost #aimRing, body.lost #gunMark { visibility: hidden; }
-    /* the story (src/comms.js, src/story.js): who is speaking and what, high on the screen */
-    #comms { position: fixed; left: 50%; top: calc(max(28px, 5vh) + max(30px, 6.5vh) + 8px); transform: translate(-50%, -6px); width: max-content; max-width: min(56vw, 620px); z-index: 7; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
+    /* the story (src/comms.js, src/story.js): who is speaking and what, a few words at a time, low in the middle: just above the little tank, or above the Trophy button when that is up (Gal 31.12.2026) */
+    body { --subs: calc(92px + env(safe-area-inset-bottom)); } body.alert { --subs: calc(122px + env(safe-area-inset-bottom)); } body.touch.alert:not(.sight) { --subs: calc(182px + env(safe-area-inset-bottom)); } body.sight:not(.alert) { --subs: calc(24px + env(safe-area-inset-bottom)); }
+    #comms { position: fixed; left: 50%; bottom: var(--subs); transform: translate(-50%, 6px); width: max-content; max-width: 52vw; z-index: 7; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
       display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 21px/1.15 "Handjet", system-ui, sans-serif; color: #fffaf0; text-align: center; }
     #comms.on { opacity: 1; transform: translate(-50%, 0); }
     #comms p { margin: 0; padding: 6px 16px 7px; background: rgba(30,26,20,.55); } #comms b { color: #7dff9a; margin-inline-end: 9px; } #comms.kod b { color: #ffb35c; }
@@ -314,7 +315,7 @@
     /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the other weapons */
     body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
     body.unarmed #hud [data-btn], body.unarmed #hud [data-btn] + br, body.noSpin #hud [data-btn="btnSpin"], body.noSpin #hud [data-btn="btnSpin"] + br, body.noSpin #btns #btnSpin { display: none !important; }
-    #hintLine { z-index: 5; } body.showAim #hintLine { bottom: auto; top: 26px; } /* clear of the hand */
+    #hintLine { z-index: 5; } body.saying:not(.showAim) #hintLine { bottom: calc(var(--subs) + 42px) !important; } /* above what is being said */ body.showAim #hintLine { bottom: auto; top: 26px; } /* clear of the hand */
     /* the dark is the shadow of a box that is itself clear: whatever the box lies over stays in the light */
     #introShade { position: fixed; pointer-events: none; opacity: 0; transition: opacity .5s; z-index: 3; }
     #introShade.soft { opacity: 1; z-index: 2; box-shadow: 0 0 0 200vmax rgba(20,16,10,.42); } /* under the gun sight, which stays bright */
@@ -414,9 +415,9 @@
     #lobby .main .sub { font-size: 3.6vh; margin: 4vh 0 4.5vh; }
     /* (Gal, later the same day) one vertical column, all buttons the same size, light see-through fill, text in the
        sights' green; only the main button "פעל" has a border */
-    #lobby .main button { width: 21vw; height: 12vh; padding: 0; font-size: 5vh; margin: 0;
+    #lobby .main button { width: 21vw; height: 12vh; padding: 0; font-size: 5vh; margin: 0 0 2vh; /* the same space between all of them (Gal 31.12.2026) */
       background: rgba(255,250,235,.16); color: #7dff9a; border: 1.5px solid transparent; }
-    #lobby .main button.primary { border-color: #7dff9a; margin-bottom: 2vh; }
+    #lobby .main button.primary { border-color: #7dff9a; }
     #lobby.fresh .played { display: none; }
     #lobby .ask { position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; background: rgba(11,9,6,.6); } #lobby.asking .ask { display: flex; }
     #lobby .ask > div { background: rgba(30,26,20,.94); padding: 22px 30px 24px; max-width: 80vw; text-align: center; } #lobby .ask b { font-size: 30px; font-weight: 600; } #lobby .ask p { margin: 6px 0 18px; font-size: 19px; }

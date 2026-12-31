@@ -191,7 +191,6 @@ const inDriveZone = (x, y) => { if (document.body.classList.contains("sight")) r
 const joyPlace = () => {
   const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
   document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the turret spin button sits beside the ring
-  document.body.style.setProperty("--btnsRight", `${Math.max(90, innerWidth * 0.13) - 55}px`); // the radio bar: mirror of the ring's gap to the left edge
   document.body.style.setProperty("--fireX", `${innerWidth * 0.763}px`); document.body.style.setProperty("--fireY", `${Math.min(h.y, innerHeight - 118)}px`); // the cannon button, under the right thumb; on a low screen a little higher, clear of the bottom row
 };
 const joyRest = () => { joyBase.classList.add("rest"); joyKnob.style.transform = "translate(-50%,-50%)"; };
