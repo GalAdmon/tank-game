@@ -34,8 +34,8 @@ const SPOTS = [
 const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
 const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
   { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח על הנגמ״ש. אש!" },
-  { kind: "soft", icon: "mg", btn: "btnMg", text: "מקלע על הרכב. החזק", keys: "מקלע על הרכב. החזק לחצן ימני" },
-  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "מרגמה על העמדה. החזק, כוון, שחרר", keys: "מרגמה על העמדה. החזק R, כוון, שחרר" },
+  { kind: "soft", icon: "mg", btn: "btnMg", text: "החזק", keys: "החזק לחצן ימני" },
+  { kind: "dugout", icon: "mortar", btn: "btnMortar", text: "החזק, כוון, שחרר", keys: "החזק R, כוון, שחרר" },
 ];
 // the first shell is taught in three steps (Gal 2026-12-27): into the gunner's view, the sight onto the target until its red
 // outline says a shot would hit, and only then the fire button
@@ -207,7 +207,7 @@ export class FiringRange {
       if (this.here || !this.led) {
         this.here = false; this._cue(null);
         this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + RAMP.park) + 1.6, FIRST_RAMP.z + RAMP.park));
-        if (!this.led) { this.led = true; G.learn?.say("עלה לעמדת ירי", 5, 2); }
+        if (!this.led) { this.led = true; G.story?.ramp(); }
       }
       return;
     }
@@ -215,7 +215,7 @@ export class FiringRange {
     const st = STAGES.find((s) => !this._out(s) && (!this._down(s) || !this.fired.has(s.btn))) || STAGES[STAGES.length - 1];
     if (this.stage && this.stage !== st && this.pause === undefined) { // this weapon is done: a moment to enjoy it, with nothing marked
       this.pause = PRAISE; this._cue(null); this._point(null); this.sayT = 0;
-      G.learn?.say("פגיעה", PRAISE, 2);
+      G.story?.weapon(st.btn); // קודקוד says what comes next
     }
     if (this.pause > 0) { this.pause -= dt; return; }
     this.pause = undefined;
