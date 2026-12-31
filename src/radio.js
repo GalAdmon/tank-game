@@ -3,6 +3,7 @@
 // The voice goes through a tank-radio chain: narrow band (300-3000 Hz, like a military headset),
 // a little crunch, a squelch click + short static at the start and end of every transmission.
 // The voice of קודקוד is recorded clean (src/assets/voice) and gets all its dirt here: __game.radio.play(url). __game.radio.demo() plays static only, to see the bar.
+import { spoken } from "./files.js";
 import blowUrl from "./assets/kod-blow.mp3?url"; // two short breaths into the microphone
 const N = 26; // bars
 const HISS = 0.06, SINK = 0.4; // how loud the hiss under the voice is, and how much of the voice is left when the signal sinks
@@ -80,15 +81,13 @@ export function initRadio(game) {
     else show(false);
   }
 
-  const cache = new Map();
   const api = {
     // play one recorded command through the radio. open: he starts a new transmission, so first he blows twice into the microphone,
     // as people do to hear that the net works (Gal 31.12.2026). Returns how long it all takes, in s
     async play(url, open = false) {
       const s = sound(); if (!s) return false;
       const ctx = s.ctx;
-      const load = async (u) => { if (!cache.has(u)) cache.set(u, await fetch(u).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))); return cache.get(u); };
-      const mine = ++turn, [buf, blow] = await Promise.all([load(url), open ? load(blowUrl) : null]); if (mine !== turn) return 0; // cut off while it was loading
+      const mine = ++turn, [buf, blow] = await Promise.all([spoken(url, ctx), open ? spoken(blowUrl, ctx) : null]); if (mine !== turn) return 0; // cut off while it was loading
       const lead = blow ? blow.duration : 0, sec = lead + buf.duration;
       const inp = chain(ctx, s._parts.master), t = ctx.currentTime + 0.05;
       squelch(ctx, inp, t, false);

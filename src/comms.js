@@ -2,12 +2,15 @@
 // without sound. A line that has waited too long is dropped: in a fight an old report is worse than none.
 // Nothing is ever asked of the player here (Gal 31.12.2026): he has no choice but to do what he is told, so there is no button.
 import { LINES } from "./lines.js";
+import { spoken } from "./files.js";
 
 const FILES = import.meta.glob("./assets/voice/*.mp3", { eager: true, query: "?url", import: "default" });
 const voice = (id) => FILES[`./assets/voice/${id}.mp3`];
+export const VOICES = Object.keys(LINES).map(voice).filter(Boolean); // in the order they are needed
 const STALE = 6;          // s a line may wait for its turn
 const OPEN = 10;          // s without קודקוד until his next line is a new transmission, with two breaths into the microphone first
 const URGENT = new Set(["kod_trophy", "kod_move", "kod_miss"]); // an order that cannot wait: no breaths
+const LATE = 4;           // s a line waits, written on the screen, for a recording that is still on its way
 const GAP = 0.35;         // s of quiet between two lines
 const TURN = 1.3;         // s between one voice and the other: they do not hear each other, and it must not sound like a conversation
 const reading = (t) => 1.3 + t.length * 0.062; // s a line stays up when nobody speaks it
@@ -28,19 +31,21 @@ export class Comms {
   clear() { this.queue.length = 0; this.now = null; this.gap = 0; this._stop(); this._hide(); }
   _hide() { this.el.classList.remove("on"); }
   _stop() { try { this.src?.stop(); } catch { /* it has ended by itself */ } this.src = null; this.game.radio?.stop?.(); }
-  _done() { const n = this.now; this.now = null; this.gap = GAP; this._hide(); if (n) n.then?.(); }
+  _done() { const n = this.now; this.now = null; this.gap = GAP; this._stop(); this._hide(); if (n) n.then?.(); }
   _show(id) {
     this.last = id.slice(0, 3); this.since = 0;
     const kod = id.startsWith("kod_"); this.el.classList.toggle("kod", kod); this.who.textContent = kod ? "קודקוד" : "קרני"; this.text.textContent = LINES[id]; this.el.classList.add("on");
     const n = this.now, url = voice(id), S = this.game.sound; n.left = reading(LINES[id]);
-    const length = (sec) => { if (sec > 0 && this.now === n) n.left = Math.max(n.left - n.up, sec + 0.4); }; n.up = 0;
-    if (kod) { if (url) this.game.radio?.play(url, this.away >= OPEN && !URGENT.has(id)).then(length); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
-    else if (url) this._clean(url, n).then(length); else S?.hint?.();
+    // the clock of the line starts with the voice, not before it: on a slow connection it used to run out first, and the line stayed silent
+    const length = (sec) => { if (this.now !== n || n.turn !== turn) return; n.late = 0; if (sec > 0) n.left = Math.max(n.left, sec + 0.4); }; n.up = 0; const turn = n.turn = (n.turn || 0) + 1, lost = () => length(0);
+    n.late = url && S?.ready ? LATE : 0;
+    if (kod) { if (url) this.game.radio?.play(url, this.away >= OPEN && !URGENT.has(id)).then(length, lost); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
+    else if (url) this._clean(url, n).then(length, lost); else S?.hint?.();
   }
   // she is inside the tank: straight to the ear, nothing done to the voice
   async _clean(url, n) {
     const S = this.game.sound, ctx = S?.ready && S.ctx; if (!ctx || !S._parts) return 0;
-    const b = ((this.bufs ||= {})[url] ||= await fetch(url).then((r) => r.arrayBuffer()).then((a) => ctx.decodeAudioData(a))); if (this.now !== n) return 0;
+    const b = await spoken(url, ctx); if (this.now !== n) return 0;
     const s = this.src = ctx.createBufferSource(); s.buffer = b; s.connect(S._parts.master); s.start(); return b.duration;
   }
   update(dt) {
@@ -48,6 +53,6 @@ export class Comms {
     for (const q of this.queue) q.age += dt; this.queue = this.queue.filter((q) => q.keep || q.then || q.age < STALE);
     const n = this.now; this.away = n?.id.startsWith("kod_") ? 0 : this.away + dt;
     if (!n) { this.gap -= dt; this.since += dt; const q = this.queue[0]; if (this.gap > 0 || !q || (!q.now && this.last && this.last !== q.id.slice(0, 3) && this.since < TURN)) return; this.now = this.queue.shift(); this._show(this.now.id); return; }
-    n.left -= dt; n.up += dt; if (n.left <= 0) this._done();
+    if (n.late > 0) { n.late -= dt; return; } n.left -= dt; n.up += dt; if (n.left <= 0) this._done();
   }
 }

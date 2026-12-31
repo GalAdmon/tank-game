@@ -17,6 +17,7 @@ import { Weapons, START } from "./weapons.js";
 import { tankShadows, castSimply, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound, SOUND_FILES } from "./sound.js";
 import { fetchAhead } from "./files.js";
+import { VOICES } from "./comms.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
@@ -698,7 +699,7 @@ G.practice = (kind) => {
 };
 initSound(window.__game);
 // the sounds are fetched once everything that is seen is here, so they are ready for the first touch or soon after
-Promise.allSettled([range.ready, soldiers.ready, supply.ready, thief.ready, site.ready]).then(() => fetchAhead(SOUND_FILES));
+Promise.allSettled([range.ready, soldiers.ready, supply.ready, thief.ready, site.ready]).then(() => { fetchAhead(SOUND_FILES); fetchAhead(VOICES); }); // side by side: the first line is spoken as soon as the game starts
 initRadio(window.__game);
 initHaptics(window.__game);
 window.__game.canvas = canvas;
