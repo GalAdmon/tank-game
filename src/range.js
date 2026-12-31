@@ -165,7 +165,7 @@ export class FiringRange {
   }
   bump(state) {
     if (this.gone) return 0;
-    this.dug.bump(state); this.drum.bump(state, this.breakables); let lose = this.breakables.bump(state);
+    this.drum.bump(state, this.breakables); let lose = Math.max(this.dug.bump(state), this.breakables.bump(state));
     for (const h of this.hulks) lose = Math.max(lose, h.bump(state));
     return lose;
   }
