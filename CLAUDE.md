@@ -24,7 +24,7 @@ Set by Gal (27.12.2026): the game explained too much in words. For every line sh
 1. **First ask if it is needed at all.** No line for what the player can already see on the screen or on a button.
 2. What must be said is a short report or order, about 2 to 5 words, in IDF radio and armour language: "היתקלות! חוליית נ״ט", "נוע לסימון", "נותק מגע".
 3. **Every instruction to the player is in the imperative, singular** (imperative set by Gal, 29.12.2026): "נוע לסימון", "פרוס עשן", "אל תעצור". Not the infinitive ("לנוע"), not the plural ("סעו"), not a bare noun ("מכת צריח"). Reports ("זחל נפגע") and names of controls stay as they are.
-4. Use terms most players know. No radio code words that need a dictionary. An unarmoured vehicle is "גלגלים" (Gal, 31.12.2026).
+4. Use terms most players know. Radio code words are fine, the players are Israelis who served, but never a whole line made only of them (Gal, 31.12.2026). An unarmoured vehicle is "גלגלים" (Gal, 31.12.2026).
 
 ## The way of the story
 
