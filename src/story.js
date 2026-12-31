@@ -31,7 +31,7 @@ export class Story {
     const el = this.card = document.createElement("div"); el.id = "storyCard"; el.dir = "rtl"; el.innerHTML = "<p></p><b></b>"; document.body.appendChild(el);
     game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._point(null); });
   }
-  _zero() { this.hold = false; this.rock = null; this.warned = this.met = this.told = false; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = false; this.missed = 0; this.shot = null; this.locked = false; }
+  _zero() { this.hold = false; this.rock = null; this.warned = this.met = this.told = false; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = this.found = false; this.first = 0; this.missed = 0; this.shot = null; this.locked = false; }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -70,7 +70,7 @@ export class Story {
   takes(text) {
     if (!this.on && this.stage <= LAST) return undefined;
     const id = REPORT[text];
-    if (id) { if (id === "kar_track" && this.rock && !this.rock.live) return null; if (this.comms.queue.length < 2) this.comms.say(id); return null; }
+    if (id) { if (id === "kar_track" && this.rock && !this.rock.live) return null; if (id === "kar_found") { if (this.found) return null; this.found = true; } if (this.comms.queue.length < 2) this.comms.say(id); return null; }
     if (!this.on) return undefined;
     return QUIET.has(text) || text.startsWith("מארב נהדף") ? null : INSTEAD[text];
   }
@@ -112,13 +112,13 @@ export class Story {
   }
   // ---------- 2. the ambush
   _watchFight(dt, st) {
-    const G = this.game, C = this.comms, T = G.trophy; if (!G.ambush.fighting) { this.locked = this.launched = false; this.stand = 0; return; }
+    const G = this.game, C = this.comms, T = G.trophy; if (!G.ambush.fighting) { this.locked = this.launched = false; this.stand = this.first = 0; return; }
     const lock = T.lock;
     if (lock && !this.locked) { this.locked = true; this.side = this.clock; C.say("kod_trophy", { now: true }); }
     else if (lock && this.clock - this.side > 9) { // from which side the next ones come
       const a = wrap(Math.atan2(lock.p.x - st.pos.x, lock.p.z - st.pos.z) - G.view.yaw), b = Math.abs(a); if (b > 0.6) { this.side = this.clock; if (C.queue.length < 2) C.say(b > 2.3 ? "kar_behind" : a > 0 ? "kar_left" : "kar_right"); }
     }
-    if (!this.launched && G.squad.rockets.length) { const n = G.squad.rockets.length; this.first = (this.first || 0) + dt; if (n > 1 || this.first > 0.5) { this.launched = true; this.first = 0; if (n === 2) C.say("kar_launch"); } } // the two leave a moment apart
+    if (!this.launched && (this.first += dt) > 2.5) { this.launched = true; if (!this.found) C.say("kar_found"); } // not spotted beforehand: how many they are, once it has begun
     this.stand = Math.abs(st.speed) < 1 && !G.site.stuck ? this.stand + dt : 0;
     if (this.stand > STAND && this.scolded < 2) { this.scolded++; this.stand = -20; C.say("kod_move"); }
   }

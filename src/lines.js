@@ -24,7 +24,6 @@ export const LINES = {
   kar_cleared: "המטען טרי. הונח היום.",
   // 2. the ambush
   kod_trophy: "מעיל רוח, הפעלה!",
-  kar_launch: "שיגור. שתי רקטות.",
   kar_found: "חוליות נ״ט. לפחות שלוש.",
   kar_eye: "זה היה התצפיתן שלהם.",
   kar_left: "אויב משמאל.",
