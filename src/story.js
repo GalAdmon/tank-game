@@ -1,8 +1,8 @@
 // The story, stages 1 to 3 (Gal approved building them 31.12.2026; the rest waits for Gal's word):
 //   1 practice: only קודקוד, who wins the player's trust        2 the road: קרני finds the side charge, then the ambush
 //   3 the ammunition: the pickup comes for it, and for the first time the two voices do not agree
-// Then a card, "to be continued", and the game goes on as before (campaign.js).
-// This file decides who says what and when (the words are in lines.js, the speaking in comms.js), cuts from stage to stage,
+// Then the game goes on as before (campaign.js).
+// This file decides who says what and when (the words are in lines.js, the speaking in comms.js), leads from stage to stage,
 // remembers how far the player has come, and counts what the player chooses. The count is never shown.
 import { Comms } from "./comms.js";
 import { above } from "./pointer.js";
@@ -10,17 +10,19 @@ import { FULL } from "./weapons.js";
 
 const KEY = "tankStory";
 export const TITLES = [null, "אימון", "הדרך לחי״ר", "תחמושת"], LAST = TITLES.length - 1; // the stages there are so far
-const WARN = 170;                 // m from the side charge when קרני speaks up: time to hear her out, stop and shoot
-const CARD = 2.2, SHUT = 0.7, OPEN = 1.4; // s: a card is up, the picture goes dark, and comes back
+const WARN = 150;                 // m from the side charge when קרני speaks up: time to hear her out, stop and shoot
+const ROAD = 110;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
+const CALM = 5;                   // s between that and her first warning, at least
+const BLACK = 0.7, OPEN = 1.4;    // s: the picture is dark, and comes back
 const STAND = 5;                  // s the tank stands still in the fight before קודקוד has something to say
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // what the rest of the game would write on the screen, and who says it now. null: nobody, the voices have it covered
 const REPORT = { // from the tank itself: קרני, from the moment she is there
-  "זחל נפגע. בתיקון": "kar_track", "מנוע נפגע": "kar_engine", "צידוד נפגע": "kar_turret", "תותח נפגע. טעינה איטית": "kar_gun", "שריפה בטנק! בכיבוי": "kar_fire", "נפגעים בצוות": "kar_crew", "נזק כבד! פרוס עשן": "kar_heavy",
-  "זיהוי! חוליות נ״ט": "kar_found", "תצפיתן חוסל": "kar_eye", "אויב מאחור! הפנה חזית לאויב": "kar_behind", "פצמ״ר! אל תעצור": "kar_mortar", "האויב נסוג": "kar_leave",
+  "זחל נפגע. בתיקון": "kar_track", "מנוע נפגע": "kar_engine", "צידוד נפגע": "kar_turret", "תותח נפגע. טעינה איטית": "kar_gun", "נזק כבד! פרוס עשן": "kar_heavy",
+  "זיהוי! חוליות נ״ט": "kar_found", "אויב מאחור! הפנה חזית לאויב": "kar_behind", "פצמ״ר! אל תעצור": "kar_mortar", "האויב נסוג": "kar_leave",
 };
-const QUIET = new Set(["היתקלות! נ״ט", "נותק מגע", "גלגלים בדרך לתחמושת. עצור אותם!", "גלגלים נמלטו", "גלגלים הושמדו", "גלגלים הושמדו. התחמושת אבדה", "פגיעה"]);
+const QUIET = new Set(["היתקלות! נ״ט", "נותק מגע", "תצפיתן חוסל", "שריפה בטנק! בכיבוי", "נפגעים בצוות", "גלגלים בדרך לתחמושת. עצור אותם!", "גלגלים נמלטו", "גלגלים הושמדו", "גלגלים הושמדו. התחמושת אבדה", "פגיעה"]);
 const INSTEAD = { "אויב בגזרה. נוע לנקודה ב׳": "נוע לסימון", "פרוס עשן. אל תעצור": "אל תעצור" };
 
 export class Story {
@@ -28,10 +30,10 @@ export class Story {
   constructor(game, { fresh }) {
     this.game = game; this.fresh = fresh; this.comms = game.comms = new Comms(game); this.stage = 0; this.on = false; this.times = []; this.cutting = null; this._zero();
     try { this.kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { this.kept = {}; } this.kept.choices ||= {};
-    const el = this.card = document.createElement("div"); el.id = "storyCard"; el.dir = "rtl"; el.innerHTML = "<p></p><b></b>"; document.body.appendChild(el);
+    const el = this.black = document.createElement("div"); el.id = "storyBlack"; document.body.appendChild(el);
     game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._point(null); });
   }
-  _zero() { this.hold = false; this.rock = null; this.warned = this.met = this.told = false; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = this.found = false; this.first = 0; this.missed = 0; this.shot = null; this.locked = false; }
+  _zero() { this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = this.found = false; this.first = 0; this.missed = 0; this.shot = null; this.locked = false; }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -42,25 +44,27 @@ export class Story {
 
   // ---------- from stage to stage
   // everything off: a practice scenario, or a new start
-  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this._point(null); this._zero(); if (!this.cutting?.during) { this.cutting = null; this.card.className = ""; } }
+  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this._point(null); this._zero(); this.cutting = null; this.black.className = ""; }
   get dark() { return !!this.cutting && !this.cutting.opening; } // nobody drives while there is nothing to see
-  begin(n, now = false) {
-    this._cut(`שלב ${n}`, TITLES[n], () => {
-      if (n > 1) this.fresh(); this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n;
-      const G = this.game, W = G.weapons;
-      if (n === 1) this.hold = true;
-      if (n === 2) { G.supply.sent ||= 1; /* the desert beside the road has its spiders (wilds.js) */ W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0); }
-    }, () => { if (n === 1 && this.on) this.comms.say("kod_call", { ask: true, then: () => { this.hold = false; if (!this.game.intro.armed) this.comms.say("kod_turret"); } }); if (n === 3) this._ammo(); }, now);
-  }
-  _cut(small, big, during, after, now) {
-    const el = this.card, [p, b] = el.children; p.textContent = small; b.textContent = big; this.comms.clear(); this.times.length = 0; this.game.learn?.clear();
-    el.className = now ? "on now card" : "on"; this.cutting = { t: now ? SHUT : 0, during, after }; if (now) this._cutting(0);
+  // straight into a stage, from the menu. A moment of black, while the tank and the ground are put in place. While playing, one
+  // stage runs into the next without any of it, and without a title (Gal 31.12.2026)
+  begin(n) {
+    this.comms.clear(); this.times.length = 0; this.game.learn?.clear(); if (n > 1) this.fresh(); // (clears the story too, so it comes first)
+    this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n;
+    if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
+    if (n === 2) this._road(BLACK + 2.5); if (n === 3) this.cutting.after = () => this._ammo();
   }
   _cutting(dt) {
     const c = this.cutting; if (!c) return; c.t += dt;
-    if (c.during && c.t >= SHUT) { const f = c.during; this.card.className = "on now card"; f(); c.during = null; }
-    if (!c.opening && c.t > SHUT + CARD) { c.opening = true; this.card.className = "open"; c.after?.(); }
-    if (c.t > SHUT + CARD + OPEN) { this.cutting = null; this.card.className = ""; }
+    if (!c.opening && c.t > BLACK) { c.opening = true; this.black.className = "open"; c.after?.(); }
+    if (c.t > BLACK + OPEN) { this.cutting = null; this.black.className = ""; }
+  }
+  // 2. on the way. hello: s until קרני introduces herself
+  _road(hello) {
+    const G = this.game, W = G.weapons; G.training = false;
+    G.supply.sent ||= 1; // the desert beside the road has its spiders (wilds.js)
+    W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0, ROAD);
+    this._later(hello, () => this.comms.say("kar_hello", { keep: true, then: () => { this.met = this.clock; } }));
   }
   _later(s, f) { this.times.push({ s, f }); }
   _point(at) { if (at || this.pointing) this.game.pointer?.aim(at); this.pointing = !!at; }
@@ -75,9 +79,9 @@ export class Story {
     return QUIET.has(text) || text.startsWith("מארב נהדף") ? null : INSTEAD[text];
   }
   aimed() { if (this.on && this.stage === 1) this.comms.say("kod_range"); }
-  ramp() { if (this.on && this.stage === 1) { if (this.comms.now?.ask) this.comms.clear(); this.hold = false; this.comms.say("kod_ramp"); } }
+  ramp() { if (this.on && this.stage === 1) { this.comms.say("kod_ramp"); } }
   weapon(btn) { if (this.on && this.stage === 1) this.comms.say(btn === "btnMg" ? "kod_mg" : "kod_mortar", { now: true }); }
-  ranged() { if (!this.on || this.stage !== 1) return false; this._later(1.6, () => this.comms.say("kod_go", { ask: true, now: true, then: () => this.begin(2) })); return true; }
+  ranged() { if (!this.on || this.stage !== 1) return false; this._later(1.6, () => { this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true; }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
     this._point(null); this._later(3.5, () => this.comms.say("kod_alive", { keep: true, then: () => this._later(2, () => { this._reach(3); this._ammo(); }) })); return true;
@@ -91,10 +95,10 @@ export class Story {
     if (this.truck === "wait" && T.alive && T.seen) { this.truck = "come"; say("kar_truck"); say("kar_unarmed"); say("kod_stop"); }
     if (this.truck === "come" && (T.mode === "flee" || T.mode === "none")) { this.truck = "fled"; this.choose("truck3", true); say("kod_fled"); }
     if (T.mode === "wreck" && this.truck && this.truck !== "dead") { this.truck = "dead"; this.choose("truck3", false); C.clear(); say("kar_killed"); say("kod_killed"); }
-    if (this.full && !C.busy && !this.times.length && (this.truck !== "come")) { this.full = false; this._later(1.5, () => C.say("kod_next", { ask: true, then: () => this._end() })); }
+    if (this.full && !C.busy && !this.times.length && (this.truck !== "come")) { this.full = false; this._later(1.5, () => C.say("kod_next", { then: () => this._end() })); }
   }
   _end() {
-    this._cut("המשך יבוא", "שלב 4", () => { this._reach(LAST + 1); this.on = false; const G = this.game; G.campaign.stage = "teams"; G.campaign.teams = 0; G.squad.next(); }, null, false);
+    this._reach(LAST + 1); this.on = false; const G = this.game; G.campaign.stage = "teams"; G.campaign.teams = 0; G.squad.next();
   }
 
   // ---------- 2. the side charge
@@ -103,12 +107,12 @@ export class Story {
     if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._point(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._point(null); C.clear(); C.say(d < 10 && this.game.hull.parts.track ? "kar_track" : "kar_cleared", { keep: true }); return;
+      this.told = true; this._point(null); if (d < 10 && this.game.hull.parts.track) C.say("kar_track", { keep: true }); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._point(null); return; } // driven past it
-    if (this.warned || d > WARN || A.phase !== "set") return; this.warned = true;
+    if (this.warned || d > WARN || A.phase !== "set" || (d > 90 && !(this.clock - this.met > CALM))) return; this.warned = true;
     const mark = () => { if (r.live && !this.told) this._point(above(r.x, r.y + 1.1, r.z)); };
-    if (!this.met) { this.met = true; C.say("kar_charge", { keep: true, then: mark }); } else mark(); C.say("kar_rock", { keep: true });
+    mark(); C.say("kar_charge", { keep: true });
   }
   // ---------- 2. the ambush
   _watchFight(dt, st) {

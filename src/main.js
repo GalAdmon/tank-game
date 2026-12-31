@@ -442,7 +442,7 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const still = hull.lost || G.story?.dark; // nobody drives in the dark between two stages
+  const still = hull.lost || G.story?.dark; // nobody drives in the dark, while a stage is being set up
   const throttle = still ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
   const drive = hull.drive, steer = still ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
@@ -675,10 +675,10 @@ G.train = () => {
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
-  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1, true);
+  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1);
 };
 // "פעל": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
-const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n, true); begun = true; };
+const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n); begun = true; };
 G.enter = () => { if (!begun || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
 G.playStage = stages;
 // Practice (Settings): straight into one situation, out in the open
