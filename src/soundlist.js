@@ -110,6 +110,9 @@ export const SOUNDS = [
   { group: "תפריט וקשר", list: [
     { id: "songDemo", name: "מוזיקת מסך הבית", what: "השיר של גל, כאילו הוא מתנגן ברדיו ישן. מתנגן בלולאה עד שלוחצים על פעל", fresh: true, play: (s) => s.songDemo() },
     { id: "menu", name: "לחיצה בתפריט", what: "כל כפתור בתפריט", fresh: true, play: (s) => s.menu() },
+    { id: "reward", name: "ציוד חדש", what: "השחקן מקבל כלי חדש: מצלמה טרמית, מכת צריח או מסך עשן", fresh: true, play: (s) => s.reward() },
+    { id: "rewardGo", name: "הציוד עף למקום", what: "הכלי החדש טס אל הכפתור שלו", fresh: true, play: (s) => s.rewardGo() },
+    { id: "rewardSet", name: "הציוד במקום", what: "הכפתור החדש ננעל במקומו ונדלק", fresh: true, play: (s) => s.rewardSet() },
     { id: "hint", name: "רמז חדש", what: "שורת הסבר מופיעה במשחק", fresh: true, play: (s) => s.hint() },
     { id: "radio", name: "קשר", what: "הרעש והפצפוצים מאחורי הקול של קודקוד", secs: 2.4, play: (s, at, game) => game.radio?.demo(1.8) },
   ] },

@@ -37,6 +37,8 @@ import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
+import { Kit } from "./kit.js";
+import { Reward } from "./reward.js";
 import { Intro } from "./intro.js";
 import { Pointer } from "./pointer.js";
 import { SpinLesson } from "./spinlesson.js";
@@ -265,7 +267,7 @@ const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementB
 let mouseMg = false, touchMg = false;
 // pressed with nothing ready to fire: a dry click (a held key repeats itself: only the first press counts)
 const fireGun = (again) => { if (!intro.armed || (!again && slew.wait())) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
-const fireSmoke = (again) => { if (!intro.armed) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
+const fireSmoke = (again) => { if (!intro.armed || !G.kit.has("smoke")) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
   if (e.code === "Space") fireGun(e.repeat);
   if (!sight.want) { // in the gunner's view only the cannon and the machine gun work, like the buttons there
@@ -390,6 +392,7 @@ const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets
 weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
+const kit = (G.kit = new Kit(G)), reward = (G.reward = new Reward(G)); // what the tank has been given so far, and how it is given
 let spiders = false; G.holdEnemies = () => !spiders; // by themselves the spiders come only in their practice scenarios; in the story wilds.js brings them, away from its way
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
@@ -583,10 +586,9 @@ scene.onBeforeRenderObservable.add(() => {
   hull.update(dt); jam.update(dt, lobby); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
-  // the turret spin comes with the other weapons, on leaving the compound: Gal gave it a fixed place on the screen (2026-12-27)
-  if (!spin.unlocked && (G.unlockAll || intro.armed)) spin.unlocked = true;
+  kit.update();
   spinLesson.update(dt);
-  G.story?.update(dt); intro.update(dt, state, view);
+  G.story?.update(dt); reward.update(dt); intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
@@ -603,7 +605,7 @@ scene.onBeforeRenderObservable.add(() => {
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
-    view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
+    smoke: kit.has("smoke"), view: toScreen(want), gun: toScreen(hit), weapons: w, mortar, trophy, spin,
     threat: trophy.threat === null ? null : wrapAngle(view.yaw - trophy.threat), slowed: turretSpeed < TURRET_SPEED * 0.95,
     inside: sight.inside, hull, range: want && !want.far ? Math.round(Vector3.Distance(want, tank.root.position)) : 0,
     hullRel: wrapAngle(view.yaw - state.heading), turretRel: wrapAngle(view.yaw - state.heading - state.turretYaw),
@@ -660,13 +662,13 @@ const newRange = () => { // set up afresh, every target standing
 const newGame = () => { wipe(); learn.clear(); campaign.reset(); spiders = drilled = false; begun = true; };
 // out of the range, everything cleared away: where the story's later stages begin (story.js)
 const fresh = () => {
-  newGame(); G.training = false; if (G.everything) G.unlockAll = true;
+  newGame(); G.training = false; G.unlockAll = G.everything; // (a practice scenario has everything)
   intro.skip(); drilled = true; range.end(); drilled = false; // the range stands there, but teaches nothing
   park(CHECKPOINT);
 };
 const story = (G.story = new Story(G, { fresh }));
 // past the end of the story so far: ammunition, an ambush, and on it goes (campaign.js)
-const mission = () => { fresh(); story.stage = story.saved; supply.first("תחמושת בשטח. נוע לסימון", true); };
+const mission = () => { fresh(); story.stage = story.saved; kit.from(story.saved); supply.first("תחמושת בשטח. נוע לסימון", true); };
 // the practice from its first step: aiming, driving, the range
 G.train = () => {
   if (begun) { // the compound and the range may be wrecked, or gone in the dust
@@ -674,7 +676,7 @@ G.train = () => {
     camp.dispose(); restoreBerms(); weapons.targets.splice(weapons.targets.indexOf(camp), 1);
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
-  newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
+  newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = false;
   unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1);
 };
 // "המשך": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
@@ -685,9 +687,9 @@ G.restart = () => { story.forget(); G.train(); begun = true; }; // "התחל", a
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal
-  G.unlockAll = true; intro.skip(); drilled = kind !== "range"; campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
+  G.unlockAll = kind !== "range"; if (kind === "range") kit.from(1); intro.skip(); drilled = kind !== "range"; campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
-  if (kind === "range") { newRange(); story.on = true; story.stage = 1; }
+  if (kind === "range") { newRange(); story.on = true; story.stage = 1; reward.ready("thermal"); }
   park(kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3]);
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand

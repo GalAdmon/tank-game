@@ -131,7 +131,7 @@ export class GunSight {
   }
 
   // the thermal sight, only in here. Turning it off stays in the gunner's view
-  toggleThermal() { if (!this.on) return; this._thermal(!this.thermal); this.blip = 0.7; this.game.sound?.menu?.(); }
+  toggleThermal() { if (!this.on || !this.game.kit.has("thermal")) return; this.show = false; this.heatButton.classList.remove("fresh"); this._thermal(!this.thermal); this.blip = 0.7; this.game.sound?.menu?.(); }
   _thermal(on) { this.thermal = on; this.heatButton.classList.toggle("on", on); }
 
   // away: something is going on that has to be seen from outside. The view steps out and comes back by itself afterwards
@@ -145,7 +145,7 @@ export class GunSight {
     this.blip *= Math.exp(-dt * 9); if (this.blip < 0.01) this.blip = 0;
     const w = this.game.weapons, fired = this.charging && !w.charge; this.charging = !!w.charge;
     this.flash = fired ? 0.26 : this.flash * Math.exp(-dt * 7);      // the shot blinds the camera for a blink
-    if (want !== this.want) { this.want = want; document.body.classList.toggle("sight", want); }
+    if (want !== this.want) { this.want = want; document.body.classList.toggle("sight", want); if (want && this.show) this.heatButton.classList.add("fresh"); } // show: it has just been given, and not yet tried
     this.heat.update(dt, this.thermal && this.level > 0);
     if (this.shown) this._fine();
     this._show(this.level > 0 || (this.warm = (this.warm || 0) + 1) < 8); this._hide(this.k >= GONE);

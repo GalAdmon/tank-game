@@ -11,7 +11,7 @@ const HINTS = { // event -> [text, seconds, how urgent]
   grab: [(g) => (g.spin?.unlocked ? "נתפסנו! הפעל מכת צריח" : "נתפסנו! צודד צריח"), 4, 4], // the button only comes with the brood
   retreat: ["נגח במלוא המהירות", 3.5, 1],
   brood: ["עכבישונים! רסס או דרוס", 4, 3],
-  riders: ["אויב על הטנק! הפעל מכת צריח", 4, 4],
+  riders: [(g) => (g.spin?.unlocked ? "אויב על הטנק! הפעל מכת צריח" : "אויב על הטנק! צודד צריח"), 4, 4],
 };
 
 export class Learn {
@@ -27,7 +27,7 @@ export class Learn {
   knows(e) { this.seen.add(e); this._save(); } // learned some other way: no need to say it
   has(e) { return this.seen.has(e); }
   on(e) {
-    if ((e === "brood" || e === "riders") && this.game.spinLesson?.done === false) return; // the turret spin's own lesson speaks first (spinlesson.js)
+    if ((e === "brood" || e === "riders") && this.game.spin.unlocked && this.game.spinLesson?.done === false) return; // the turret spin's own lesson speaks first (spinlesson.js)
     if (!HINTS[e] || this.seen.has(e) || this.queue.some((q) => q.e === e) || document.body.classList.contains("lobby")) return;
     this.queue.push({ e, age: 0 });
   }

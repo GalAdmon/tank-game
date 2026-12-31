@@ -57,6 +57,9 @@ import clangRecUrl from "./assets/pole-clang.mp3?url";
 import quakeRecUrl from "./assets/sand-quake.mp3?url";
 import lobbySongUrl from "./assets/lobby-song.mp3?url"; // Gal's song, through audio-tools/radio-song.sh. A file of its own, so the game itself loads no slower
 import menuRecUrl from "./assets/menu-click.mp3?url";
+import rewardUrl from "./assets/reward.mp3?url"; // a new tool is given (reward.js): it turns in, lands and is named
+import rewardGoUrl from "./assets/reward-go.mp3?url";
+import rewardSetUrl from "./assets/reward-set.mp3?url";
 import ammoBoxUrl from "./assets/ammo-box.mp3?url"; // a full steel ammunition box set down
 import ammoRattleUrl from "./assets/ammo-rattle.mp3?url"; // rounds rattling in their box
 // The ammunition thief's pickup (25.12): Freesound recordings, all CC0, trimmed. The first two are a real Hilux
@@ -76,7 +79,7 @@ import spiderRecUrl from "./assets/spider-attack.mp3?url"; // Gal's Pixabay spid
 import { sound } from "./files.js";
 
 // in the order they are likely to be needed
-export const SOUND_FILES = [startRecUrl, engineRecUrl, tracksRecUrl, cannonRecUrl, turretRecUrl, mgRecUrl, reloadRecUrl, bendRecUrl, sandRecUrl, metalRecUrl, chainRecUrl, spiderDeathUrl, spiderHurtUrl, spiderBiteUrl, ramRecUrl, thumpRecUrl, mortar1Url, mortar2Url, mortar3Url, mortar4Url, boomRecUrl, latchRecUrl, launcherRecUrl, swingRecUrl, punchRecUrl, spinRecUrl, whirrRecUrl, lockRecUrl, pierceRecUrl, ringRecUrl, carHitUrl, scrapRecUrl, glassRecUrl, ricFarUrl, ricNearUrl, hoodRecUrl, netRecUrl, cardHitUrl, cardTearUrl, windupRecUrl, dryRecUrl, rackRecUrl, breechRecUrl, sizzleRecUrl, boltRecUrl, blastRecUrl, fallRecUrl, burnRecUrl, woodRecUrl, canvasRecUrl, clangRecUrl, quakeRecUrl, menuRecUrl, ammoBoxUrl, ammoRattleUrl, pickupEngineUrl, pickupRoadUrl, rpgShotUrl, rpgRushUrl, sniperShotUrl, sideChargeUrl, wallFallUrl, tankLostUrl, pickupEscapeUrl, pickupSkidUrl, fuelBlastUrl, spiderRecUrl];
+export const SOUND_FILES = [startRecUrl, engineRecUrl, tracksRecUrl, cannonRecUrl, turretRecUrl, mgRecUrl, reloadRecUrl, bendRecUrl, sandRecUrl, metalRecUrl, chainRecUrl, spiderDeathUrl, spiderHurtUrl, spiderBiteUrl, ramRecUrl, thumpRecUrl, mortar1Url, mortar2Url, mortar3Url, mortar4Url, boomRecUrl, latchRecUrl, launcherRecUrl, swingRecUrl, punchRecUrl, spinRecUrl, whirrRecUrl, lockRecUrl, pierceRecUrl, ringRecUrl, carHitUrl, scrapRecUrl, glassRecUrl, ricFarUrl, ricNearUrl, hoodRecUrl, netRecUrl, cardHitUrl, cardTearUrl, windupRecUrl, dryRecUrl, rackRecUrl, breechRecUrl, sizzleRecUrl, boltRecUrl, blastRecUrl, fallRecUrl, burnRecUrl, woodRecUrl, canvasRecUrl, clangRecUrl, quakeRecUrl, menuRecUrl, rewardUrl, rewardGoUrl, rewardSetUrl, ammoBoxUrl, ammoRattleUrl, pickupEngineUrl, pickupRoadUrl, rpgShotUrl, rpgRushUrl, sniperShotUrl, sideChargeUrl, wallFallUrl, tankLostUrl, pickupEscapeUrl, pickupSkidUrl, fuelBlastUrl, spiderRecUrl];
 // Tank sound, made live in code (Web Audio) so every sound follows what the tank is doing.
 //
 // Real-world numbers it leans on:
@@ -352,7 +355,7 @@ export function initSound(game) {
     [mortar1Url, mortar2Url, mortar3Url, mortar4Url].forEach((url, i) => oneShot(url, "mortarRec" + i));
     oneShot(ramRecUrl, "ramRec"); oneShot(thumpRecUrl, "thumpRec"); oneShot(boomRecUrl, "boomRec"); oneShot(latchRecUrl, "latchRec"); oneShot(launcherRecUrl, "launcherRec"); oneShot(swingRecUrl, "swingRec"); oneShot(punchRecUrl, "punchRec"); oneShot(spinRecUrl, "spinRec"); oneShot(whirrRecUrl, "whirrRec"); oneShot(lockRecUrl, "lockRec");
     for (const [url, key] of [[windupRecUrl, "windupRec"], [dryRecUrl, "dryRec"], [rackRecUrl, "rackRec"], [breechRecUrl, "breechRec"], [sizzleRecUrl, "sizzleRec"], [boltRecUrl, "boltRec"], [fallRecUrl, "fallRec"], [blastRecUrl, "blastRec"],
-      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"], [sniperShotUrl, "sniperRec"], [sideChargeUrl, "sideChargeRec"], [wallFallUrl, "wallFallRec"], [tankLostUrl, "tankLostRec"]]) oneShot(url, key);
+      [burnRecUrl, "burnRec"], [woodRecUrl, "woodRec"], [canvasRecUrl, "canvasRec"], [clangRecUrl, "clangRec"], [quakeRecUrl, "quakeRec"], [menuRecUrl, "menuRec"], [rewardUrl, "rewardRec"], [rewardGoUrl, "rewardGoRec"], [rewardSetUrl, "rewardSetRec"], [ammoBoxUrl, "ammoBox"], [ammoRattleUrl, "ammoRattle"], [pickupEscapeUrl, "pickupEscape"], [pickupSkidUrl, "pickupSkid"], [fuelBlastUrl, "fuelBlast"], [rpgShotUrl, "rpgShot"], [rpgRushUrl, "rpgRush"], [sniperShotUrl, "sniperRec"], [sideChargeUrl, "sideChargeRec"], [wallFallUrl, "wallFallRec"], [tankLostUrl, "tankLostRec"]]) oneShot(url, key);
     sound(startRecUrl).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.startRec = buf)).catch(() => {});
     // the real cannon shot recording (one-shot, not a loop)
     sound(cannonRecUrl).then((b) => ctx.decodeAudioData(b)).then((buf) => (S.cannonRec = buf)).catch(() => {});
@@ -782,6 +785,9 @@ export function initSound(game) {
   api.heave = (p, v = 1) => { if (!S?.quakeRec) return; const f = far(p, 50); play(S.quakeRec, { at: f.at, dest: S.weapons, gain: 0.8 * v * f.k, rate: v < 1 ? 1.35 : 1, send: 0.1 }); }; // the ground giving way as something big comes up
   api.cough = () => { if (!S) return; const t = ctx.currentTime; for (const [d, g] of [[0, 0.3], [0.13, 0.2]]) play(S.popBuf, { at: t + d, gain: g, rate: rnd(0.55, 0.65), lowpass: 500, pan: 0.25 }); }; // the exhaust, as the tank stops
   api.menu = () => { if (S?.menuRec) play(S.menuRec, { dest: S.master, gain: 0.45 }); };
+  api.reward = () => { if (S?.rewardRec) play(S.rewardRec, { dest: S.master, gain: 0.6 }); };
+  api.rewardGo = () => { if (S?.rewardGoRec) play(S.rewardGoRec, { dest: S.master, gain: 0.3 }); };
+  api.rewardSet = () => { if (S?.rewardSetRec) play(S.rewardSetRec, { dest: S.master, gain: 0.5 }); };
   api.hint = () => { // a hint comes up: the click and breath of a radio opening, like the crew talking to you
     if (!S) return;
     S.squelch ||= buffer(ctx, 0.12, (d) => { let lp = 0; for (let i = 0; i < d.length; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.3; d[i] = lp * Math.pow(1 - i / d.length, 0.7) + (i < 60 ? (1 - i / 60) * 0.6 : 0); } normalize(d, 0.8); });

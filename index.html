@@ -315,6 +315,21 @@
     /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the other weapons */
     body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
     body.unarmed #hud [data-btn], body.unarmed #hud [data-btn] + br, body.noSpin #hud [data-btn="btnSpin"], body.noSpin #hud [data-btn="btnSpin"] + br, body.noSpin #btns #btnSpin { display: none !important; }
+    /* tools the player has not been given yet (src/kit.js): nothing on the screen hints at them */
+    body.noThermal #btnThermal, body.noSmoke #btns #btnSmoke, body.noThermal #hud [data-btn="btnThermal"], body.noThermal #hud [data-btn="btnThermal"] + br, body.noSmoke #hud [data-btn="btnSmoke"], body.noSmoke #hud [data-btn="btnSmoke"] + br { display: none !important; }
+    /* and the moment one is given (src/reward.js) */
+    #reward { position: fixed; inset: 0; z-index: 8; pointer-events: none; color: #fffaf0; text-align: center; font-family: "Handjet", system-ui, sans-serif; } body.lobby #reward, body.lobby #rewardSlot { display: none; }
+    #reward .shade { position: absolute; inset: 0; opacity: 0; transition: opacity .35s; background: radial-gradient(ellipse 62vh 58vh at 50% 38%, rgba(20,16,10,.74), rgba(20,16,10,.5) 60%, rgba(20,16,10,.34)); } #reward.on .shade { opacity: 1; }
+    #reward .rays { position: absolute; left: 50%; top: 31vh; width: 74vh; height: 74vh; margin: -37vh; opacity: 0; transition: opacity .3s; background: radial-gradient(circle, rgba(125,255,154,.34), rgba(125,255,154,.1) 38%, transparent 66%); } #reward.named .rays { opacity: 1; transition: opacity .12s; }
+    #reward canvas { position: absolute; left: 50%; top: 4vh; height: min(54vh, 460px); opacity: 0; transform: translate(-50%, 0); }
+    #reward p { position: absolute; left: 0; right: 0; top: min(58vh, calc(4vh + 464px)); margin: 0; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .25s; } #reward.named p { opacity: 1; transform: none; }
+    #reward small, #reward b, #reward span { display: block; line-height: 1.05; } #reward small { font-size: 19px; font-weight: 600; color: #7dff9a; letter-spacing: .06em; } #reward b { font-size: min(44px, 11vh); font-weight: 700; } #reward span { font-size: 21px; font-weight: 500; margin-top: 3px; }
+    body.rewarding #hintLine, body.rewarding #aimRing, body.rewarding #gunMark, body.rewarding #pointer { visibility: hidden; }
+    #rewardSlot { display: none; position: fixed; width: 58px; height: 58px; margin: -29px 0 0 -29px; box-sizing: border-box; border-radius: 50%; border: 1px solid #7dff9a; background: rgba(30,26,20,.3); color: #7dff9a; z-index: 3; pointer-events: none; align-items: center; justify-content: center; }
+    #rewardSlot.on { display: flex; } #rewardSlot svg { width: 52%; height: 52%; }
+    #rewardSlot.on, body.touch.started #btnSight.fresh, body.touch.started.sight #btnThermal.fresh, body.touch #btns button.fresh { animation: cueBtn .7s ease-in-out infinite alternate; border-color: #7dff9a; color: #7dff9a; }
+    #hud span.fresh { color: #1d7a3a; box-shadow: 0 0 0 1px #7dff9a, 0 0 10px 3px rgba(125,255,154,.7); }
+    body.touch #btns button.coming, #hud span.coming { opacity: 0; transition: none; }
     #hintLine { z-index: 5; } body.saying:not(.showAim) #hintLine { bottom: calc(var(--subs) + 42px) !important; } /* above what is being said */ body.showAim #hintLine { bottom: auto; top: 26px; } /* clear of the hand */
     /* the dark is the shadow of a box that is itself clear: whatever the box lies over stays in the light */
     #introShade { position: fixed; pointer-events: none; opacity: 0; transition: opacity .5s; z-index: 3; }
@@ -447,7 +462,7 @@
     <span data-btn="btnSmoke"><b>G</b> עשן</span><br />
     <span data-btn="btnMortar"><b>R</b> מרגמה (החזק)</span><br />
     <span data-btn="btnSight"><b>Z</b> כוונת</span><br />
-    <span data-btn="btnSight"><b>X</b> טרמי, בכוונת</span><br />
+    <span data-btn="btnThermal"><b>X</b> טרמי, בכוונת</span><br />
     <span data-btn="btnSpin"><b>Q</b> מכת צריח</span><br />
     <span data-btn="btnTrophy"><b>T</b> מעיל רוח</span>
   </div>

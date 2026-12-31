@@ -42,17 +42,19 @@ export class Story {
   _keep() { try { localStorage.setItem(KEY, JSON.stringify(this.kept)); } catch { /* until the page closes */ } }
   _reach(n) { this.stage = n; this.kept.stage = n; this._keep(); }
   choose(what, mercy) { this.kept.choices[what] = mercy ? 1 : -1; this._keep(); } // by name, so playing a stage again replaces the choice and does not count twice
+  earned(tool) { this.kept[tool] = true; this._keep(); } // the turret spin comes from the desert, not from a stage: it is remembered by itself
   get leaning() { return Object.values(this.kept.choices).reduce((a, b) => a + b, 0); }
 
   // ---------- from stage to stage
   // everything off: a practice scenario, or a new start
-  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this._point(null); this._zero(); this.cutting = null; this.black.className = ""; }
+  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this.game.reward.clear(); this._point(null); this._zero(); this.cutting = null; this.black.className = ""; }
   get dark() { return !!this.cutting && !this.cutting.opening; } // nobody drives while there is nothing to see
   // straight into a stage, from the menu. A moment of black, while the tank and the ground are put in place. While playing, one
   // stage runs into the next without any of it, and without a title (Gal 31.12.2026)
   begin(n) {
+    this.game.reward.ready(["thermal", "smoke", "spin"][Math.min(n, 3) - 1]);
     this.comms.clear(); this.times.length = 0; this.game.learn?.clear(); if (n > 1) this.fresh(); // (clears the story too, so it comes first)
-    this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n;
+    this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n; this.game.kit.from(n);
     if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
     if (n === 2) this._road(BLACK + 2.5); if (n === 3) this.cutting.after = () => this._ammo();
   }
@@ -85,12 +87,13 @@ export class Story {
   weapon(btn) { if (this.on && this.stage === 1) this.comms.say(btn === "btnMg" ? "kod_mg" : "kod_mortar", { now: true }); }
   ranged() {
     if (!this.on || this.stage !== 1) return false;
-    if (this.saved > 1) { this._later(2.5, () => this.game.playStage(this.saved)); return true; } // only practising again: back to where the player had got to
-    this._later(1.6, () => { this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true;
+    const go = (then) => this._later(1.2, () => this.game.reward.give("thermal", () => this._later(1, then))); // first the prize for it (Gal 31.12.2026)
+    if (this.saved > 1) { go(() => this.game.playStage(this.saved)); return true; } // only practising again: back to where the player had got to
+    go(() => { this.game.reward.ready("smoke"); this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true;
   }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
-    this._point(null); this._later(3.5, () => this.comms.say("kod_alive", { keep: true, then: () => this._later(2, () => { this._reach(3); this._ammo(); }) })); return true;
+    this._point(null); this._later(2.5, () => this.game.reward.give("smoke", () => this._later(1, () => this.comms.say("kod_alive", { keep: true, then: () => this._later(2, () => { this._reach(3); this._ammo(); }) })))); return true;
   }
   supplied() { if (!this.on || this.stage !== 3) return false; this.full = true; return true; }
 
