@@ -24,3 +24,10 @@ export async function openModel(url, scene) {
 const used = new Set(); // a sound taken before its turn came is not fetched again
 export async function sound(url) { used.add(url); const b = await file(url, { priority: "low" }); files.delete(url); return b; }
 export async function fetchAhead(urls) { for (const u of urls) if (!used.has(u)) await file(u, { priority: "low" }).catch(() => {}); }
+
+// the recorded voices, ready to be played: asked for by a line that is being said now, or ahead of time
+const voices = new Map();
+export function spoken(url, ctx) {
+  if (!voices.has(url)) { const v = file(url).then((b) => { files.delete(url); used.add(url); return ctx.decodeAudioData(b); }); v.catch(() => voices.delete(url)); voices.set(url, v); }
+  return voices.get(url);
+}

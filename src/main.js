@@ -17,6 +17,7 @@ import { Weapons, START } from "./weapons.js";
 import { tankShadows, castSimply, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound, SOUND_FILES } from "./sound.js";
 import { fetchAhead } from "./files.js";
+import { VOICES } from "./comms.js";
 import { setupMobile } from "./mobile.js";
 import { Hud } from "./hud.js";
 import { setupLobby } from "./lobby.js";
@@ -442,7 +443,7 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const still = hull.lost || G.story?.dark; // nobody drives in the dark between two stages
+  const still = hull.lost || G.story?.dark; // nobody drives in the dark, while a stage is being set up
   const throttle = still ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
   const drive = hull.drive, steer = still ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
@@ -675,12 +676,13 @@ G.train = () => {
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
-  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1, true);
+  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1);
 };
-// "פעל": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
-const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n, true); begun = true; };
-G.enter = () => { if (!begun || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
+// "המשך": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
+const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n); begun = true; };
+G.enter = () => { if (!begun || drilled || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
 G.playStage = stages;
+G.restart = () => { story.forget(); G.train(); begun = true; }; // "התחל", and "התחל מההתחלה" once the player has confirmed it
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal
@@ -698,7 +700,7 @@ G.practice = (kind) => {
 };
 initSound(window.__game);
 // the sounds are fetched once everything that is seen is here, so they are ready for the first touch or soon after
-Promise.allSettled([range.ready, soldiers.ready, supply.ready, thief.ready, site.ready]).then(() => fetchAhead(SOUND_FILES));
+Promise.allSettled([range.ready, soldiers.ready, supply.ready, thief.ready, site.ready]).then(() => { fetchAhead(SOUND_FILES); fetchAhead(VOICES); }); // side by side: the first line is spoken as soon as the game starts
 initRadio(window.__game);
 initHaptics(window.__game);
 window.__game.canvas = canvas;
