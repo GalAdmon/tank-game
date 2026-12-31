@@ -121,10 +121,11 @@ export class Supply {
   _spot(dist, open = false) {
     const st = this.game.state, yaw = this.game.view.yaw, R = this.game.range, e = this._half() + 0.2;
     const turns = open ? [0.35, -0.35, 0.7, -0.7, 0, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1] : [e, -e, e + 0.25, -e - 0.25, e + 0.5, -e - 0.5, e + 0.9, -e - 0.9, e + 1.4, -e - 1.4, 3.1];
-    const things = R && !R.gone ? R._all().map((t) => t.pos || t) : [];
+    const W = this.game.route, gone = W ? W.off(st.pos.x, st.pos.z) : -1, away = gone > 0; const things = R && !R.gone ? R._all().map((t) => t.pos || t) : [];
     for (const far of [1, 1.2, 0.8, 1.45]) for (const a of turns) {
       const x = st.pos.x + Math.sin(yaw + a) * dist * far, z = st.pos.z + Math.cos(yaw + a) * dist * far, h = (dx, dz) => this.terrain.heightAt(x + dx, z + dz);
       if (!open && this._seen(x, z)) continue;
+      if (away && W.off(x, z) > gone) continue; // the tank has strayed from the story's way: the ammunition leads it back, not further out
       if (inCompound(x, z, 18) || things.some((t) => Math.hypot(t.x - x, t.z - z) < 16)) continue;
       let ok = true; for (let q = 0; q < 8 && ok; q++) ok = extraHeight(x + Math.cos(q * 0.785) * 8, z + Math.sin(q * 0.785) * 8) < 0.05;
       if (ok && Math.abs(h(2, 0) - h(-2, 0)) < 0.6 && Math.abs(h(0, 2) - h(0, -2)) < 0.6) return { x, z };
@@ -141,7 +142,7 @@ export class Supply {
     const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: patch || new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
     s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo");
     this._shade(s);
-    s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; for (const f of this.onSent) f(s);
+    const R = this.game.route; s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; if (this.pending || R && R.off(this.game.state.pos.x, this.game.state.pos.z) < 0) R?.to(at.x, at.z); for (const f of this.onSent) f(s);
   }
 
   // somebody else got here first: only this share of everything is left (rounded up), and most of the crates are gone
