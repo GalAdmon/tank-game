@@ -288,17 +288,13 @@
     #lostBox { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -40%); opacity: 0; pointer-events: none; transition: opacity .5s, transform .5s; z-index: 20; text-align: center; color: #fffaf0; background: rgba(30,26,20,.72); padding: 20px 34px 24px; border-radius: 0; max-width: 78vw; font-family: "Handjet", system-ui, sans-serif; }
     #lostBox b { font-size: 34px; } #lostBox p { margin: 6px 0 16px; font-size: 19px; } #lostBox button { font: 600 24px "Handjet", system-ui, sans-serif; color: #241d14; background: #ffb35c; border: 0; border-radius: 0; padding: 9px 34px; cursor: pointer; }
     #lostBox.on { opacity: 1; pointer-events: auto; transform: translate(-50%, -50%); } body.lobby #lostBox { display: none; } body.lost #btns, body.lost #btnSight, body.lost #hintLine, body.lost #joy, body.lost #trophyAlert, body.lost #aimRing, body.lost #gunMark { visibility: hidden; }
-    /* the story (src/comms.js, src/story.js): who is speaking and what, high on the screen, and the answer to the commander */
+    /* the story (src/comms.js, src/story.js): who is speaking and what, high on the screen */
     #comms { position: fixed; left: 50%; top: calc(max(28px, 5vh) + max(30px, 6.5vh) + 8px); transform: translate(-50%, -6px); width: max-content; max-width: min(56vw, 620px); z-index: 7; pointer-events: none; opacity: 0; transition: opacity .2s, transform .2s;
       display: flex; flex-direction: column; align-items: center; gap: 8px; font: 600 21px/1.15 "Handjet", system-ui, sans-serif; color: #fffaf0; text-align: center; }
     #comms.on { opacity: 1; transform: translate(-50%, 0); }
     #comms p { margin: 0; padding: 6px 16px 7px; background: rgba(30,26,20,.55); } #comms b { color: #7dff9a; margin-inline-end: 9px; } #comms.kod b { color: #ffb35c; }
-    #comms button { display: none; min-width: 116px; min-height: 48px; font: 700 26px "Handjet", system-ui, sans-serif; color: #241d14; background: #ffb35c; border: 0; border-radius: 0; cursor: pointer; }
-    #comms.ask { flex-direction: row; left: 57%; max-width: 72vw; } /* beside the words, clear of the gun sight */
-    #comms.ask button { display: block; flex: none; pointer-events: auto; animation: askPress 1.4s ease-in-out infinite; } body.lobby #comms, body.lost #comms { display: none; }
-    #storyCard { position: fixed; inset: 0; z-index: 30; background: #0b0906; color: #fffaf0; opacity: 0; pointer-events: none; transition: opacity .6s; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: "Handjet", system-ui, sans-serif; }
-    #storyCard p { margin: 0; font-size: 24px; color: #ffb35c; } #storyCard b { font-size: 56px; line-height: 1.05; } #storyCard > * { opacity: 0; transition: opacity .4s; }
-    #storyCard.on { opacity: 1; } #storyCard.now { transition: none; } #storyCard.card > * { opacity: 1; } #storyCard.open { transition: opacity 1.3s; } body.lobby #storyCard { display: none; }
+    body.lobby #comms, body.lost #comms { display: none; }
+    #storyBlack { position: fixed; inset: 0; z-index: 30; background: #0b0906; opacity: 0; pointer-events: none; } #storyBlack.on { opacity: 1; } #storyBlack.open { transition: opacity 1.3s; } body.lobby #storyBlack { display: none; }
     /* one short line of help, once ever, when it matters (src/learn.js) */
     #hintLine { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
       font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 0; white-space: nowrap; }

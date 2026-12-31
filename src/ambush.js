@@ -103,7 +103,7 @@ export class Ambush {
   get fighting() { return this.phase === "fight" || this.phase === "leave"; }
   up(f) { return this.men.filter((m) => !m.u.down && !m.gone && (!f || f(m))); }
   // the next ambush, after `wait` seconds
-  next(wait = 3) { this.due = wait; this.tries = 0; }
+  next(wait = 3, further = 0) { this.due = wait; this.tries = 0; this.further = further; } // further: m added to the way there, for the story
   clear(keep = false) { for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
   _mark(p) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (p) this.mark = M?.add("ב", p.x, p.z, 30); }
   say(text, secs = 3, level = 2) { if (level < 3 && this.clock - (this.said ?? -9) < 4) return; this.said = this.clock; this.game.learn?.say(text, secs, level); }
@@ -111,8 +111,8 @@ export class Ambush {
   // ---------- choosing the ground, and taking up places
   _begin() {
     const st = this.game.state, dir = this.game.view.yaw; if (!this.site.files || !this.game.soldiers.lods) return false;
-    for (const d of AHEAD) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
-      const yaw = dir + a, x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d, s = Math.sin(yaw), c = Math.cos(yaw);
+    for (const near of AHEAD) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
+      const d = near + (this.further || 0), yaw = dir + a, x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d, s = Math.sin(yaw), c = Math.cos(yaw);
       let ok = true; for (let v = -200; v <= 180 && ok; v += 38) for (const u of v < -112 ? [0] : [-98, 0, 98]) { const px = x + c * u + s * v, pz = z - s * u + c * v; if (px > -205 && px < 55 && pz > -75 && pz < 265) { ok = false; break; } } // clear of the compound and the range
       if (ok) return this.begin(x, z, yaw, this.level % 2 ? -1 : 1);
     }
