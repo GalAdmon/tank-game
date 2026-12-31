@@ -32,7 +32,7 @@ Whoever puts a new goal on the map calls `G.route.to(x, z)` (`src/route.js`). Up
 
 ## Specs: keep them true
 
-`docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`, `ammo-thief.md`, `soldier.md`, `at-ambush.md`. `difficulty.md` is the 1 to 100 difficulty scale (Gal 29.12.2026): measure and update it at the end of any change that affects how hard a fight is. Gal reads these instead of the code.
+`docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`, `ammo-thief.md`, `soldier.md`, `at-ambush.md`, `story.md`. `difficulty.md` is the 1 to 100 difficulty scale (Gal 29.12.2026): measure and update it at the end of any change that affects how hard a fight is. Gal reads these instead of the code.
 
 1. **Any change to behaviour or numbers** (ammo, range, speed, damage, timing, new or removed abilities) updates the matching spec in the same pull request, including the date at its top.
 2. **Every new enemy gets its own file**, built like the existing ones, with links to it from the others.

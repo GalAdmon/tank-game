@@ -13,7 +13,7 @@ export function initRadio(game) {
   bar.appendChild(cv);
   document.body.appendChild(bar);
   const g = cv.getContext("2d");
-  let an = null, data = null, raf = 0, endAt = 0, level = new Float32Array(N);
+  let talking = null, an = null, data = null, raf = 0, endAt = 0, level = new Float32Array(N);
 
   const sound = () => game.sound && game.sound.ready && game.sound.ctx && game.sound._parts ? game.sound : null;
 
@@ -72,12 +72,14 @@ export function initRadio(game) {
       if (!buf) { buf = await fetch(url).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b)); cache.set(url, buf); }
       const inp = chain(ctx, s._parts.master), t = ctx.currentTime + 0.05;
       squelch(ctx, inp, t, false);
-      const src = ctx.createBufferSource(); src.buffer = buf; src.connect(inp); src.start(t + 0.1);
+      const src = talking = ctx.createBufferSource(); src.buffer = buf; src.connect(inp); src.start(t + 0.1);
       squelch(ctx, inp, t + 0.12 + buf.duration, true);
       endAt = performance.now() + (0.4 + buf.duration) * 1000;
       show(true);
-      return true;
+      return buf.duration; // s
     },
+    // cut off in the middle
+    stop() { try { talking?.stop(); } catch { /* it has ended by itself */ } talking = null; endAt = 0; },
     // placeholder until Gal's recordings: an open channel with static, to see the bar working
     demo(sec = 2.2) {
       const s = sound(); if (!s) return false;

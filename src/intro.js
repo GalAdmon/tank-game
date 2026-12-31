@@ -58,6 +58,7 @@ export class Intro {
     if (this.armed) return;
     if (document.body.classList.contains("lobby")) { this.last = null; return; }
     if (this.game.unlockAll || !inCompound(st.pos.x, st.pos.z, -4)) { this.skip(); return; }
+    if (this.game.story?.hold) return; // קודקוד is on the radio: first things first
     this.t += dt;
     const moving = Math.abs(st.speed) > 0.4 || Math.abs(st.turn) > 0.08;
     // the hull carries the view round with it: only what the player's own hand adds counts as aiming
@@ -75,7 +76,7 @@ export class Intro {
       this.shown = on;
       if (!on) { this._clear(); return; }
       this._shade("soft"); document.body.classList.add("showAim"); this.hand.classList.add("on"); this.t0 = this.t;
-      this._say(this.touch ? "החלק לצידוד" : "לחץ והזז עכבר לצידוד");
+      if (!this.touch) this._say("לחץ והזז עכבר"); // on a phone the hand says it all
     }
     if (!on) return;
     const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.5, t - STREAK)) * REACH, len = Math.abs(x - from);
@@ -97,6 +98,6 @@ export class Intro {
     if (this.t < MARK_FIRST || this.dark) return;
     this.dark = true;
     this._shade("deep", document.getElementById(this.touch ? "joy" : "hud"));
-    this._say(this.touch ? "נוע לנקודה א׳" : "W A S D: נוע לנקודה א׳");
+    if (!this.touch) this._say("W A S D: נוע");
   }
 }
