@@ -42,7 +42,7 @@ export const LINES = {
   kod_alive: "קיבלתי. לא כל טנק יוצא משם.",
   // 3. the ammunition and the pickup
   kod_ammo: "העמסת תחמושת, ואז המשך תנועה.",
-  kar_truck: "רכב בדרך לתחמושת.",
+  kar_truck: "גלגלים בדרך לתחמושת.",
   kar_unarmed: "לא חמוש.",
   kod_stop: "התחמושת לכוחותינו בלבד. אש.",
   kar_killed: "היה בו אדם אחד.",
