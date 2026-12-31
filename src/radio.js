@@ -88,7 +88,7 @@ export function initRadio(game) {
       const s = sound(); if (!s) return false;
       const ctx = s.ctx;
       const mine = ++turn, [buf, blow] = await Promise.all([spoken(url, ctx), open ? spoken(blowUrl, ctx) : null]); if (mine !== turn) return 0; // cut off while it was loading
-      const lead = blow ? blow.duration : 0, sec = lead + buf.duration;
+      const lead = api.lead = blow ? blow.duration : 0, sec = lead + buf.duration;
       const inp = chain(ctx, s._parts.master), t = ctx.currentTime + 0.05;
       squelch(ctx, inp, t, false);
       const src = talking = ctx.createBufferSource(); src.buffer = buf; src.connect(dirt(ctx, inp, t + 0.05, sec, lead)); src.start(t + 0.1 + lead);
