@@ -184,7 +184,7 @@ export class Thief {
   _hurt(n, dir) {
     this.hits += n; if (this.hits >= BLOWS) { this.explode(dir); return; }
     if (this.hits >= 9 && !this.glass) { this.glass = true; this.game.sound?.glass?.(this.pos); }
-    if (this.hits >= NERVE) this._run(this.cargo ? null : "טנדר נמלט");
+    if (this.hits >= NERVE) this._run(this.cargo ? null : "גלגלים נמלטו");
   }
 
   // the tank goes over whatever is in its way
@@ -214,7 +214,7 @@ export class Thief {
     this.rolls.forEach((w, i) => { const from = Matrix.FromArray(this.wheelBuf, i * 16); w.chunk = free(Vector3.Zero(), new Vector3(0.3, WHEEL * 0.8, WHEEL * 0.8), from, 6 + Math.random() * 9, 6 + Math.random() * 7); });
     this.mat.diffuseColor = new Color3(0.36, 0.32, 0.28); this.mat.emissiveColor = new Color3(0.075, 0.066, 0.056); // scorched
     this._fireball(p, v); this._burn();
-    say(this.game, this.site.robbed ? "טנדר הושמד. התחמושת אבדה" : "טנדר הושמד");
+    say(this.game, this.site.robbed ? "גלגלים הושמדו. התחמושת אבדה" : "גלגלים הושמדו");
   }
   // Unity Labs' pictures of a fuel explosion (CC0), each played once from flash to black smoke
   // (the rows of the file are in reverse order: the engine reads them from the bottom up)
@@ -257,8 +257,8 @@ export class Thief {
     this.t += dt; const d = Math.hypot(this.pos.x - tank.x, this.pos.z - tank.z), site = this.site, S = this.game.supply;
     if (this.mode === "wreck") { this._wreck(dt); if (d > 340) this.remove(); return; }
     if (this.mode !== "flee") {
-      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "טנדר בדרך לתחמושת. עצור אותו!", 4); }
-      if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("טנדר נמלט");
+      if (!this.seen && (d < 185 || this.t > 9)) { this.seen = true; say(this.game, "גלגלים בדרך לתחמושת. עצור אותם!", 4); }
+      if (S.site !== site || site.taken) this._run(); else if (d < SCARE) this._run("גלגלים נמלטו");
     }
     // the driver sees the gun on him: a new course at once
     if (this.v > 3 && this.nerve.feels(dt, this.game, this.pos, 3)) this.weave.cut();
