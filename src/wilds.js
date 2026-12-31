@@ -17,6 +17,8 @@ export class Wilds {
   get fight() { const G = this.game; return G.ambush.fighting || (G.squad.on && !G.squad.waiting); }
   // the tank is left alone here
   get safe() { return !!this.game.hull.lost || (this.on && (this.off < CALM || this.fight)); }
+  // so far out that the giant is faster than the tank (spider.js)
+  get swift() { return this.on && this.off > MANY; }
   // m: it has been outrun. Far out sooner, if nobody is looking: it comes up again out of the sand ahead
   get lost() { const G = this.game, p = G.spider.pos; return this.off > MANY && !G.supply._seen(p.x, p.z) ? 160 : 260; }
   // a giant has died here. true: what comes next is decided here

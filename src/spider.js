@@ -494,6 +494,7 @@ export class CamelSpider {
     const fwd = new Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
     const P = this.pose;
     let wantSpeed = 0, wantDir = dirTank, face = true;
+    const swift = !!this.game.wilds?.swift; // far from the story's way there is no outrunning it: faster, straighter, no stops until it is close
     const goal = { rear: 0, palpUp: 0, jawOpen: 0.1, crouch: 0 };
     // what it knows: it sees the tank unless smoke is in the way; it notices the tank only if it moves or shoots
     this.known = Math.max(0, this.known - dt);
@@ -557,12 +558,12 @@ export class CamelSpider {
       case "hunt": { // angry: fast straight bursts at where it last saw the tank, dead stops to feel around
         if (this.pause > 0) { this.pause -= dt; if (this.pause <= 0) { this.run = rnd(1, 4); this.weave.cut(); } goal.palpUp = 0.25; }
         else {
-          this.run -= dt; if (this.run <= 0) this.pause = Math.random() < 0.6 ? rnd(0.2, 0.6) : rnd(0.7, 1.4);
+          this.run -= dt; if (this.run <= 0 && !(swift && dist > 40)) this.pause = Math.random() < 0.6 ? rnd(0.2, 0.6) : rnd(0.7, 1.4);
           // far off it zigzags in, close by it circles until it chooses to attack
           const near = seen && dist < 40, wide = clamp((dist - 25) / 60, 0, 1);
-          if (near) this.stalk -= dt;
-          this.weave.step(dt, near ? { angle: [1.05, 1.7], time: [0.5, 1.5], pace: [0.85, 1.05] } : { angle: [0.12, 0.45 + 0.55 * wide], time: [0.5, 1.7], pace: [0.85, 1.15] });
-          wantSpeed = 14 * this.weave.pace;
+          if (near) this.stalk -= swift ? dt * 4 : dt;
+          this.weave.step(dt, near ? { angle: [1.05, 1.7], time: [0.5, 1.5], pace: [0.85, 1.05] } : { angle: [0.12, 0.45 + (swift ? 0 : 0.55 * wide)], time: [0.5, 1.7], pace: [0.85, 1.15] });
+          wantSpeed = (swift ? 22 : 14) * this.weave.pace;
         }
         wantDir = turned(dirLast, seen ? this.weave.angle : clamp(this.weave.angle, -0.15, 0.15));
         if (seen && dist < 34 && this.stalk <= 0 && this.dash <= 0) this._go("threat");
@@ -586,10 +587,10 @@ export class CamelSpider {
         if (!seen) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); break; }
         goal.rear = 1; goal.palpUp = 1; goal.jawOpen = 1;
         if (this.t < dt * 1.5) this.game.sound?.spider?.("attack", this.pos); // one 3 s cry covers threat, lunge and the grab
-        if (this.t > (this.windUp ??= rnd(1.1, 1.9))) { this.windUp = null; this._go("lunge"); }
+        if (this.t > (this.windUp ??= swift ? rnd(0.7, 1.1) : rnd(1.1, 1.9))) { this.windUp = null; this._go("lunge"); }
         break;
       case "lunge":
-        wantSpeed = 19; goal.palpUp = 0.6; goal.jawOpen = 1; goal.rear = 0.2;
+        wantSpeed = swift ? 25 : 19; goal.palpUp = 0.6; goal.jawOpen = 1; goal.rear = 0.2;
         wantDir = turned(dirLast, this.veer * clamp((lastDist - 13) / 14, 0, 1));
         if (seen && dist < 10.5 * S + 2.2) this._go("grab");
         if (!seen && lastDist < 12) { this.searchGoal.copyFrom(this.lastSeen); this._go("search"); }
@@ -600,7 +601,7 @@ export class CamelSpider {
         this.game.learn?.on("grab");
         // keep the jaws on the tank even if it drives
         const want = 10.5 * S + 1.8;
-        wantSpeed = clamp((dist - want) * 3, -6, 14);
+        wantSpeed = clamp((dist - want) * 3, -6, swift ? 20 : 14);
         const times = [0.55, 1.35, 2.15];
         if (this.bitesDone < times.length && this.t > times[this.bitesDone]) {
           this.bitesDone++; P.bite = 1;
@@ -653,7 +654,7 @@ export class CamelSpider {
       this.yaw = wrap(this.yaw + dy);
     }
     const f = new Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw));
-    const wantVel = this.dash > 0 ? turned(dirTank, this.dashSide * 1.45).scale(17) : (this.mode === "retreat" ? turned(dirTank, this.arc) : f).scale(wantSpeed);
+    const wantVel = this.dash > 0 ? turned(dirTank, this.dashSide * (swift && dist > 30 ? 0.8 : 1.45)).scale(swift ? 23 : 17) : (this.mode === "retreat" ? turned(dirTank, this.arc) : f).scale(wantSpeed);
     const k = 1 - Math.exp(-dt * (this.dash > 0 ? 8 : wantSpeed === 0 ? 6 : 3.5));
     this.vel.x += (wantVel.x - this.vel.x) * k; this.vel.z += (wantVel.z - this.vel.z) * k;
     this.pos.addInPlace(this.vel.scale(dt));
