@@ -6,18 +6,19 @@
 //   - it adds something the player cannot see on the screen. What is seen is not said
 //   - קודקוד, at first: professional orders, with nouns for actions: "תחילת תנועה", not "תתחיל לנסוע"; "אש", not "תירה"
 //   - קרני says one clear fact, once, and leaves the conclusion to the player: "לא חמוש", and no more
+//   - radio words (Gal asked for the research, 31.12.2026): "רות" = heard and understood; "עבור" ends every line that waits for the player's "רות", and no other
 // Nobody mentions smoke in the ambush: the button is there to be discovered.
 export const LINES = {
   // 1. practice
   kod_call: "מ׳, כאן קודקוד. בדיקת קשר, עבור.",
-  kod_turret: "קיבלתי. בדיקת צידוד.",
+  kod_turret: "רות. בדיקת צידוד.",
   kod_range: "צידוד תקין. תחילת תנועה למטווח.",
   kod_ramp: "תפיסת עמדה ברמפה. יש אישור אש.",
   kod_miss: "תיקון. אש.",
   kod_mg: "מעבר למקלע. צרורות קצרים.",
   kod_mortar: "מעבר למרגמה. מטרה מאחורי סוללה.",
-  kod_go: "כוח חי״ר שלנו במגע ומבקש שריון. תחילת תנועה.",
-  kod_nag: "מ׳, כאן קודקוד. ממתין לאישור.",
+  kod_go: "כוח חי״ר שלנו במגע ומבקש שריון. תחילת תנועה, עבור.",
+  kod_nag: "מ׳, כאן קודקוד. ממתין לאישור, עבור.",
   // 2. the side charge
   kar_charge: "מ׳, כאן קרני, מערכת הסיוע של הטנק. זיהיתי מטען צד.",
   kar_rock: "מוסווה כסלע. מופעל ממרחק שמונה מטר.",
@@ -39,14 +40,14 @@ export const LINES = {
   kar_crew: "מערכות פנים נפגעו.", // (not "the crew": nobody is in there, and she does not lie)
   kar_heavy: "עוד פגיעה אחת, אולי שתיים.",
   kar_leave: "נקלטה פקודת נסיגה.",
-  kod_alive: "קיבלתי. לא כל טנק יוצא משם.",
+  kod_alive: "רות. לא כל טנק יוצא משם.",
   // 3. the ammunition and the pickup
   kod_ammo: "העמסת תחמושת, ואז המשך תנועה.",
   kar_truck: "גלגלים בדרך לתחמושת.",
   kar_unarmed: "לא חמוש.",
   kod_stop: "התחמושת לכוחותינו בלבד. אש.",
   kar_killed: "היה בו אדם אחד.",
-  kod_killed: "קיבלתי. המשך משימה.",
+  kod_killed: "רות. המשך משימה.",
   kod_fled: "הוא יחזור. המשך משימה.",
-  kod_next: "החי״ר ממתין. האחריות עליי. תחילת תנועה.",
+  kod_next: "החי״ר ממתין. האחריות עליי. תחילת תנועה, עבור.",
 };
