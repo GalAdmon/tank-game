@@ -16,6 +16,10 @@
 //
 // An enemy is marked only when he fires, or when the player has the sight on him and fires, hit or miss (Gal): sweeping the
 // sight over the ground marks nobody. The mark follows him where he really is, and is gone a few seconds after the last shot.
+//
+// While the mortar is aimed its circle is on the map too, the size of the tank there (Gal 2026-12-31): from behind cover or smoke
+// the arc over the sand is hard to judge, and the map shows the circle and the enemies who fired side by side. The mortar reaches
+// further than the map, so the map slides over as far as it takes to keep the circle on it.
 import { ICONS } from "./icons.js";
 import { smokeBetween } from "./spider.js";
 import { extraHeight } from "./berms.js";
@@ -31,7 +35,8 @@ const ICON = 8.2;       // px, half a symbol
 const JOIN = 9;         // px: the same kind closer together than this share one symbol
 const KEEP = 5, FADE = 1.2; // s a mark stays after the last shot, and how much of that it spends fading
 const ON = 2.2, WIDE = 0.02; // the shot was meant for him: this close to the line of fire (m), and further off a little more (m for each m)
-const RED = "#f0200c", LINE = "#fffaf0", DARK = "#2a0a06"; // the red of the threat arrow
+const RING = 7, IN = 11, PAN = 0.12; // px, the mortar's circle; how near the edge it may come; s, how fast the map slides after it
+const GREEN = "#7dff9a", RED = "#f0200c", LINE = "#fffaf0", DARK = "#2a0a06"; // the red of the threat arrow
 
 const SIGNS = {
   men: "M-4.6 -4.6L4.6 4.6M4.6 -4.6L-4.6 4.6",
@@ -44,7 +49,7 @@ const PX = 1.5;         // points per metre of the picture of the ground
 
 export class MiniMap {
   constructor(game) {
-    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = 0; this.shown = this.folded = false;
+    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
     const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     this.ctx = c.getContext("2d"); this.ground = null;
     const b = this.button = document.createElement("button"); b.id = "btnMap"; b.setAttribute("aria-label", "מפה"); b.innerHTML = ICONS.map; document.body.appendChild(b);
@@ -144,7 +149,11 @@ export class MiniMap {
   _draw(yaw) {
     if (!this.size && !this._fit()) return;
     const G = this.game, st = G.state, g = this.ctx, S = this.size, T = this.tall, k = S / 2 / REACH, px = st.pos.x, pz = st.pos.z;
-    const mx = S * (0.5 + BACK * this.bx), my = T * (0.5 + BACK * this.by), at = (x, z) => [mx - (x - px) * k, my - (z - pz) * k]; // mx, my: the tank's spot
+    const aim = G.mortar?.spot, f = 1 - Math.exp(-(this.t - (this.drawn ?? this.t)) / PAN); this.drawn = this.t;
+    let mx = S * (0.5 + BACK * this.bx), my = T * (0.5 + BACK * this.by); // mx, my: the tank's spot
+    const over = (v, size) => Math.max(IN, Math.min(size - IN, v)) - v; // how far the circle is off the map
+    this.sx += ((aim ? over(mx - (aim.at.x - px) * k, S) : 0) - this.sx) * f; this.sy += ((aim ? over(my - (aim.at.z - pz) * k, T) : 0) - this.sy) * f; mx += this.sx; my += this.sy;
+    const at = (x, z) => [mx - (x - px) * k, my - (z - pz) * k];
     g.setTransform(this.k, 0, 0, this.k, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, S, T); const M = this.ground;
     if (M) g.drawImage(M.canvas, (M.x1 - px - mx / k) * PX, (M.z1 - pz - my / k) * PX, S / k * PX, T / k * PX, 0, 0, S, T);
     if (G.site?.on) { // walls, as long as they stand
@@ -167,6 +176,10 @@ export class MiniMap {
       if (o) { o.x += (x - o.x) / ++o.n; o.y += (y - o.y) / o.n; o.a = Math.max(o.a, a); } else list.push({ kind, x, y, out, a, n: 1 });
     });
     const w = this.icons.men.width / this.k; for (const o of list) { const z = o.out ? w * 0.72 : w; g.globalAlpha = o.a; g.drawImage(this.icons[o.kind], o.x - z / 2, o.y - z / 2, z, z); }
+    if (aim) { // the mortar's circle; once fired it closes in as the bomb comes down, like the one on the sand
+      const [x, y] = at(aim.at.x, aim.at.z), q = RING * aim.k; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
+      for (const [c, w] of [["rgba(10,20,12,.6)", 2.8], [GREEN, 1.3]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+    }
   }
 
   // yaw: where the camera looks. off: hidden now
@@ -174,7 +187,8 @@ export class MiniMap {
     this.t += dt; this._refresh();
     const h = this.game.state.heading, f = this.bx === undefined ? 1 : 1 - Math.exp(-dt / GLIDE), sx = Math.sin(h), sy = Math.cos(h); this.bx = (this.bx ?? 0) + (sx - (this.bx ?? 0)) * f; this.by = (this.by ?? 0) + (sy - (this.by ?? 0)) * f;
     this._shot(); if (off === this.shown) { this.shown = !off; this._show(); }
-    if ((this.due -= dt) > 0) return; this.due = Math.max(0, this.due + 1 / RATE);
+    if ((this.due -= dt) > 0 && !this.game.mortar?.aiming) return; // (every frame while the mortar is aimed: the circle must keep up with the finger)
+    this.due = Math.max(0, this.due + 1 / RATE);
     this._look(); if (!off && !this.folded) this._draw(yaw);
   }
 }
