@@ -31,9 +31,9 @@ export const LINES = {
   kar_behind: "אויב מאחור.",
   kar_mortar: "פצמ״ר באוויר.",
   kod_move: "אין עצירה. המשך תנועה.",
-  kar_track: "זחל. עשרים שניות לתיקון.",
+  kar_track: "זחל. רבע דקה לתיקון.",
   kar_engine: "מנוע. עשרים שניות לתיקון.",
-  kar_turret: "צידוד. עשר שניות לתיקון.",
+  kar_turret: "צידוד. שתים עשרה שניות לתיקון.",
   kar_gun: "תותח. הטעינה תהיה איטית.",
   kar_fire: "אש מאחור. כיבוי אוטומטי.",
   kar_crew: "מערכות פנים נפגעו.", // (not "the crew": nobody is in there, and she does not lie)
