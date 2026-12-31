@@ -119,7 +119,7 @@ export class Ambush {
     return false;
   }
   begin(x, z, yaw, side) {
-    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level)) return false; this.man(); this._mark(this.site.at(0, 175));
+    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level)) return false; this.man(); this._mark(this.site.at(0, 175)); for (const v of [-165, 175]) { const p = this.site.at(0, v); this.game.route?.to(p.x, p.z); }
     return true;
   }
   // the men, each in his place, heads down
@@ -504,7 +504,7 @@ export class Ambush {
   }
   // still hidden: is it time?
   _watch(dt, me, from, st) {
-    if (from > 430) { const w = this.level; this.clear(); this.level = w; this.next(1); return; } // the tank went another way: they set up again in front of it
+    if (from > 430 && !this.game.wilds?.on) { const w = this.level; this.clear(); this.level = w; this.next(1); return; } // the tank went another way: they set up again in front of it. Not in the story: there they stay put, and the spiders (wilds.js) turn it back
     const zone = Math.abs(me.u) < 20 && me.v > 17 && me.v < 60, e = { x: st.pos.x, y: st.y + 2.4, z: st.pos.z }, near = this.up((m) => { const d = dist(m.u, st.pos); return d < 13 || d < 18 && !this.site.hides(m.u.x, m.u.z, e); }).length, inside = Math.abs(me.u) < 75 && me.v > -75 && me.v < 130; this.idle = inside || from < 150 ? this.idle + dt * (Math.abs(st.speed) < 3 ? 1 : 0.35) : 0; this.in = zone ? (this.in || 0) + dt : 0; this.top = zone ? Math.max(this.top || 0, Math.abs(st.speed)) : 0;
     if (near) return this._open("near"); if (this.site.stuck) return this._open("ditch");
     if (this.in > 0.6) { const v = Math.abs(st.speed); if (v < 3 || v < this.top * 0.6 || me.v > 47 || Math.abs(wrap(st.heading - this.spot.yaw)) > 0.7 || this.in > 7) this._open("zone"); return; } // the obstacle has done its work: the tank slows down, or turns to find a way round. That is the moment they have waited for (Gal 2026-12-29)

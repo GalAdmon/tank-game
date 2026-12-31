@@ -49,7 +49,7 @@ export class Story {
       if (n > 1) this.fresh(); this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n;
       const G = this.game, W = G.weapons;
       if (n === 1) this.hold = true;
-      if (n === 2) { W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0); }
+      if (n === 2) { G.supply.sent ||= 1; /* the desert beside the road has its spiders (wilds.js) */ W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0); }
     }, () => { if (n === 1 && this.on) this.comms.say("kod_call", { ask: true, then: () => { this.hold = false; if (!this.game.intro.armed) this.comms.say("kod_turret"); } }); if (n === 3) this._ammo(); }, now);
   }
   _cut(small, big, during, after, now) {

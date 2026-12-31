@@ -29,6 +29,8 @@ import { Squad } from "./squad.js";
 import { Ambush } from "./ambush.js";
 import { Hull } from "./hull.js";
 import { Campaign } from "./campaign.js";
+import { Route } from "./route.js";
+import { Wilds } from "./wilds.js";
 import { Bushes } from "./mounds.js";
 import { Mortar } from "./mortar.js";
 import { Brood } from "./brood.js";
@@ -388,7 +390,7 @@ const ambush = (G.ambush = new Ambush(scene, terrain, site, G)); weapons.targets
 weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
-let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
+let spiders = false; G.holdEnemies = () => !spiders; // by themselves the spiders come only in their practice scenarios; in the story wilds.js brings them, away from its way
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
 const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); G.story?.aimed(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
@@ -397,6 +399,8 @@ G.rangeDone = () => {
   if (!drilled) { setTrained(); G.training = false; if (G.everything) G.unlockAll = true; }
   if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled && !G.story?.ranged()) supply.first();
 };
+G.route = new Route(G); // the way from goal to goal, and round it the spiders' desert
+const wilds = (G.wilds = new Wilds(G));
 const campaign = (G.campaign = new Campaign(G)); // practice, ammunition, then the ambush, and what follows it
 G.unlockAll = G.everything = new URLSearchParams(location.search).has("all"); // everything: what the player asked for, unlockAll: what holds right now
 if (new URLSearchParams(location.search).get("spider") === "0") spider.game.noSpider = true;
@@ -575,7 +579,7 @@ scene.onBeforeRenderObservable.add(() => {
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
   weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed && !hull.lost);
-  spider.update(dt, tank, state, view, rock);
+  if (brood) wilds.update(dt); spider.update(dt, tank, state, view, rock);
   hull.update(dt); jam.update(dt, lobby); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
@@ -647,7 +651,7 @@ const wipe = () => {
   slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
-  spider.setVisible(false); spider.mode = "wait"; spider.wait = 60;
+  spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; G.route.reset(); wilds.reset();
 };
 const newRange = () => { // set up afresh, every target standing
   if (!range.gone) range.dispose(); restoreRamps();

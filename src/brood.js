@@ -278,7 +278,7 @@ export class Brood {
     if (this.wait !== null && !inCompound(st.pos.x, st.pos.z) && (this.wait -= dt) <= 0) { this.wait = this.spawn() ? null : 4; }
     if (!this.list.length) { if (this.mesh.isEnabled()) this._show(0); return; }
     this._shed(dt);
-    const c = Math.cos(st.heading), s = Math.sin(st.heading), tankMoves = Math.abs(st.speed) > 1.2 || Math.abs(st.turn) > 0.35, safe = inYard(st.pos.x, st.pos.z, 6);
+    const c = Math.cos(st.heading), s = Math.sin(st.heading), tankMoves = Math.abs(st.speed) > 1.2 || Math.abs(st.turn) > 0.35, yard = inYard(st.pos.x, st.pos.z, 6), safe = yard || !!game.wilds?.safe;
     const free = this.slots.filter((o) => !this.list.some((x) => x.slot === o));
     let near = null, nearD = 1e9;
     for (const x of this.list) {
@@ -300,7 +300,8 @@ export class Brood {
           // runs in darting curves; blinded by smoke it scurries about where it last saw the tank
           let yaw = Math.atan2(gx, gz) + Math.sin(x.t * 1.7 + x.seed) * (gd > 10 ? 0.55 : 0.15);
           if (!x.seen && gd < 14) yaw = x.yaw + Math.sin(x.t * 2 + x.seed) * 2;
-          if (safe) yaw = Math.atan2(x.p.x - (YARD.x0 + YARD.x1) / 2, x.p.z - (YARD.z0 + YARD.z1) / 2); // compounds are safe ground: it turns back
+          if (safe && !yard) yaw = Math.atan2(-dx, -dz); // the tank is back on its way: they let it go (wilds.js)
+          else if (yard) yaw = Math.atan2(x.p.x - (YARD.x0 + YARD.x1) / 2, x.p.z - (YARD.z0 + YARD.z1) / 2); // compounds are safe ground: it turns back
           const stop = Math.sin(x.t * 0.9 + x.seed * 3) > 0.93 && gd > 12; // the sudden stops of the real animal
           for (const o of this.list) if (o !== x && o.mode === "run") { const ax = x.p.x - o.p.x, az = x.p.z - o.p.z, ad = ax * ax + az * az; if (ad < 2.2 && ad > 1e-4) { x.p.x += ax * dt * 2; x.p.z += az * dt * 2; } }
           x.yaw = wrap(x.yaw + clamp(wrap(yaw - x.yaw), -7 * dt, 7 * dt));
