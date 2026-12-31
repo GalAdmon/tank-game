@@ -1,52 +1,53 @@
-// Everything the two voices say (the script: Gal and Claude, 31.12.2026). One line = one id, and a recording of it, if there is
-// one, is src/assets/voice/<id>.mp3: recorded clean, the radio sound of קודקוד is added by the game (radio.js).
+// Everything the two voices say. One line = one id, and a recording of it, if there is one, is src/assets/voice/<id>.mp3:
+// recorded clean, the radio sound of קודקוד is added by the game (radio.js).
 //   kod_  קודקוד: a man somewhere else, on the radio. Gives orders. He is the one the player answers with "רות"
 //   kar_  קרני: a system on the tank itself, a clear and close voice. Reports what is there, never an order and never an opinion
-// Nobody mentions smoke in the ambush: the button is there to be discovered (Gal 2026-12-31).
+// Rules for a line (Gal 31.12.2026):
+//   - it adds something the player cannot see on the screen. What is seen is not said
+//   - קודקוד, at first: professional orders, with nouns for actions: "תחילת תנועה", not "תתחיל לנסוע"; "אש", not "תירה"
+//   - קרני says one clear fact, once, and leaves the conclusion to the player: "לא חמוש", and no more
+// Nobody mentions smoke in the ambush: the button is there to be discovered.
 export const LINES = {
   // 1. practice
-  kod_call: "מ׳, כאן קודקוד. שומע אותי? עבור.",
-  kod_turret: "מצוין. נתחיל לאט. צודד צריח.",
-  kod_range: "טוב. צא למטווח.",
-  kod_ramp: "עלה לרמפה. נגמ״ש מולך. אש.",
-  kod_miss: "לא נורא. עוד אחד.",
-  kod_mg: "פגיעה. עכשיו מקלע על הרכב.",
-  kod_mortar: "ומרגמה, מעל הסוללה.",
-  kod_go: "עבודה יפה. כוח חי״ר שלנו בקרב, והוא צריך טנק. סע אליו.",
-  kod_nag: "מ׳, אני צריך לשמוע ממך. לחץ רות.",
+  kod_call: "מ׳, כאן קודקוד. בדיקת קשר, עבור.",
+  kod_turret: "קיבלתי. בדיקת צידוד.",
+  kod_range: "צידוד תקין. תחילת תנועה למטווח.",
+  kod_ramp: "תפיסת עמדה ברמפה. יש אישור אש.",
+  kod_miss: "תיקון. אש.",
+  kod_mg: "מעבר למקלע. צרורות קצרים.",
+  kod_mortar: "מעבר למרגמה. מטרה מאחורי סוללה.",
+  kod_go: "כוח חי״ר שלנו במגע ומבקש שריון. תחילת תנועה.",
+  kod_nag: "מ׳, כאן קודקוד. ממתין לאישור.",
   // 2. the side charge
   kar_charge: "מ׳, כאן קרני, מערכת הסיוע של הטנק. זיהיתי מטען צד.",
-  kar_rock: "הסלע משמאל לדרך.",
-  kar_cleared: "המטען נוטרל.",
-  kar_blown: "המטען התפוצץ. זחל נפגע.",
-  kar_role: "אני מזהה. אתה מחליט.",
+  kar_rock: "מוסווה כסלע. מופעל ממרחק שמונה מטר.",
+  kar_cleared: "המטען טרי. הונח היום.",
   // 2. the ambush
-  kod_trophy: "מעיל רוח, עכשיו!",
+  kod_trophy: "מעיל רוח, הפעלה!",
   kar_launch: "שיגור. שתי רקטות.",
-  kar_stopped: "יירוט.",
-  kar_found: "זיהוי. חוליות נ״ט.",
-  kar_eye: "התצפיתן חוסל.",
+  kar_found: "חוליות נ״ט. לפחות שלוש.",
+  kar_eye: "זה היה התצפיתן שלהם.",
   kar_left: "אויב משמאל.",
   kar_right: "אויב מימין.",
   kar_behind: "אויב מאחור.",
-  kar_mortar: "פצמ״ר.",
-  kod_move: "אל תעמוד. תמשיך לזוז.",
-  kar_track: "זחל נפגע.",
-  kar_engine: "מנוע נפגע.",
-  kar_turret: "צידוד נפגע.",
-  kar_gun: "תותח נפגע. טעינה איטית.",
-  kar_fire: "שריפה בטנק. בכיבוי.",
-  kar_heavy: "נזק כבד.",
-  kar_leave: "הם נסוגים.",
-  kod_alive: "יצאת מזה. לא כולם יוצאים.",
+  kar_mortar: "פצמ״ר באוויר.",
+  kod_move: "אין עצירה. המשך תנועה.",
+  kar_track: "זחל. עשרים שניות לתיקון.",
+  kar_engine: "מנוע. עשרים שניות לתיקון.",
+  kar_turret: "צידוד. עשר שניות לתיקון.",
+  kar_gun: "תותח. הטעינה תהיה איטית.",
+  kar_fire: "אש מאחור. כיבוי אוטומטי.",
+  kar_crew: "מערכות פנים נפגעו.", // (not "the crew": nobody is in there, and she does not lie)
+  kar_heavy: "עוד פגיעה אחת, אולי שתיים.",
+  kar_leave: "נקלטה פקודת נסיגה.",
+  kod_alive: "קיבלתי. לא כל טנק יוצא משם.",
   // 3. the ammunition and the pickup
-  kod_ammo: "יש תחמושת בדרך. תעמיס.",
-  kar_truck: "רכב מתקרב לתחמושת. טנדר.",
-  kar_unarmed: "לא חמוש. לא מהווה איום.",
-  kod_stop: "זו התחמושת שלנו. נטרל אותו.",
-  kar_killed: "הרכב הושמד.",
-  kod_killed: "פחות בעיה אחת. תמשיך.",
-  kar_fled: "הרכב נסוג.",
-  kod_fled: "הוא יחזור. תמשיך.",
-  kod_next: "החי״ר מחכה לך. האחריות עליי, אתה רק תגיע.",
+  kod_ammo: "העמסת תחמושת, ואז המשך תנועה.",
+  kar_truck: "רכב בדרך לתחמושת.",
+  kar_unarmed: "לא חמוש.",
+  kod_stop: "התחמושת לכוחותינו בלבד. אש.",
+  kar_killed: "היה בו אדם אחד.",
+  kod_killed: "קיבלתי. המשך משימה.",
+  kod_fled: "הוא יחזור. המשך משימה.",
+  kod_next: "החי״ר ממתין. האחריות עליי. תחילת תנועה.",
 };

@@ -17,7 +17,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // what the rest of the game would write on the screen, and who says it now. null: nobody, the voices have it covered
 const REPORT = { // from the tank itself: קרני, from the moment she is there
-  "זחל נפגע. בתיקון": "kar_track", "מנוע נפגע": "kar_engine", "צידוד נפגע": "kar_turret", "תותח נפגע. טעינה איטית": "kar_gun", "שריפה בטנק! בכיבוי": "kar_fire", "נזק כבד! פרוס עשן": "kar_heavy",
+  "זחל נפגע. בתיקון": "kar_track", "מנוע נפגע": "kar_engine", "צידוד נפגע": "kar_turret", "תותח נפגע. טעינה איטית": "kar_gun", "שריפה בטנק! בכיבוי": "kar_fire", "נפגעים בצוות": "kar_crew", "נזק כבד! פרוס עשן": "kar_heavy",
   "זיהוי! חוליות נ״ט": "kar_found", "תצפיתן חוסל": "kar_eye", "אויב מאחור! הפנה חזית לאויב": "kar_behind", "פצמ״ר! אל תעצור": "kar_mortar", "האויב נסוג": "kar_leave",
 };
 const QUIET = new Set(["היתקלות! נ״ט", "נותק מגע", "טנדר בדרך לתחמושת. עצור אותו!", "טנדר נמלט", "טנדר הושמד", "טנדר הושמד. התחמושת אבדה", "פגיעה"]);
@@ -31,7 +31,7 @@ export class Story {
     const el = this.card = document.createElement("div"); el.id = "storyCard"; el.dir = "rtl"; el.innerHTML = "<p></p><b></b>"; document.body.appendChild(el);
     game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._point(null); });
   }
-  _zero() { this.hold = false; this.rock = null; this.warned = this.met = this.told = false; this.stand = 0; this.scolded = 0; this.seenStop = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = false; this.missed = 0; this.shot = null; this.locked = false; }
+  _zero() { this.hold = false; this.rock = null; this.warned = this.met = this.told = false; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = false; this.missed = 0; this.shot = null; this.locked = false; }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -89,7 +89,7 @@ export class Story {
   _watchTruck() {
     const T = this.game.thief, C = this.comms, say = (id) => C.say(id, { keep: true });
     if (this.truck === "wait" && T.alive && T.seen) { this.truck = "come"; say("kar_truck"); say("kar_unarmed"); say("kod_stop"); }
-    if (this.truck === "come" && (T.mode === "flee" || T.mode === "none")) { this.truck = "fled"; this.choose("truck3", true); say("kar_fled"); say("kod_fled"); }
+    if (this.truck === "come" && (T.mode === "flee" || T.mode === "none")) { this.truck = "fled"; this.choose("truck3", true); say("kod_fled"); }
     if (T.mode === "wreck" && this.truck && this.truck !== "dead") { this.truck = "dead"; this.choose("truck3", false); C.clear(); say("kar_killed"); say("kod_killed"); }
     if (this.full && !C.busy && !this.times.length && (this.truck !== "come")) { this.full = false; this._later(1.5, () => C.say("kod_next", { ask: true, then: () => this._end() })); }
   }
@@ -103,8 +103,7 @@ export class Story {
     if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._point(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._point(null); C.clear(); C.say(d < 10 && this.game.hull.parts.track ? "kar_blown" : "kar_cleared", { keep: true });
-      if (!this.kept.role) { this.kept.role = true; this._keep(); C.say("kar_role"); } return;
+      this.told = true; this._point(null); C.clear(); C.say(d < 10 && this.game.hull.parts.track ? "kar_track" : "kar_cleared", { keep: true }); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._point(null); return; } // driven past it
     if (this.warned || d > WARN || A.phase !== "set") return; this.warned = true;
@@ -113,14 +112,13 @@ export class Story {
   }
   // ---------- 2. the ambush
   _watchFight(dt, st) {
-    const G = this.game, C = this.comms, T = G.trophy; if (!G.ambush.fighting) { this.seenStop = T.stopped; this.locked = this.launched = false; this.stand = 0; return; }
+    const G = this.game, C = this.comms, T = G.trophy; if (!G.ambush.fighting) { this.locked = this.launched = false; this.stand = 0; return; }
     const lock = T.lock;
     if (lock && !this.locked) { this.locked = true; this.side = this.clock; C.say("kod_trophy", { now: true }); }
     else if (lock && this.clock - this.side > 9) { // from which side the next ones come
       const a = wrap(Math.atan2(lock.p.x - st.pos.x, lock.p.z - st.pos.z) - G.view.yaw), b = Math.abs(a); if (b > 0.6) { this.side = this.clock; if (C.queue.length < 2) C.say(b > 2.3 ? "kar_behind" : a > 0 ? "kar_left" : "kar_right"); }
     }
     if (!this.launched && G.squad.rockets.length) { const n = G.squad.rockets.length; this.first = (this.first || 0) + dt; if (n > 1 || this.first > 0.5) { this.launched = true; this.first = 0; if (n === 2) C.say("kar_launch"); } } // the two leave a moment apart
-    if (T.stopped > this.seenStop) { this.seenStop = T.stopped; if (C.queue.length < 1) C.say("kar_stopped"); }
     this.stand = Math.abs(st.speed) < 1 && !G.site.stuck ? this.stand + dt : 0;
     if (this.stand > STAND && this.scolded < 2) { this.scolded++; this.stand = -20; C.say("kod_move"); }
   }
