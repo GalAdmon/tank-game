@@ -14,8 +14,8 @@ export class Campaign {
     el.querySelector("button").addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - this.shown > 400) this.retry(); }); // (not a finger that was still firing)
     addEventListener("keydown", (e) => { if (e.code === "Enter" && el.classList.contains("on")) this.retry(); });
     G.hull.onLost.push(() => { this.wait = 2.6; document.body.classList.add("lost"); G.sight.toggle(false); });
-    G.ambush.onEnd = (how, r) => this._after(how, r);
-    G.supplied = () => { if (this.off) return; if (this.stage === "ambush") G.ambush.next(0.3); else G.squad.next(); };
+    G.ambush.onEnd = (how, r) => this._after(how, r); // (the story, story.js, goes before all of this: its three stages are the range, the first ambush and the ammunition after it)
+    G.supplied = () => { if (this.off || G.story?.supplied()) return; if (this.stage === "ambush") G.ambush.next(0.3); else G.squad.next(); };
     G.teamGone = () => { if (this.off) return; if (++this.teams < TEAMS) G.squad.next(); else { this.stage = "ambush"; G.ambush.next(25); } };
   }
   // the whole order of play from its beginning
@@ -27,6 +27,7 @@ export class Campaign {
     const G = this.game, won = how === "won"; this.teams = 0;
     G.learn?.say(won ? `מארב נהדף. נפגעי אויב: ${r.dead}` : "נותק מגע", 5, 4);
     if (won) G.ambush.level++;
+    if (G.story?.fought()) return;
     this.stage = "teams"; this.later = 7;
   }
   // the ammunition after a fight: nobody else goes for this one

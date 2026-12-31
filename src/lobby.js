@@ -4,6 +4,7 @@
 // The menu button (top left) during play comes back here.
 import { CREDITS } from "./credits.js";
 import { setupCatalog } from "./catalog.js";
+import { TITLES } from "./story.js";
 
 const KEY = "tankSettings";
 const isTouch = matchMedia("(pointer: coarse)").matches;
@@ -34,7 +35,7 @@ export function setupLobby(game, { quality, touch }) {
   el.innerHTML = `
     <div class="page main" dir="rtl">
       <h1 lang="he" class="glitch" aria-label="מרכבה"><svg class="gR" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gC" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gM" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><i class="noise" aria-hidden="true"></i></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
-      <button class="primary" data-go="play">פעל</button>
+      <button class="primary" data-go="play">פעל</button><p class="at"></p>
       <button data-go="train">אימון</button>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לחץ על שיתוף, בחר <b>הוספה למסך הבית</b> ופתח משם. הגבר בהירות במרכז הבקרה.</p>` : ""}
     </div>
@@ -45,6 +46,7 @@ export function setupLobby(game, { quality, touch }) {
       <label>גרפיקה</label>${seg("graphics", [["auto", "אוטומטי"], ["low", "נמוכה"], ["medium", "בינונית"], ["high", "גבוהה"]], set.graphics)}
       <label>מד FPS</label>${seg("fps", [["on", "הצג"], ["off", "הסתר"]], set.fps ? "on" : "off")}
       <label>יכולות</label>${seg("abilities", [["learn", "נפתחות בהדרגה"], ["all", "הכל פתוח"]], set.abilities)}
+      <label>עלילה</label><div class="seg">${TITLES.slice(1).map((t, i) => `<button data-stage="${i + 1}">${i + 1}. ${t}</button>`).join("")}</div>
       <label>תרגול</label><div class="seg"><button data-try="range">מטווח</button><button data-try="spider">עכביש</button><button data-try="ambush">מארב עכביש</button><button data-try="brood">עכבישונים</button><button data-try="thief">טנדר</button><button data-try="atambush">מארב נ״ט</button><button data-try="squad">חוליית RPG</button><button data-try="soldiers">חיילים</button></div>
       <label>רמזים</label><div class="seg"><button data-hints="reset">הצג שוב מההתחלה</button></div>
       <button class="back" data-go="main">חזרה</button>
@@ -123,6 +125,7 @@ export function setupLobby(game, { quality, touch }) {
   };
   const open = () => {
     document.body.classList.add("lobby"); el.style.display = "flex"; show("main");
+    { const n = game.story?.saved || 1; el.querySelector(".at").textContent = n > 1 && TITLES[n] ? `שלב ${n}: ${TITLES[n]}` : ""; } // where "פעל" goes on from
     game.sound?.lobbySong?.(true);
     game.freezeTurret = true; // the turret holds still while the camera circles
     document.exitPointerLock?.();
@@ -150,6 +153,8 @@ export function setupLobby(game, { quality, touch }) {
     if (go === "play") play(); else if (go === "train") play(game.train); else if (go) show(go);
     const drill = e.target.closest("[data-try]")?.dataset.try;
     if (drill) { play(() => game.practice?.(drill)); return; }
+    const stage = e.target.closest("[data-stage]")?.dataset.stage;
+    if (stage) { play(() => game.playStage?.(+stage)); return; }
     const again = e.target.closest("[data-hints]");
     if (again) { game.learn?.reset(); again.textContent = "הרמזים יופיעו שוב"; return; }
     const b = e.target.closest(".seg button");

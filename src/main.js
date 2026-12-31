@@ -54,6 +54,7 @@ import { Jam } from "./jam.js";
 import { MiniMap } from "./minimap.js";
 import { canvasSize } from "./canvassize.js";
 import { trained, setTrained } from "./progress.js";
+import { Story, LAST } from "./story.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance" }, true);
@@ -390,11 +391,11 @@ const soldierDrill = new SoldierDrill(soldiers);
 let spiders = false; G.holdEnemies = () => !spiders; // the spiders come only in their practice scenarios: the ambush has taken their place (Gal 2026-12-26)
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
-const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
+const intro = (G.intro = new Intro(G, { onDrive: () => { rangeMark ||= markRange(); G.story?.aimed(); }, onArmed: () => { unmarkRange(); mortar.unlocked = true; } }));
 G.armed = () => intro.armed;
 G.rangeDone = () => {
   if (!drilled) { setTrained(); G.training = false; if (G.everything) G.unlockAll = true; }
-  if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled) supply.first();
+  if (!drilled && !range.fired.has("btnMortar")) learn.on("mortar"); if (!drilled && !G.story?.ranged()) supply.first();
 };
 const campaign = (G.campaign = new Campaign(G)); // practice, ammunition, then the ambush, and what follows it
 G.unlockAll = G.everything = new URLSearchParams(location.search).has("all"); // everything: what the player asked for, unlockAll: what holds right now
@@ -437,8 +438,9 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const throttle = hull.lost ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
-  const drive = hull.drive, steer = hull.lost ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
+  const still = hull.lost || G.story?.dark; // nobody drives in the dark between two stages
+  const throttle = still ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
+  const drive = hull.drive, steer = still ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
   const top = MAX_FWD * drive * uphill(-state.pitch), topRev = MAX_REV * Math.max(drive, 0.5) * uphill(state.pitch); // slower on a climb; speed carries it part of the way
   if (throttle > 0) state.speed = state.speed < 0 ? approach(state.speed, 0, BRAKE * dt) : approach(state.speed, top * throttle, (state.speed > top ? BRAKE * 0.6 : ACCEL) * dt);
@@ -580,7 +582,7 @@ scene.onBeforeRenderObservable.add(() => {
   // the turret spin comes with the other weapons, on leaving the compound: Gal gave it a fixed place on the screen (2026-12-27)
   if (!spin.unlocked && (G.unlockAll || intro.armed)) spin.unlocked = true;
   spinLesson.update(dt);
-  intro.update(dt, state, view);
+  G.story?.update(dt); intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
@@ -641,6 +643,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
+  G.story.clear();
   slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
@@ -651,12 +654,15 @@ const newRange = () => { // set up afresh, every target standing
   range = G.range = new FiringRange(scene, terrain, G); weapons.targets.unshift(range);
 };
 const newGame = () => { wipe(); learn.clear(); campaign.reset(); spiders = drilled = false; begun = true; };
-// the first mission, for whoever has done the practice: just as it goes on when the practice ends
-const mission = () => {
+// out of the range, everything cleared away: where the story's later stages begin (story.js)
+const fresh = () => {
   newGame(); G.training = false; if (G.everything) G.unlockAll = true;
   intro.skip(); drilled = true; range.end(); drilled = false; // the range stands there, but teaches nothing
-  park(CHECKPOINT); supply.first("תחמושת בשטח. נוע לסימון", true);
+  park(CHECKPOINT);
 };
+const story = (G.story = new Story(G, { fresh }));
+// past the end of the story so far: ammunition, an ambush, and on it goes (campaign.js)
+const mission = () => { fresh(); story.stage = story.saved; supply.first("תחמושת בשטח. נוע לסימון", true); };
 // the practice from its first step: aiming, driving, the range
 G.train = () => {
   if (begun) { // the compound and the range may be wrecked, or gone in the dust
@@ -665,16 +671,18 @@ G.train = () => {
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
-  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]);
+  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1, true);
 };
-// "פעל": carries on with a game already going. Whoever only went back to the practice goes on to the mission
-G.enter = () => { if (trained() && (!begun || G.training)) mission(); begun = true; };
+// "פעל": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
+const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n, true); begun = true; };
+G.enter = () => { if (!begun || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
+G.playStage = stages;
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal
   G.unlockAll = true; intro.skip(); drilled = kind !== "range"; campaign.off = drilled; campaign.later = 0; spiders = ["spider", "ambush", "brood"].includes(kind); if (drilled) supply.sent = 1; // a drill skips the first drop, but running low still brings more
   if (drilled) range.end(); // straight to the enemy: no tutorial
-  if (kind === "range") newRange();
+  if (kind === "range") { newRange(); story.on = true; story.stage = 1; }
   park(kind === "range" ? [FIRST_RAMP.x, 50, 0] : [70, 120, 0.3]);
   if (kind === "spider") { spider._spawn(state.pos, view.yaw, 75); spider.count = 2; spider.aggro = true; spider._go("hunt"); }
   if (kind === "ambush") { spider.count = 2; spider.wait = 2; } // the third one always comes up out of the sand

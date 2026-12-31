@@ -7,7 +7,7 @@ const KEY = "tankLearned";
 const HINTS = { // event -> [text, seconds, how urgent]
   mortar: ["מרגמה: החזק, כוון, שחרר", 5, 3],
   squad: ["היתקלות! חוליית נ״ט", 3.2, 3],
-  trophy: [(g) => (g.slew?.on ? "יורט. על היורה, אש!" : "יורט"), 3, 2],
+  trophy: [(g) => (g.story?.on ? "על היורה, אש!" : g.slew?.on ? "יורט. על היורה, אש!" : "יורט"), 3, 2],
   grab: [(g) => (g.spin?.unlocked ? "נתפסנו! הפעל מכת צריח" : "נתפסנו! צודד צריח"), 4, 4], // the button only comes with the brood
   retreat: ["נגח במלוא המהירות", 3.5, 1],
   brood: ["עכבישונים! רסס או דרוס", 4, 3],
@@ -33,6 +33,7 @@ export class Learn {
   }
   // a line that is not once-ever (the target range): cuts in over anything less urgent
   say(text, secs, level = 2) {
+    const other = this.game.story?.takes(text); if (other === null) return; if (other) text = other; // the story's voices say it, or it is said more briefly
     if (this.left > 0 && this.level > level) return;
     if (this.left <= 0) this.game.sound?.hint?.();
     this.showing = null; this.level = level; this.el.textContent = text; this.el.classList.add("on"); this.left = secs;
