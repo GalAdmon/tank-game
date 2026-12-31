@@ -1,7 +1,7 @@
 // Dug-in infantry on the target range (Gal 2026-12-24): cardboard soldiers of the kind the IDF shoots at, standing in a
 // position dug into the sand, under a camouflage net on poles so the player can tell from afar what it is. The sand heaped
 // in front stops anything fired flat. A mortar bomb drops in from above: the figures are thrown into the air with a
-// column of sand and dust, the poles go over and the net is ripped loose and comes down over the hole.
+// column of sand and dust, the poles go over and the net is ripped loose and comes down over the hole. A tank that drives into it brings all of it down (bump).
 // Everything here is one mesh with one drawn texture: one draw call for both positions.
 import { Mesh, VertexData, Vector3, StandardMaterial, DynamicTexture, Texture, Color3, Matrix } from "./babylon.js";
 import { DUGOUTS, DUG } from "./berms.js";
@@ -107,6 +107,7 @@ export class Dugouts {
       const k = j * NX + i; if (i < NX - 1) pull(k, k + 1, c.sx); if (j < NZ - 1) pull(k, k + NX, c.sz);
     }
     let move = 0;
+    if (post.over) this._clothTank(post, dt);
     if (c.awake) for (let k = 0; k < NX * NZ; k++) {
       const a = k * 3, y = post.patch.at(P[a], P[a + 2]) + 0.05;
       if (P[a + 1] < y) { P[a + 1] = y; O[a] += (P[a] - O[a]) * 0.7; O[a + 2] += (P[a + 2] - O[a + 2]) * 0.7; O[a + 1] = y; }
@@ -120,7 +121,7 @@ export class Dugouts {
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const a = (j * NX + Math.max(0, i - 1)) * 3, b = (j * NX + Math.min(NX - 1, i + 1)) * 3, c = (Math.max(0, j - 1) * NX + i) * 3, d = (Math.min(NZ - 1, j + 1) * NX + i) * 3;
       const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[c], vy = P[d + 1] - P[c + 1], vz = P[d + 2] - P[c + 2];
-      let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = (Math.hypot(x, y, z) || 1) * (y < 0 ? -1 : 1), k = (start + j * NX + i) * 3;
+      let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.hypot(x, y, z) || 1, k = (start + j * NX + i) * 3;
       N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l;
     }
     this.posed.dirty = true;
@@ -183,24 +184,69 @@ export class Dugouts {
     return done;
   }
 
-  // the tank drives through: figures and poles go down in front of it
+  // The tank drives into the position (Gal 2026-12-31: it has to be destroyed). The net is one piece tied to every pole and peg,
+  // so as soon as the hull catches it the lot comes down: pegs pull out, poles snap or are yanked over toward the tank, the
+  // figures go down with them, and the net is carried up over the hull, slides off its back and is left flat on the sand.
   bump(st) {
-    const c = Math.cos(st.heading), s = Math.sin(st.heading), under = (x, z) => { const dx = x - st.pos.x, dz = z - st.pos.z; return Math.abs(dx * c - dz * s) < 2 && Math.abs(dx * s + dz * c) < 5; };
-    const push = new Vector3(s, 0, c).scale(st.speed);
+    let lose = 0;
     for (const post of this.posts) {
-      if (Math.hypot(st.pos.x - post.x, st.pos.z - post.z) > 14) continue;
-      for (const m of post.men) if (m.up && under(m.x, m.z)) { this._throw(post, m, push.scale(0.8), 2); this.game.sound?.cardboard?.(st.pos, 0.6); if (post.men.every((q) => !q.up)) post.hit = true; }
-      post.poles.forEach((q, i) => {
-        if (!q.up) return; const b = this.posed.box(q.start, q.count); if (!under(b.c.x, b.c.z)) return;
-        q.up = false; q.chunk = new Chunk(b.c, b.h); q.chunk.v.copyFrom(push.scale(0.7)); q.chunk.w.set(c * 1.5, 0, -s * 1.5);
-        const [pi, pj] = post.pins[i], cl = post.cloth; cl.pin[pj * NX + pi] = 0; if (!cl.awake) cl.o.set(cl.p); cl.awake = 6; cl.idle = 0;
-      });
+      const near = Math.hypot(st.pos.x - post.x, st.pos.z - post.z) < 14, c = post.cloth;
+      if (!near) { if (post.tank && post.over) this._wake(post); post.tank = null; continue; } // whatever was still caught on it drops off
+      const k = (post.tank ||= {}); k.x = st.pos.x; k.z = st.pos.z; k.y = st.y; k.v = st.speed; k.s = Math.sin(st.heading); k.c = Math.cos(st.heading); k.tilt = Math.sin(st.pitch);
+      if (post.over || !c.pin.some((q) => q) || !this._caught(post)) continue;
+      post.over = 1e-3; post.hit = true; lose = 0.06; this._wake(post);
+      this.game.sound?.netTear?.(st.pos);
+    }
+    return lose;
+  }
+  _wake(post) { const c = post.cloth; if (!c.awake) c.o.set(c.p); c.awake = 5; c.idle = 0; }
+  // a point beside the tank's middle: m to its left and ahead of it
+  _local(k, x, z) { const dx = x - k.x, dz = z - k.z; return [dx * k.c - dz * k.s, dx * k.s + dz * k.c]; }
+  // how high the tank is there over the ground it stands on (0 = no tank): the sloping nose, the deck, the turret
+  _roof(u, w) { return Math.abs(u) > 1.9 || Math.abs(w) > 4 ? 0 : Math.abs(u) < 1.5 && w > -3.4 && w < 1.5 ? 2.65 : 1.8 - Math.max(0, w - 2) * 0.35; }
+  _caught(post) {
+    const k = post.tank, P = post.cloth.p;
+    for (let a = 0; a < P.length; a += 3) { const [u, w] = this._local(k, P[a], P[a + 2]), top = this._roof(u, w); if (top && P[a + 1] < k.y - k.tilt * w + top) return true; }
+    return post.men.some((m) => m.up && this._roof(...this._local(k, m.x, m.z)));
+  }
+  // what is still standing goes at once if the hull is on it, the rest a moment later: the further off, the later the pull reaches it
+  _overrun(post, dt) {
+    const k = post.tank, c = post.cloth, S = this.game.sound; post.over += dt;
+    const due = (x, z) => { if (!k) return true; const [u, w] = this._local(k, x, z); return !!this._roof(u, w) || post.over > 0.12 + 0.11 * Math.max(0, Math.hypot(Math.max(0, Math.abs(u) - 1.9), Math.max(0, Math.abs(w) - 4))); };
+    const pull = (x, z) => { // knocked along by the hull, or dragged in toward it
+      if (!k) return new Vector3(0, 0, 0.5);
+      if (this._roof(...this._local(k, x, z))) return new Vector3(k.s, 0, k.c).scale(k.v * 0.7);
+      const d = new Vector3(k.x - x, 0, k.z - z).normalize().scale(1.2); return d.addInPlaceFromFloats(k.s * k.v * 0.2, 0, k.c * k.v * 0.2);
+    };
+    let left = 0;
+    for (const m of post.men) if (m.up) { if (due(m.x, m.z)) { this._throw(post, m, pull(m.x, m.z), 2); S?.cardboard?.(new Vector3(m.x, post.y, m.z), 0.6); } else left++; }
+    post.poles.forEach((q, i) => {
+      if (!q.up) return; const b = this.posed.box(q.start, q.count); if (!due(b.c.x, b.c.z)) { left++; return; }
+      const v = pull(b.c.x, b.c.z), l = v.length() || 1, w = Math.min(3, 0.8 + l * 0.3) / l, [pi, pj] = post.pins[i];
+      q.up = false; q.chunk = new Chunk(b.c, b.h, { bounce: 0.15 }); q.chunk.v.copyFrom(v); q.chunk.w.set(v.z * w, 0, -v.x * w); // the top leads
+      c.pin[pj * NX + pi] = 0; S?.woodSnap?.(b.c);
+    });
+    for (let n = 0; n < NX * NZ; n++) if (c.pin[n] === 1) { if (due(c.p[n * 3], c.p[n * 3 + 2])) c.pin[n] = 0; else left++; }
+    if (!left) post.over = Infinity; // all of it is down
+  }
+  // the net against the tank: what is up on it rides along a little and slips back; what is low is pressed into the sand by the tracks
+  _clothTank(post, dt) {
+    const k = post.tank, { p: P, o: O } = post.cloth; if (!k) return;
+    for (let a = 0; a < P.length; a += 3) {
+      const [u, w] = this._local(k, P[a], P[a + 2]), top = this._roof(u, w); if (!top) continue;
+      const g = k.y - k.tilt * w, h = P[a + 1] - g; if (h > top + 0.06) continue;
+      if (h > 0.9) {
+        P[a + 1] += Math.min(0.2, top + 0.06 - h); O[a + 1] = P[a + 1];
+        for (const [i, v] of [[0, k.s * k.v], [2, k.c * k.v]]) { const own = P[a + i] - O[a + i]; O[a + i] = P[a + i] - (own + (v * dt - own) * 0.12); }
+      } else { P[a + 1] = Math.max(post.patch.at(P[a], P[a + 2]) + 0.04, P[a + 1] - 0.12); O[a] = P[a]; O[a + 1] = P[a + 1]; O[a + 2] = P[a + 2]; }
     }
   }
 
   update(dt) {
     this.t = (this.t || 0) + dt;
     for (const post of this.posts) {
+      if (post.over && post.over < Infinity) this._overrun(post, dt);
+      if (post.over && post.tank?.v && post.cloth.awake < 3) this._wake(post); // the net may still be lying on it
       for (const m of post.men) {
         if (m.chunk) { if (!m.chunk.still) { if (m.chunk.step(dt, post.patch.at) > 2.5 && !m.thud) { m.thud = true; this.game.sound?.cardboard?.(m.chunk.p, 0.35); } this.posed.pose(m.start, m.count, m.chunk.matrix()); } continue; }
         if (m.shake <= 0) continue;
