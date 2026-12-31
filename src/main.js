@@ -678,10 +678,11 @@ G.train = () => {
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = spin.unlocked = false;
   unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1);
 };
-// "פעל": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
+// "המשך": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
 const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n); begun = true; };
-G.enter = () => { if (!begun || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
+G.enter = () => { if (!begun || drilled || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
 G.playStage = stages;
+G.restart = () => { story.forget(); G.train(); begun = true; }; // "התחל", and "התחל מההתחלה" once the player has confirmed it
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal

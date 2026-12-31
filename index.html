@@ -417,6 +417,10 @@
     #lobby .main button { width: 21vw; height: 12vh; padding: 0; font-size: 5vh; margin: 0;
       background: rgba(255,250,235,.16); color: #7dff9a; border: 1.5px solid transparent; }
     #lobby .main button.primary { border-color: #7dff9a; margin-bottom: 2vh; }
+    #lobby.fresh .played { display: none; }
+    #lobby .ask { position: fixed; inset: 0; z-index: 3; display: none; align-items: center; justify-content: center; background: rgba(11,9,6,.6); } #lobby.asking .ask { display: flex; }
+    #lobby .ask > div { background: rgba(30,26,20,.94); padding: 22px 30px 24px; max-width: 80vw; text-align: center; } #lobby .ask b { font-size: 30px; font-weight: 600; } #lobby .ask p { margin: 6px 0 18px; font-size: 19px; }
+    #lobby .ask button { min-width: 136px; min-height: 48px; margin: 0 5px; } #lobby .ask .wipe { color: #ff9d8a; border-color: #ff9d8a; }
     /* everything that is not playing, behind one button in the corner: the same place and look as the menu button during play (Gal 2026-12-27) */
     #burger, #burgerList { display: none; position: absolute; left: 0; }
     #lobby.home #burger { display: block; } #lobby.home.unfolded #burgerList { display: flex; }

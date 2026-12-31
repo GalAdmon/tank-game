@@ -37,6 +37,8 @@ export class Story {
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
+  get played() { return !!this.kept.stage; }
+  forget() { this.kept = { choices: {} }; this._keep(); } // the player starts all over
   _keep() { try { localStorage.setItem(KEY, JSON.stringify(this.kept)); } catch { /* until the page closes */ } }
   _reach(n) { this.stage = n; this.kept.stage = n; this._keep(); }
   choose(what, mercy) { this.kept.choices[what] = mercy ? 1 : -1; this._keep(); } // by name, so playing a stage again replaces the choice and does not count twice
@@ -81,7 +83,11 @@ export class Story {
   aimed() { if (this.on && this.stage === 1) this.comms.say("kod_range"); }
   ramp() { if (this.on && this.stage === 1) { this.comms.say("kod_ramp"); } }
   weapon(btn) { if (this.on && this.stage === 1) this.comms.say(btn === "btnMg" ? "kod_mg" : "kod_mortar", { now: true }); }
-  ranged() { if (!this.on || this.stage !== 1) return false; this._later(1.6, () => { this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true; }
+  ranged() {
+    if (!this.on || this.stage !== 1) return false;
+    if (this.saved > 1) { this._later(2.5, () => this.game.playStage(this.saved)); return true; } // only practising again: back to where the player had got to
+    this._later(1.6, () => { this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true;
+  }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
     this._point(null); this._later(3.5, () => this.comms.say("kod_alive", { keep: true, then: () => this._later(2, () => { this._reach(3); this._ammo(); }) })); return true;

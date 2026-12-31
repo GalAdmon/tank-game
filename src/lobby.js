@@ -35,10 +35,15 @@ export function setupLobby(game, { quality, touch }) {
   el.innerHTML = `
     <div class="page main" dir="rtl">
       <h1 lang="he" class="glitch" aria-label="מרכבה"><svg class="gR" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gC" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><svg class="gM" viewBox="0 0 1120 173" aria-hidden="true"><path d="M1062 0h58v173h-58zM136 0h58v173h-58zM838 0h58v173h-58zM614 0h58v173h-58zM360 0h58v173h-58zM1014 115h101v58h-101zM926 0h141v58h-141zM0 0h141v58h-141zM702 0h141v58h-141zM478 0h141v58h-141zM224 0h141v58h-141zM478 115h141v58h-141zM224 115h224v58h-224zM926 0h58v173h-58zM0 88h58v85h-58z" fill="currentColor"/></svg><i class="noise" aria-hidden="true"></i></h1><p class="sub">מדבר אינסופי. טנק אחד.</p>
-      <button class="primary" data-go="play">פעל</button>
-      <button data-go="train">אימון</button>
+      <button class="primary" data-go="play"></button>
+      <button class="played" data-go="ask">התחל מההתחלה</button>
+      <button class="played" data-go="train">אימון</button>
       ${iosBrowser ? `<p class="tip">מסך מלא באייפון: לחץ על שיתוף, בחר <b>הוספה למסך הבית</b> ופתח משם. הגבר בהירות במרכז הבקרה.</p>` : ""}
     </div>
+    <div class="ask" dir="rtl" role="dialog" aria-modal="true" aria-labelledby="askTitle"><div>
+      <b id="askTitle">להתחיל מההתחלה?</b><p>כל ההתקדמות במשחק תימחק.</p>
+      <button data-go="unask">ביטול</button><button class="wipe" data-go="restart">מחק והתחל</button>
+    </div></div>
     <div class="page settings" dir="rtl">
       <h2>הגדרות</h2>
       <label>סאונד</label>${seg("sound", [["on", "פועל"], ["off", "כבוי"]], game.sound?.muted ? "off" : "on")}
@@ -123,8 +128,12 @@ export function setupLobby(game, { quality, touch }) {
     catalog.open(page === "sounds");
     for (const p of el.querySelectorAll(".page")) p.style.display = p.classList.contains(page) ? "flex" : "none";
   };
+  const ask = (on) => { el.classList.toggle("asking", on); if (on) el.querySelector("[data-go=unask]").focus({ preventScroll: true }); };
+  const first = () => play(game.story.played ? game.enter : game.restart); // the green button
   const open = () => {
-    document.body.classList.add("lobby"); el.style.display = "flex"; show("main");
+    document.body.classList.add("lobby"); el.style.display = "flex"; show("main"); ask(false);
+    // the first time there is only one thing to do. After that the game goes on from where the player got to (story.js)
+    const played = game.story.played; el.classList.toggle("fresh", !played); el.querySelector("[data-go=play]").textContent = played ? "המשך" : "התחל";
     game.sound?.lobbySong?.(true);
     game.freezeTurret = true; // the turret holds still while the camera circles
     document.exitPointerLock?.();
@@ -149,7 +158,8 @@ export function setupLobby(game, { quality, touch }) {
     const go = e.target.closest("[data-go]")?.dataset.go;
     if (e.target.closest("#burger")) { unfold(!el.classList.contains("unfolded")); return; }
     if (!go) unfold(false);
-    if (go === "play") play(); else if (go === "train") play(game.train); else if (go) show(go);
+    if (go === "ask" || go === "unask") { ask(go === "ask"); return; } if (go === "restart") { ask(false); play(game.restart); return; }
+    if (go === "play") first(); else if (go === "train") play(game.train); else if (go) show(go);
     const drill = e.target.closest("[data-try]")?.dataset.try;
     if (drill) { play(() => game.practice?.(drill)); return; }
     const stage = e.target.closest("[data-stage]")?.dataset.stage;
@@ -175,8 +185,8 @@ export function setupLobby(game, { quality, touch }) {
   addEventListener("keydown", (e) => {
     if (!document.body.classList.contains("lobby")) return;
     e.stopImmediatePropagation();
-    if (e.code === "Escape") unfold(false);
-    if (e.code === "Enter" && !e.target.closest?.("button") && el.querySelector(".main").style.display !== "none") play();
+    if (e.code === "Escape") { unfold(false); ask(false); }
+    if (e.code === "Enter" && !e.target.closest?.("button") && el.querySelector(".main").style.display !== "none" && !el.classList.contains("asking")) first();
   }, true);
   game.scene.onBeforeRenderObservable.add(() => {
     if (document.body.classList.contains("lobby")) game.view.yaw += game.scene.getEngine().getDeltaTime() * 0.00012;
