@@ -15,6 +15,7 @@ const HIT = { // strength lost: [front, side, rear] of the hull, then of the tur
   // at least 20 for every rocket that gets through: four at most can be survived, never five (Gal 2026-12-29)
   rpg: { hull: [21, 24, 33], turret: [20.5, 23, 28], door: 50 }, charge: { hull: [21, 24, 33], turret: [21, 24, 33] }, // a side charge does what a rocket does, low down: always the track (Gal 2026-12-29)
 };
+const BITE = [8.5, 9.2]; // the giant spider: one bite of the three in every attack. So four whole attacks finish the tank, as four rockets do (Gal 2026-12-31), and whoever shakes it off early is hurt less
 const MEND = { track: 16, engine: 18, turret: 12, gun: 16, fire: 6, crew: 15 }; // s until the crew has it going again
 // broken, then patched up in the field: it works again, but not as new, until spare parts come (Gal 2026-12-29: damage has to be felt)
 const BROKEN = { track: 0.32, engine: 0.55, turret: 0.45, gun: 0.55 }, WORN = { track: 0.82, engine: 0.86, turret: 0.8, gun: 0.85 };
@@ -61,7 +62,7 @@ export class Hull {
   // something has hit the tank. kind: rpg, charge, mortar (o.near: m from the hull), sniper. o.from: {x, z}, the way back to
   // where it came from (else: the side of the tank p is on). -> strength lost; 0 for a rocket: it slid off
   hit(kind, p, o = {}) {
-    if (this.lost) return 0; const z = this.zone(p), f = z.face; this.count++; this.quiet = 0; let d = 0;
+    if (this.lost) return 0; const z = this.zone(p), f = z.face; this.count++; this.quiet = 0; this.last = kind; let d = 0;
     const out = (part, k = 1) => { const was = this.parts[part]; this.parts[part] = Math.max(was || 0, MEND[part] * k); if (part === "track") this.pull = z.left ? 1 : -1; if (!was) this.game.learn?.say(PARTS[part], 3.2, 3); };
     if (kind === "rpg") {
       if (this._glances(z, o.from)) { this.game.hitFrom?.show(o.from.x, o.from.z, 0); this.game.learn?.say("ריקושט", 1.6, 1); return 0; }
@@ -70,6 +71,7 @@ export class Hull {
       else if (f === 0) { if (Math.random() < 0.4) out("engine"); } else if (f === 1) { if (Math.random() < (p.y < this.game.state.y + 1.3 ? 0.75 : 0.4)) out("track"); } else { if (Math.random() < 0.6) out("fire"); out("crew"); } // the crew sits at the back, behind the thinnest armour
     } else if (kind === "charge") { d = HIT.charge.hull[f] * (o.k ?? 1); if ((o.k ?? 1) > 0.5) out("track", 1.1); }
     else if (kind === "mortar") { const near = o.near; d = near < 1 ? rnd(10, 14) : near < 4 ? rnd(3, 5) : near < 8 ? 1.2 : 0; }
+    else if (kind === "spider") { d = rnd(...BITE); if (o.last) { const r = Math.random(); if (r < 0.45) out("track"); else if (r < 0.75) out("turret"); } } // it tears at what sticks out
     else if (kind === "rifle") { // at the glass on the roof: mostly it only rings
       if (this.sights >= RIFLE_MOST || Math.random() > RIFLE_SIGHT) { this.count--; return 0; } this.game.jam?.hit(); this._sightWorse();
     } else if (kind === "sniper") { this.game.jam?.hit(); if (this.sights < SIGHT_GONE) this._sightWorse(); }
@@ -101,7 +103,7 @@ export class Hull {
       if (k === "fire") this.strength = Math.max(Math.min(this.strength, 6), this.strength - 0.8 * dt);
       if ((this.parts[k] -= dt * (this.parts.crew && k !== "crew" && k !== "fire" ? 0.6 : 1)) <= 0) { delete this.parts[k]; if (BROKEN[k]) this.worn[k] = true; if (k === "track") { this.pull = 0; this.game.learn?.say("זחל תוקן חלקית", 2.2, 2); } }
     }
-    if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting && !this.game.squad?.on) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
+    if (this.quiet > 14 && this.strength < 60 && !this.game.ambush?.fighting && !this.game.squad?.on && !(this.game.spider?.visible && this.game.spider.aggro)) this.strength = Math.min(60, this.strength + dt * 0.8); // out of the fight the crew patches up what it can
     this._smoke(this.parts.fire ? "fire" : null); this._place();
   }
   // fire and its smoke: at the back while it burns, all of it once it is destroyed. A hit engine does not smoke (Gal 2026-12-29)

@@ -26,6 +26,10 @@ Set by Gal (27.12.2026): the game explained too much in words. For every line sh
 3. **Every instruction to the player is in the imperative, singular** (imperative set by Gal, 29.12.2026): "נוע לסימון", "פרוס עשן", "אל תעצור". Not the infinitive ("לנוע"), not the plural ("סעו"), not a bare noun ("מכת צריח"). Reports ("זחל נפגע") and names of controls stay as they are.
 4. Use terms most players know. No radio code words that need a dictionary.
 
+## The way of the story
+
+Whoever puts a new goal on the map calls `G.route.to(x, z)` (`src/route.js`). Up to 220 m to each side of that way there are no spiders; further out they get more and more (`src/wilds.js`).
+
 ## Specs: keep them true
 
 `docs/specs/` says in plain Hebrew what the tank and each enemy can and cannot do: `tank.md`, `giant-spider.md`, `spiderlings.md`, `ammo-thief.md`, `soldier.md`, `at-ambush.md`. `difficulty.md` is the 1 to 100 difficulty scale (Gal 29.12.2026): measure and update it at the end of any change that affects how hard a fight is. Gal reads these instead of the code.

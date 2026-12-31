@@ -55,6 +55,7 @@ export function smokeBetween(w, from, to) {
   }
   return false;
 }
+const HP = 200; // four shells that hit (Gal 2026-12-31; it was two)
 const BURIED = 6.5; // m the body lies under the sand before it bursts out
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -348,7 +349,7 @@ export class CamelSpider {
     // state
     this.pos = new Vector3(0, 0, 0); this.vel = new Vector3(); this.yaw = 0; this.y = 0;
     this.pitch = 0; this.roll = 0; this.bodyH = 3.0;
-    this.count = 0; this.hp = 100; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
+    this.count = 0; this.hp = HP; this.mode = "wait"; this.t = 0; this.wait = 6; this.flinch = 0; this.run = 0; this.pause = 0;
     this.pose = { rear: 0, palpUp: 0, jawOpen: 0, bite: 0, crouch: 0 };
     this.weave = new Weave(); this.nerve = new Nerve([0.35, 0.8], [1.8, 4.2]); this.dash = 0; this.dashSide = 1; this.stalk = 0; this.arc = 0; this.veer = 0; // evasion (evade.js)
     this.bitesDone = 0; this.stepSound = 0; this.hissT = 0;
@@ -398,7 +399,7 @@ export class CamelSpider {
     }
     return best;
   }
-  // Damage (Gal): 100 hp, no healing. Shell direct hit 50, shell landing close 25, machine-gun round 1.
+  // Damage (Gal): 200 hp, no healing. Shell direct hit 50, shell landing close 25, machine-gun round 1.
   onHit(p, big, v) {
     if (this.mode === "dying" || this.mode === "dead") return;
     this.splat.emitter = p.clone(); this.splat.manualEmitCount = big ? 120 : 4;
@@ -427,7 +428,7 @@ export class CamelSpider {
     this.flinch = Math.min(1, this.flinch + (big ? 1 : 0.06));
     // a shot gives the tank away: it knows where the shot came from, even through smoke
     this.aggro = true; this.known = 4; this.lastSeen.copyFrom(this.game.state.pos);
-    if (this.hp <= 0) { this._go("dying"); if (this.game.brood) this.game.brood.wait = 9; this.game.squad?.next(); this.game.sound?.spider?.("die", p); return; }
+    if (this.hp <= 0) { this._go("dying"); if (!this.game.wilds?.died()) { if (this.game.brood) this.game.brood.wait = 9; this.game.squad?.next(); } this.game.sound?.spider?.("die", p); return; }
     if (big) {
       const push = new Vector3(v.x, 0, v.z).normalize();
       this.vel.addInPlace(push.scale(7));
@@ -460,20 +461,21 @@ export class CamelSpider {
     this.dashSide = free(side) ? side : -side; this.dash = rnd(0.45, 0.85); this.pause = 0; this.run = Math.max(this.run, this.dash + rnd(0.3, 0.9)); this.weave.cut(); this.nerve.startle();
   }
 
-  _spawn(tankPos, viewYaw, near = 0) {
-    let a = viewYaw + (near ? 0 : rnd(-1.1, 1.1)), d = near || rnd(150, 180);
+  // how: { yaw, burst }: away from the story's way, where wilds.js says
+  _spawn(tankPos, viewYaw, near = 0, how = null) {
+    let a = viewYaw + (near ? 0 : rnd(-1.1, 1.1)), d = near || rnd(150, 180); if (how) a = how.yaw + rnd(-0.6, 0.6);
     // The first two walk in from the haze. After that every other one has dug itself in, as real camel spiders do
     // by day, and heaves itself out of the sand ahead of the tank: the same fight, but it starts at once and close.
-    let ambush = !near && this.count >= 2 && this.count % 2 === 0;
+    let ambush = how ? how.burst : !near && this.count >= 2 && this.count % 2 === 0;
     if (ambush) {
-      const st = this.game.state, b = st.heading + (st.speed < -1 ? Math.PI : 0) + rnd(-0.35, 0.35), r = 52 + Math.abs(st.speed) * 1.7;
+      const st = this.game.state, b = (how ? how.yaw : st.heading + (st.speed < -1 ? Math.PI : 0)) + rnd(-0.35, 0.35), r = 52 + Math.abs(st.speed) * 1.7;
       if (inCompound(tankPos.x + Math.sin(b) * r, tankPos.z + Math.cos(b) * r)) ambush = false; else { a = b; d = r; }
     }
     this.pos.set(tankPos.x + Math.sin(a) * d, 0, tankPos.z + Math.cos(a) * d);
     this.yaw = Math.atan2(tankPos.x - this.pos.x, tankPos.z - this.pos.z);
     this.y = this.terrain.heightAt(this.pos.x, this.pos.z) + this.bodyH;
     this.count++;
-    this.vel.set(0, 0, 0); this.hp = 100; this.flinch = 0; this.sink = 0;
+    this.vel.set(0, 0, 0); this.hp = (how && this.left) || HP; this.left = 0; this.flinch = 0; this.sink = 0;
     this.run = rnd(2.5, 4); this.pause = 0; this.aggro = false; this.known = 0; this.lastSeen.copyFrom(tankPos);
     this.weave.reset(); this.nerve.reset(); this.dash = 0;
     for (const L of this.legs) L.curl = 0;
@@ -499,14 +501,16 @@ export class CamelSpider {
     const seen = alive && this._canSee(tp, dist);
     if (seen) this.lastSeen.copyFrom(tp);
     const moving = Math.abs(state.speed) > 0.6 || Math.abs(state.turn) > 0.06;
-    if (alive && seen && moving && dist < 90 && !this.aggro) { this.aggro = true; if (["approach", "examine", "wander"].includes(this.mode)) this._go("hunt"); }
+    const wilds = this.game.wilds, leave = !!wilds?.safe; // it has lost interest for good: the tank is back on the story's way (wilds.js)
+    if (alive && seen && moving && dist < 90 && !this.aggro && !leave) { this.aggro = true; if (["approach", "examine", "wander"].includes(this.mode)) this._go("hunt"); }
     const toLast = new Vector3(this.lastSeen.x - this.pos.x, 0, this.lastSeen.z - this.pos.z), lastDist = toLast.length();
     const dirLast = lastDist > 0.01 ? toLast.scale(1 / lastDist) : dirTank;
     this.hpBar.style.opacity = alive && this.aggro && this.visible ? 1 : 0;
-    this.hpFill.style.width = `${this.hp}%`;
+    this.hpFill.style.width = `${(this.hp / HP) * 100}%`;
 
     // the tank is in a compound: enemies never attack there. It loses interest and walks off.
-    if (alive && inYard(tp.x, tp.z, 6) && !["wander", "retreat", "dying", "dead", "burst"].includes(this.mode)) { this.aggro = false; this._go("wander"); }
+    if (alive && (dist > 170 && leave || wilds?.on && dist > wilds.lost)) { this.left = leave ? HP : this.hp; this.setVisible(false); this.aggro = false; this.mode = "wait"; return; } // gone in the haze. Outrun, it is the same animal that comes up again: as badly hurt as it was
+    if (alive && (leave || inYard(tp.x, tp.z, 6)) && !["wander", "retreat", "dying", "dead", "burst"].includes(this.mode)) { this.aggro = false; this._go("wander"); }
     switch (this.mode) {
       case "wait":
         // compounds are safe ground (Gal 2026-12-22): no new enemy is born while the tank is inside one,
@@ -543,6 +547,7 @@ export class CamelSpider {
         if (this.t > 3.5) this._go("wander");
         break;
       case "wander": { // loses interest and strolls off, then comes back for another look later
+        if (leave) { wantDir = dirTank.scale(-1); wantSpeed = 13; break; }
         if (this.wanderYaw == null) this.wanderYaw = Math.atan2(-dirTank.x, -dirTank.z) + rnd(-0.9, 0.9);
         this.wanderYaw += Math.sin(this.t * 0.4) * 0.3 * dt;
         wantDir = new Vector3(Math.sin(this.wanderYaw), 0, Math.cos(this.wanderYaw)); wantSpeed = 4;
@@ -607,7 +612,7 @@ export class CamelSpider {
           const twist = rnd(0.04, 0.09) * side; state.heading += twist; view.yaw += twist;
           rock.v += rnd(-0.6, 0.6);
           if (this.game.weapons) this.game.weapons.shake = Math.max(this.game.weapons.shake || 0, 0.9);
-          this.game.hitFrom?.show(-dirTank.x, -dirTank.z, 10);
+          this.game.hull?.hit("spider", tp.subtract(dirTank.scale(3)), { from: { x: -dirTank.x, z: -dirTank.z }, last: this.bitesDone === times.length });
           this.game.haptic?.(1); // the phone shakes with the tank (Android: vibration; iPhone: a few ticks)
           this.dust.emitter = tp.add(new Vector3(0, 0.3, 0)); this.dust.manualEmitCount = Math.round(40 * Q.particles);
         }

@@ -97,7 +97,7 @@ export class Squad {
       m.u = S.add(p.x, p.z, Math.atan2(st.pos.x - p.x, st.pos.z - p.z), "crouch", { look, rpg: i < rpg }); if (m.u) this.men.push(m);
     });
     this.on = this.waiting = true; this.startled = 0; this.due = false; this.left = 0; this.pots = POTS; this.hot = -9; this.time = 0; this.count++; this.mg = this.weapons.mgCount;
-    this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. סרוק בכוונת", 5, 3);
+    this.game.route?.to(g.x, g.z); this._mark(g); this.game.learn?.say("חוליית נ״ט בגזרה. סרוק בכוונת", 5, 3);
     return true;
   }
   // roughly where they are: the area, not the men
@@ -337,7 +337,7 @@ export class Squad {
       if (this.on && !this.waiting && this._shotAt()) this.hot = this.time;
       if (this.on && this.waiting) { const hurt = this.men.some((m) => m.u.down || m.u.clip === "hit"); if (this._shotAt() || this.startled > 0) this.startled = (this.startled || 0) + dt; if (hurt || this.startled > STARTLE) this._open(true); else if (!safe && near < (this.eye ? OPEN : OPEN * 0.7) && !up.every((m) => smokeBetween(this.weapons, m.u, st.pos))) this._open(false); }
       else if (this.on && near > CALM && up.every((m) => m.mode === "cover")) { this.waiting = true; this.mg = this.weapons.mgCount; this._point(false); this._mark(up[0].g); for (const m of up) this._go(m, "wait", rnd(1, 5)); }
-      if (this.on && near > LOST) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else
+      if (this.on && near > LOST && !G.wilds?.on) { this._away(); if (this.count) this.count--; this.next(); } // the tank drove off: they turn up again somewhere else. In the story they wait where they are
       else for (const m of this.men.slice()) if (!this.on && Math.hypot(m.u.x - st.pos.x, m.u.z - st.pos.z) > 200) { G.soldiers.remove(m.u); this.men.splice(this.men.indexOf(m), 1); }
     }
     this._fly(dt, st, rock, view);
