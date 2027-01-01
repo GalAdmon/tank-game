@@ -14,7 +14,7 @@ import { lock, cue } from "./cue.js";
 
 const ROCKET = 80;            // m/s (squad.js)
 const AHEAD = 5;              // m in front of the tube when the picture starts: the man is behind the camera
-const ALERT = 1.5;            // s until the button comes up: קרני's first word, and a look at what is coming
+const ALERT = 1.7;            // s until the button comes up: קרני's first word, and a look at what is coming
 const WAIT = 23;              // m from the tank: here it hangs until the button is pressed
 const NEAR = 27;              // m: this close, and with the button pressed, the picture goes over to the side
 const FAST = 21, EASE = 2;    // m/s the rocket is seen to fly at most; s over which it slows down towards WAIT
@@ -77,7 +77,7 @@ export class RpgLesson {
     if (this.phase === "fly") {
       if (!G.squad.rockets.includes(r)) { this.stop(); return; }
       const v = Math.min(FAST, Math.max(0, left - WAIT + 0.3) / EASE); pace.world = this.pressed ? Math.max(STOP, v / ROCKET) : v / ROCKET; pace.foe = 0.1;
-      if (this.t >= ALERT && !this.told) { this.told = true; say("kar_press"); }
+      if (this.t >= ALERT && !this.told && (this.t > 4.5 || G.story.comms.now?.id !== "kar_rpg")) { this.told = true; say("kar_press"); }
       if (this.pressed && left < NEAR) { this.dir = this._way(r.p); this._next("stop"); }
     } else if (this.phase === "stop") {
       pace.world = STOP; pace.foe = STILL; const gone = !G.squad.rockets.includes(r); if (!gone) { this.t = 0; this.last = r.p.clone(); }
