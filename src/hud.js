@@ -172,6 +172,6 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)}${!met("btnMg") ? "" : ` · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""}`}${smoke ? ` · <b>עשן</b> ${w.smoke}` : ""}${mortar.unlocked && met("btnMortar") ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+    this._set("st", this.status, "innerHTML", !met("btnFire") ? "" : `<b>120</b> ${stat(w.ready, w.stowed)}${!met("btnMg") ? "" : ` · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""}`}${smoke ? ` · <b>עשן</b> ${w.smoke}` : ""}${mortar.unlocked && met("btnMortar") ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }

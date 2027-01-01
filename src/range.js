@@ -46,6 +46,9 @@ const SHELL = {
   aim: { btn: null, text: "כוון למרכז הנגמ״ש" },
   fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. לחץ: אש!" },
 };
+// the order in which they come onto the screen (Gal 2027-01-01): up on a ramp the sight, once inside it the cannon, after the shot the
+// machine gun, and last the mortar
+const ORDER = ["btnSight", "btnFire", "btnMg", "btnMortar"];
 const FIND = { btnMg: "כוון למכונית", btnMortar: "כוון לעמדה" }; // the later weapons: first the target (Gal 2027-01-01)
 const FACING = 0.2;  // rad off the dugout at which the mortar's target counts as found
 const START = 9;     // m up the ramps from which a lesson may start, on any of them or between them
@@ -213,7 +216,7 @@ export class FiringRange {
   }
   _guide(dt, tank) {
     const G = this.game;
-    keepBack(G.unlockAll || this.failed ? [] : STAGES.slice((this.met ??= 0) + 1).map((s) => s.btn)); // the cannon alone at first (and everything at once if the targets did not load: there is no lesson then)
+    keepBack(G.unlockAll || this.failed ? [] : ORDER.slice(this.met ??= 0)); // nothing until the tank is up on a ramp (and everything at once if the targets did not load: there is no lesson then)
     if (!this.hulks.length || !G.armed()) { lock(null); return; } // still in the compound: that is the opening's business (intro.js)
     this._watch(G.weapons);
     const over = this._over(tank);
@@ -245,7 +248,7 @@ export class FiringRange {
       if (st.btn === "btnMortar") this.game.sight?.toggle(false); // its button is not in the gunner's view
       this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
       this.stage = st; this.next = next; this.here = true;
-      const i = STAGES.indexOf(st); if (i > this.met) { this.met = i; G.haptic?.(0.3); } // a new weapon comes onto the screen
+      this._meet(st.btn === "btnFire" ? "btnSight" : st.btn);
     }
     if (st.btn === "btnFire") this._shell(); else this._find(st, tank);
     this._lock(st);
@@ -257,7 +260,7 @@ export class FiringRange {
   // Which step of the first shell it is. Skipping ahead is fine: a shot that hits ends the lesson from any step, and whoever
   // has been in the gunner's view once is not sent back into it
   _shell() {
-    const G = this.game, s = G.sight; if (s.want || G.hull?.sightGone) this.sighted = true;
+    const G = this.game, s = G.sight; if (s.want || G.hull?.sightGone) { this.sighted = true; this._meet("btnFire"); }
     const on = G.foe?.target === this && (!s.want || s.k > 0.95); // the outline is up, and the camera has arrived
     if (this._down(this.stage)) { this._cue(null); this._point(null); this.sayT = 0; return; } // it is hit: the next weapon comes in a moment
     const step = !this.sighted ? "sight" : on ? "fire" : "aim";
@@ -284,12 +287,14 @@ export class FiringRange {
     if (this.cued === id) return; this.cued = id; cue(id, now);
     if (id && id !== this.lit) { this.lit = id; this.used = false; this.shot0 = this.game.weapons?.lastShot; }
   }
+  _meet(id) { const n = ORDER.indexOf(id) + 1; if (n > (this.met || 0)) { this.met = n; this.game.haptic?.(0.3); } } // it comes onto the screen
   // One button at a time (Gal 2027-01-01): only the one being taught works, until it has been used. In between, its weapon and the
   // way in and out of the gunner's view
   _lock(st) {
     const G = this.game, id = this.cued, w = G.weapons, m = G.mortar;
     if (id && (id === "btnFire" ? w.charge || w.lastShot !== this.shot0 : id === "btnMg" ? w.mgHeat > 0 : id === "btnMortar" ? m.aiming || m.queue || m.shots.length : G.sight.want)) this.used = true;
-    lock(id && !this.used ? [id] : st.btn === "btnMortar" ? [st.btn] : [st.btn, "btnSight"]);
+    lock(id && !this.used && id !== "btnMg" ? [id] : st.btn === "btnMortar" ? [st.btn] : [st.btn, "btnSight"]);
+    // (the machine gun is fired from inside the sight or out of it, so the way in and out stays open)
   }
 
   update(dt, tankPos) {
