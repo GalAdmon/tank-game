@@ -10,7 +10,7 @@
 //   - קרני says only what a system on the tank can know: what its sensors pick up, and the state of the tank itself
 //   - our own forces are "כוחותינו". "עבור" is not used: it asks for an answer, and the player gives none
 //   - code words are welcome, the players know them from the army, but never a whole line of nothing else (Gal 31.12.2026).
-//     Only קודקוד uses them, except גלגלים: חמש = all good, כבד = tank, סוכריות = ammunition, לכלוכית = enemy vehicle.
+//     Only קודקוד uses them, except גלגלים: כבד = tank, סוכריות = ammunition, לכלוכית = enemy vehicle.
 //     So the same pickup is "גלגלים" to her and "לכלוכית" to him
 //   - the two cannot hear each other: she is inside the tank and speaks to the player alone, he is outside on the radio (Gal 31.12.2026).
 //     So neither answers, corrects or argues with the other. After her he starts afresh, "מ׳, כאן קודקוד", and what he knows he
@@ -19,7 +19,7 @@
 export const LINES = {
   // 1. practice
   kod_call: "מ׳, כאן קודקוד. בדיקת צידוד.",
-  kod_range: "צידוד חמש. תחילת תנועה למטווח.",
+  kod_range: "צידוד תקין. תחילת תנועה למטווח.",
   kod_ramp: "תפיסת עמדה ברמפה. רשאי אש.",
   kod_miss: "תיקון. אש.",
   kod_mg: "מעבר למקלע. צרורות קצרים.",
