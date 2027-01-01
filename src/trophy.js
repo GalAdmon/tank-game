@@ -17,7 +17,9 @@ const GAP = 0.4, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per 
 const SLEW = 11; // rad/s
 const FRESH = 3; // s after a shot that the one who fired matters more than the next one taking aim
 const BURST = 17; // m from the tank: a threat this close is shot down. The real one does it nearer still, but then a phone would hardly show it
-const SHOWN = 12; // m: the first rocket, in slow motion, comes closer, to the middle of the picture (rpglesson.js)
+// the first rocket, in slow motion (rpglesson.js): there the penetrators are seen on their way, so the rocket may burst only when they
+// reach it. At full speed all of it is over within a frame or two
+const SHOWN = 18.5, WAY = 0.08, SNAP = 4; // m from the tank when the launcher fires; s the penetrators need to get there, about; how much faster the launcher turns
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -118,13 +120,14 @@ export class Trophy {
   }
 
   _fire(L, g, src) {
-    const w = this.weapons, m = L.node.getAbsolutePosition().add(new Vector3(0, 0.22, 0)), to = g.p.subtract(m), d = to.length(); to.scaleInPlace(1 / d);
+    const slow = this.game.rpgLesson?.on, at = slow ? g.p.add(g.v.scale(WAY)) : g.p; // where they will meet
+    const w = this.weapons, m = L.node.getAbsolutePosition().add(new Vector3(0, 0.22, 0)), to = at.subtract(m), d = to.length(); to.scaleInPlace(1 / d);
     L.charges--; L.wait = GAP; L.load = 0; L.kick = 1; L.hold = 1.2; this.stopped++;
     const mz = m.add(to.scale(0.35));
     w._pooledFlash(mz, 1.3, 0.09, 6);
-    w._pooledFlash(g.p, 3.2, 0.14, 22);
-    w._pooledFlash(g.p.add(new Vector3(0, 0.2, 0)), 1.6, 0.26, 6);
-    this.sparks.emitter = mz.clone(); this.sparks.direction1 = to.scale(d / 0.16).add(new Vector3(-9, -7, -9)); this.sparks.direction2 = to.scale(d / 0.1).add(new Vector3(9, 9, 9));
+    const S = this.sparks, [v0, v1, out] = slow ? [(d - 1.6) / WAY, d / WAY, 7] : [d / 0.16, d / 0.1, 9]; // slow: one tight swarm, and the rocket bursts when it gets there (_reached)
+    S.emitter = mz.clone(); S.direction1 = to.scale(v0).add(new Vector3(-out, -out * 0.8, -out)); S.direction2 = to.scale(v1).add(new Vector3(out, out, out));
+    [S.minLifeTime, S.maxLifeTime, S.minSize, S.maxSize] = slow ? [WAY * 1.5, WAY * 1.9, 0.14, 0.26] : [0.12, 0.38, 0.08, 0.18];
     this.sparks.manualEmitCount = Math.round(60 * Math.max(0.5, Q.particles));
     // smoke: a grey jet at the launcher, a dark ball with a pale rim where the threat died
     const puff = (name, at, n, d1, d2, s0, s1, life, c0) => {
@@ -136,17 +139,26 @@ export class Trophy {
       p.blendMode = ParticleSystem.BLENDMODE_STANDARD; p.start();
     };
     puff("trophyJet", mz, 14, to.scale(5).add(new Vector3(-1, -0.5, -1)), to.scale(13).add(new Vector3(1, 1, 1)), 0.4, 2.4, 1.3, new Color4(0.95, 0.92, 0.86, 0.6));
-    puff("trophyBurst", g.p, 26, new Vector3(-9, -6, -9), new Vector3(9, 9, 9), 0.9, 4.2, 1.8, new Color4(0.42, 0.38, 0.33, 0.85));
-    src.kill(g);
-    this.game.brood?.blast(g.p, 6); // the real one is a danger to anyone on foot close by
-    w.shake = Math.max(w.shake, 0.22);
-    this.game.sound?.trophy?.(L.side, g.p);
+    const shot = { g, src, from: mz, to, left: WAY, hit: () => {
+      w._pooledFlash(g.p, 3.2, 0.14, 22);
+      w._pooledFlash(g.p.add(new Vector3(0, 0.2, 0)), 1.6, 0.26, 6);
+      puff("trophyBurst", g.p, 26, new Vector3(-9, -6, -9), new Vector3(9, 9, 9), 0.9, 4.2, 1.8, new Color4(0.42, 0.38, 0.33, 0.85));
+      src.kill(g);
+      this.game.brood?.blast(g.p, 6); // the real one is a danger to anyone on foot close by
+      w.shake = Math.max(w.shake, 0.22);
+      this.game.sound?.trophyBurst?.(g.p);
+    } };
+    this.game.sound?.trophy?.(L.side); if (slow) this.shot = shot; else shot.hit();
     this.game.learn?.on("trophy");
   }
 
+  // the front of the swarm, as it is drawn, is at the rocket. Going by the clock alone, the rocket burst before it was hit (Gal 1.1.2027)
+  _reached({ g, from, to }) { const way = Vector3.Dot(g.p.subtract(from), to) - 0.3; return this.sparks.particles.some((q) => Vector3.Dot(q.position.subtract(from), to) >= way); }
+
   update(dt) {
     if (this.game.rpgLesson?.quiet) return; // (the first rocket: the alert comes a moment later)
-    const st = this.game.state, aim = st.heading + st.turretYaw;
+    const st = this.game.state, aim = st.heading + st.turretYaw, shot = this.shot;
+    if (shot) { if (!shot.src.list().includes(shot.g)) this.shot = null; else if (((shot.left -= dt) < -WAY || this._reached(shot))) { this.shot = null; shot.hit(); } } // gone by itself: the scene was left in the middle
     this.threat = null; this.since += dt;
     let near = null;
     for (const src of this.sources) for (const g of src.list()) { const t = this._threat(g); if (t && (!near || t.t < near.t)) { near = t; near.src = src; } }
@@ -159,7 +171,7 @@ export class Trophy {
       if (L.charges < CHARGES && (L.load += dt / RELOAD) >= 1) { L.charges++; L.load = 0; if (L.charges === 1) this.game.sound?.latch?.(0.5); }
       if (!L.hold) L.want = 0;
     }
-    if (this.armed && from) {
+    if (this.armed && from && !this.shot) {
       const rel = wrap(this.threat - aim); // + = the tank's left; the near side goes first
       const L = this.launchers.filter((x) => x.charges > 0 && x.wait <= 0.2).sort((a, b) => (rel * b.side > 0) - (rel * a.side > 0))[0];
       if (L) {
@@ -170,7 +182,7 @@ export class Trophy {
       }
     }
     for (const L of this.launchers) {
-      const d = wrap(L.want - L.yaw), s = (L.hold > 0 ? SLEW : 2.5) * dt; // snaps out, eases home
+      const d = wrap(L.want - L.yaw), s = (L.hold > 0 ? SLEW * (this.game.rpgLesson?.on ? SNAP : 1) : 2.5) * dt; // snaps out, eases home
       L.yaw = wrap(L.yaw + Math.max(-s, Math.min(s, d)));
       L.kick = Math.max(0, L.kick - dt * 6);
       L.node.rotation.set(-0.12 * L.kick, L.yaw, 0);

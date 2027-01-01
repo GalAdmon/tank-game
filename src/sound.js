@@ -698,14 +698,17 @@ export function initSound(game) {
   api.slow = (on) => {
     if (!S) return; const t = ctx.currentTime, was = slowed; slowed = on; if (on === was) return;
     S.duck.gain.cancelScheduledValues(t); S.duck.gain.setTargetAtTime(on ? 0.16 : 1, t, on ? 0.08 : 0.5);
-    if (on && S.rpgRush) play(S.rpgRush, { at: t, dest: S.weapons, gain: 0.75, rate: 0.28, send: 0.5, lowpass: 1500 });
+    if (on && S.rpgRush) play(S.rpgRush, { at: t, dest: S.weapons, gain: 0.45, rate: 0.28, send: 0.5, lowpass: 1500 });
   };
-  api.trophy = (side, p) => { // a hard double bang: the charge on the roof, the burst a few metres out
+  // a hard double bang: the charge on the roof, the burst a few metres out (in slow motion they come apart)
+  api.trophy = (side) => {
     if (!S) return;
-    const f = far(p, 40);
-    play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: slowed ? 0.7 : 1.9, pan: -0.3 * side, send: 0.4 });
+    play(S.cannonBuf, { dest: S.weapons, gain: 0.5, rate: slowed ? 0.7 : 1.9, pan: -0.3 * side, send: 0.4 }); jolt += 0.5;
+  };
+  api.trophyBurst = (p) => {
+    if (!S) return; const f = far(p, 40);
     if (S.boomRec) play(S.boomRec, { at: f.at + 0.03, dest: S.weapons, gain: 0.5, rate: slowed ? 0.45 : 1.15, send: 0.3 });
-    jolt += 1.5;
+    jolt += 1;
   };
   api.ram = (v = 1) => {
     if (!S) return;
