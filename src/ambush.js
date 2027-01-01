@@ -48,6 +48,7 @@ const DELAY = [0.7, 1.7];            // s for an order to reach a man
 const BOMBS = 9, BOMB_EVERY = [6, 8]; // mortar rounds, s between them
 const BOMB_FLIGHT = 3.6;             // s
 const SHOT = [5, 7.5];                 // s between the sniper's shots
+const REACHED = -75;                 // along the road: before this the tank is out of their reach
 const LEAVE = 190;                   // m from the middle: the tank has got away
 const LAME = 2;                      // s of driving freely again before they take the tank for a sound one
 const HALT = 4;                      // s the tank stands still near them before they take their chance
@@ -59,6 +60,7 @@ const ALONE = 10;                    // s the last launcher waits between rocket
 const FRONT = 0.75, REAR = 1.95;     // rad from the tank's nose: less than this is its front, more than that its rear
 const BOUND = 4;                      // s from one team setting off to the next
 const COVER = 6;                     // s between two rounds of covering fire
+const SMOKES = 4.5;                   // s the remains of a side charge smoke
 const HIDE = 75;                      // m: with the tank nearer than this only the lookout still puts his head up
 const HOLD = 45;                      // m: a launcher in front of a tank that is still driving at him from further than this lets it come
 const EARLY = -28;                     // m along the road: the tank has to come at least this far, even if it has found one of them
@@ -181,8 +183,9 @@ export class Ambush {
   // ---------- the signal
   _open(why) {
     if (this.phase !== "set") return; const st = this.game.state, s = this.site.local(st.pos.x, st.pos.z);
+    if (why === "found" && s.v < REACHED) { for (const m of this.men) { m.peek = false; m.look = rnd(15, 30); } this.curious = 0; this.found = 0; return; } // spotted from far outside their reach: whoever is not hit lies still and lets it come
     if (why === "found" && this.chief && this.dead < 3 && s.v < EARLY && this.clock - (this.held ??= this.clock) < 16) { if (this.held === this.clock) this.say("זיהוי! חוליות נ״ט", 3.2, 4); this.found = 0; return; } // one of them is found, and the tank is not in the trap yet: the others keep their heads down and their fingers off the trigger
-    this.phase = "fight"; this.t = 0; this._mark(null);
+    this.phase = "fight"; this.t = 0; this._mark(null); this.begun = Math.hypot(s.u, s.v - 20);
     const told = !!this.eye || why !== "found", early = !told && !this.seen; this.seen ||= { x: st.pos.x, y: st.y + 2.4, z: st.pos.z, heading: st.heading, speed: st.speed }; this.lost = early ? 3 : 0; if (!told) this.confused = 8; this.game.learn?.knows?.("squad");
     this.say(why === "found" ? (told ? "זיהוי! חוליות נ״ט" : "תצפיתן חוסל") : "היתקלות! נ״ט", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
@@ -415,6 +418,8 @@ export class Ambush {
   _lookout(m, dt, now) {
     if (m.bush) { m.peek = now < 330; return; } // he sits in a clump of cut branches and only watches
     if (m.slide && !m.peek) { const u = m.u, dx = m.slide.x - u.x, dz = m.slide.z - u.z, d = Math.hypot(dx, dz), k = Math.min(1, 0.9 * dt / (d || 1)); u.x += dx * k; u.z += dz * k; if (d < 0.1) { m.spot = { x: u.x, z: u.z }; m.slide = null; } }
+    if (this.curious > this.clock && !m.eye) { const st = this.game.state; if (now > HIDE && now < 300 && this.site.shows(m.u.x, m.u.z, { x: st.pos.x, y: st.y + 2.4, z: st.pos.z })) { // their charge has gone off and no tank was hit: one after the other looks what has happened
+      if ((m.look = Math.min(m.look ?? 9, m.peek ? 5 : 4) - dt) <= 0) { m.peek = !m.peek; m.look = m.peek ? rnd(3.5, 5) : rnd(1.5, 4); this.game.soldiers.play(m.u, m.peek ? "rise" : "duck", m.peek ? "idle" : "crouch"); } return; } }
     m.look = (m.look ?? rnd(0, 6)) - dt; const near = m.eye ? 45 : HIDE; if (m.look > 0 && !(m.peek && now < near)) return; // the closer it gets the stiller they lie
     m.peek = !m.peek && now > near && now < (m.eye ? 330 : 260); m.look = m.eye ? (m.peek ? rnd(7, 11) : rnd(1.5, 2.6)) : m.peek ? rnd(2.2, 3.5) : rnd(8, 14); // the lookout hardly ever takes his eyes off it, the others rely on him
     if (m.eye && !m.peek && !m.slide) { // the tank has come round: he creeps round his heap
@@ -492,14 +497,14 @@ export class Ambush {
       ball.startDirectionFunction = (wm, d) => { const t = a + (Math.random() + Math.random() - 1) * 0.45, v = rnd(3, 17); d.set(Math.sin(t) * v, rnd(0.6, 2.4), Math.cos(t) * v); };
       ball.addSizeGradient(0, 1.6, 2.4); ball.addSizeGradient(0.18, 4, 5.5); ball.addSizeGradient(1, 6.5, 9); ball.minLifeTime = 1.2; ball.maxLifeTime = 2; ball.addDragGradient(0, 0.1); ball.addDragGradient(0.3, 0.75); ball.addDragGradient(1, 0.92); ball.gravity = new Vector3(0.9, 0.9, 0.4);
       ball.addColorGradient(0, new Color4(1.2, 1.1, 1, 1)); ball.addColorGradient(0.6, new Color4(1, 1, 1, 0.9)); ball.addColorGradient(1, new Color4(1, 1, 1, 0)); ball.manualEmitCount = 8; ball.targetStopDuration = 0.2; ball.start();
-      const low = flame("chargeFlames", 16); low.startSpriteCellID = 6; low.endSpriteCellID = 13; low.emitter = p.add(dir.scale(0.4)); low.minEmitBox = new Vector3(-0.4, -0.2, -0.4); low.maxEmitBox = new Vector3(0.4, 0.1, 0.4); low.direction1 = new Vector3(-0.2, 0.9, -0.2); low.direction2 = new Vector3(0.4, 1.9, 0.3); low.minEmitPower = 0.7; low.maxEmitPower = 1.1; // what is left burns on for a while
-      low.addSizeGradient(0, 0.7, 1.1); low.addSizeGradient(1, 1.4, 2); low.addColorGradient(0, new Color4(1.2, 1.1, 1, 0)); low.addColorGradient(0.15, new Color4(1.2, 1.1, 1, 0.95)); low.addColorGradient(1, new Color4(1, 0.9, 0.8, 0)); low.minLifeTime = 0.5; low.maxLifeTime = 0.95; low.emitRate = 11; low.targetStopDuration = 14; low.start();
-      const soot = smokePS("chargeSoot", 40, this.scene); soot.emitter = p.add(new Vector3(0, 0.3, 0)); soot.minEmitBox = new Vector3(-0.3, 0, -0.3); soot.maxEmitBox = new Vector3(0.3, 0.2, 0.3); soot.direction1 = new Vector3(-0.2, 1.6, -0.2); soot.direction2 = new Vector3(0.5, 2.8, 0.4); soot.addColorGradient(0, new Color4(0.13, 0.12, 0.11, 0)); soot.addColorGradient(0.1, new Color4(0.15, 0.14, 0.13, 0.6)); soot.addColorGradient(1, new Color4(0.55, 0.52, 0.47, 0));
-      soot.addSizeGradient(0, 0.6); soot.addSizeGradient(1, 4); soot.minLifeTime = 2.5; soot.maxLifeTime = 4.5; soot.gravity = new Vector3(0.8, 0.3, 0.3); soot.blendMode = ParticleSystem.BLENDMODE_STANDARD; soot.emitRate = 7 * Q.particles; soot.targetStopDuration = 18; soot.disposeOnStop = true; soot.start();
-      this.burns = [low, soot];
+      // then only the remains smoke, for a few seconds, out of the hole itself: there is nothing there to go on burning (Gal 1.1.2027)
+      const soot = smokePS("chargeSoot", 60, this.scene); soot.emitter = new Vector3(p.x, this.site.ground(p.x, p.z), p.z); soot.minEmitBox = new Vector3(-0.35, 0, -0.35); soot.maxEmitBox = new Vector3(0.35, 0.08, 0.35); soot.direction1 = new Vector3(-0.1, 0.5, -0.1); soot.direction2 = new Vector3(0.25, 1.1, 0.2); soot.updateSpeed = 1 / 60;
+      soot.addColorGradient(0, new Color4(0.3, 0.27, 0.23, 0)); soot.addColorGradient(0.12, new Color4(0.3, 0.27, 0.23, 0.4)); soot.addColorGradient(0.5, new Color4(0.48, 0.44, 0.38, 0.2)); soot.addColorGradient(1, new Color4(0.66, 0.6, 0.52, 0));
+      soot.addSizeGradient(0, 0.35); soot.addSizeGradient(0.3, 1); soot.addSizeGradient(1, 2.4); soot.minLifeTime = 1.4; soot.maxLifeTime = 2.4; soot.gravity = new Vector3(0.5, 0.25, 0.2); soot.blendMode = ParticleSystem.BLENDMODE_STANDARD; soot.addEmitRateGradient?.(0, 20 * Q.particles); soot.addEmitRateGradient?.(1, 4 * Q.particles); soot.targetStopDuration = SMOKES; soot.disposeOnStop = true; soot.start();
+      this.burns = [soot];
     }
     const dirt = fan("chargeDirt", 90, 0.8, 6, 24, [0, 0.3]); dirt.addColorGradient(0, new Color4(0.55, 0.47, 0.38, 0.9)); dirt.addColorGradient(0.3, new Color4(0.72, 0.63, 0.5, 0.75)); dirt.addColorGradient(1, new Color4(1, 0.92, 0.8, 0)); dirt.addSizeGradient(0, 0.7); dirt.addSizeGradient(0.25, 2.2); dirt.addSizeGradient(1, 5); dirt.minLifeTime = 1.6; dirt.maxLifeTime = 3.6; dirt.addDragGradient(0, 0.05); dirt.addDragGradient(0.12, 0.75); dirt.addDragGradient(1, 0.96); dirt.gravity = new Vector3(0.8, 0.1, 0.4); dirt.start();
-    W.dustPuff(p, 0.35); W.scar(p, 2.6);
+    W.dustPuff(p, 0.35); this.site.scorch(p, dir);
   }
 
   // ---------- every frame
@@ -516,7 +521,7 @@ export class Ambush {
     if (this.phase === "off") return; this.evac.update(dt); if (this.clock > (this.calm || 0) && !this.game.rpgLesson?.on) this._charges(st); this._mortar(dt, st); for (const m of this.men) if (!m.u.down && !m.gone) this._man(m, dt, st);
     if (this.phase === "leave" && (!this.up((m) => dist(m.u, st.pos) < 150).length || this.t > 45)) return this._end("won");
     if (this.phase === "fight" && !this.up().length) return this._end("won");
-    if (this.fighting) { this.away = from > LEAVE ? this.away + dt : 0; if (this.away > 5) this._end("escaped"); }
+    if (this.fighting) { this.away = from > Math.max(LEAVE, this.begun + 45) ? this.away + dt : 0; if (this.away > 5) this._end("escaped"); }
   }
   // still hidden: is it time?
   _watch(dt, me, from, st) {

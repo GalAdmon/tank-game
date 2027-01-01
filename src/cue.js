@@ -19,7 +19,7 @@ export function lock(allow) {
 }
 export function cue(id, now = false) {
   for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id);
-  for (const el of document.querySelectorAll("#btns button, #btnSight, #hud [data-btn]")) {
+  for (const el of document.querySelectorAll("#btns button, #btnSight, #btnThermal, #hud [data-btn]")) {
     const on = !!id && (el.dataset.btn || el.id) === id;
     el.classList.toggle("cue", on); el.classList.toggle("now", on && now);
   }

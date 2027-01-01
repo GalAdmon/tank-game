@@ -327,7 +327,7 @@
     /* like a real button springing back out of the panel after a press: in, out toward the player with its shadow under it, and to rest (Gal 2027-01-01). scale, so the buttons' own transform is left alone */
     @keyframes cueHop { 0%, 62%, 100% { scale: 1; filter: none; } 9% { scale: .87; filter: none; } 25% { scale: 1.2; filter: drop-shadow(0 9px 7px rgba(20,16,10,.55)); } 39% { scale: .97; filter: none; } 50% { scale: 1.05; filter: drop-shadow(0 3px 3px rgba(20,16,10,.35)); } }
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
-    body.touch.started #btnSight.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate, cueHop 1.5s infinite; }
+    body.touch.started #btnSight.cue, body.touch.started.sight #btnThermal.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate, cueHop 1.5s infinite; }
     body.touch #btns.teach button.cue.now { animation-duration: .32s, .8s; } body.touch button.cue.on { animation-name: cueBtn !important; } /* now is the moment to press it */
     body.touch #btns #btnFire.onTarget { border-color: #7dff9a; animation: cueBtn .32s ease-in-out infinite alternate; } /* the gun has turned to whoever fired (src/slew.js): only the shot is left */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
