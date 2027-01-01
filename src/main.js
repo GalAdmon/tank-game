@@ -41,6 +41,7 @@ import { Kit } from "./kit.js";
 import { Reward } from "./reward.js";
 import { Intro } from "./intro.js";
 import { Pointer } from "./pointer.js";
+import { Spotlight } from "./spotlight.js";
 import { SpinLesson } from "./spinlesson.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
@@ -418,6 +419,7 @@ const toScreen = (p) => {
   return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? sight.bent({ x: sp.x * k, y: sp.y * k }) : null;
 };
 const pointer = (G.pointer = new Pointer(camera, toScreen)); // the green arrow: "this one"
+const spotlight = (G.spotlight = new Spotlight(toScreen)); // the dark round what is being taught on the range
 const spinLesson = (G.spinLesson = new SpinLesson(G)); // the turret spin, taught when the first small spiders come
 
 // ---------- driving ----------
@@ -593,7 +595,7 @@ scene.onBeforeRenderObservable.add(() => {
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
   markers.update(state.pos);
-  pointer.update(dt);
+  pointer.update(dt); spotlight.update(canvas);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   refreshGun();
   const hit = weapons.predictImpact();
