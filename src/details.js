@@ -209,6 +209,29 @@ function flapTexture(scene, text, short = false) {
   return t;
 }
 
+// ---- what holds the signs on: painted steel, one mesh per moving part of the tank
+const REST = -0.2; // rad: how the model's own front rubber leans
+function signHardware(scene, parts, parent) {
+  const m = scene.getMaterialByName("signSteel") || mat(scene, "signSteel", [84, 84, 65], 0.9, 0);
+  const one = Mesh.MergeMeshes(parts, true, true);
+  one.name = "signHolder"; one.material = m; one.parent = parent; one.isPickable = false;
+}
+const bolt = (scene, at, parent) => {
+  const b = MeshBuilder.CreateCylinder("bolt", { diameter: 0.026, height: 0.016, tessellation: 6 }, scene);
+  b.rotation.x = Math.PI / 2; b.position.set(...at); b.parent = parent;
+  return b;
+};
+// a strip along the top of a flap, bolted through it (built in the tank's own space, then merged)
+function boltStrip(scene, hinge) {
+  const at = new TransformNode("stripAt", scene);
+  at.position.copyFrom(hinge.position); at.rotation.copyFrom(hinge.rotation);
+  const bar = MeshBuilder.CreateBox("strip", { width: 0.52, height: 0.034, depth: 0.014 }, scene);
+  bar.position.set(0, -0.012, 0.004); bar.parent = at;
+  const all = [bar, ...[-0.21, -0.07, 0.07, 0.21].map((x) => bolt(scene, [x, -0.012, 0.014], at))];
+  for (const p of all) p.computeWorldMatrix(true);
+  return all;
+}
+
 export class MudFlaps {
   constructor(scene, tank) {
     const mat = (name, short) => {
@@ -221,16 +244,19 @@ export class MudFlaps {
     const rearMat = mat("flapMat", true), frontMat = mat("flapFront", true);
     // the front ones read mirrored otherwise. Flipping the texture, not the mesh: a mirrored mesh lit from behind went black
     frontMat.diffuseTexture.wrapU = 1; frontMat.diffuseTexture.uScale = -1; // wrap, or the flip shows only the edge pixels (DynamicTexture clamps by default)
+    frontMat.emissiveColor = new Color3(0.14, 0.14, 0.12); // they lean toward the ground and get little sky: keep the letter readable
     this.flaps = [];
+    const strips = [];
     // [x, top y, z, facing]: in front of and behind each track, hanging from the track guards
     const spots = [
-      [1.52, 1.27, 4.025, 1], [-1.52, 1.27, 4.025, 1], // level with the hull's front edge (Gal), just clear of the model's own rubber
+      [1.52, 1.27, 3.968, 1], [-1.52, 1.27, 3.968, 1], // bolted along the hull's front edge, lying on the model's own rubber
       [1.52, 1.38, -3.75, -1], [-1.52, 1.38, -3.75, -1],
     ];
     for (const [x, y, z, face] of spots) {
       const hinge = new TransformNode("flapHinge", scene);
       hinge.parent = tank.root;
       hinge.position.set(x, y, z);
+      if (face > 0) { hinge.rotation.set(REST, Math.sign(x) * 0.05, 0); strips.push(...boltStrip(scene, hinge)); }
       // Gal's photos: the front flaps are short, only big enough to carry the marking
       const h = 0.34; // short, only for the marking (Gal's photos), front and back
       const p = MeshBuilder.CreatePlane("flap", { width: 0.5, height: h, sideOrientation: Mesh.DOUBLESIDE }, scene);
@@ -242,15 +268,17 @@ export class MudFlaps {
       p.isPickable = false;
       this.flaps.push({ hinge, face, s: { x: 0, v: 0 } });
     }
+    signHardware(scene, strips, tank.root);
   }
 
   // speed m/s, accel m/s²
   update(dt, speed, accel) {
     for (const f of this.flaps) {
-      // wind pushes flaps back at speed; braking swings them forward
-      const target = (-speed * 0.022 - accel * 0.03) * (f.face > 0 ? 1 : 1);
+      // wind pushes flaps back at speed; braking swings them forward. The front ones have rubber right behind them,
+      // so they lie on it and only lift off when the tank brakes: hanging free, they looked unattached (Gal)
+      const target = f.face > 0 ? accel * 0.03 : -speed * 0.022 - accel * 0.03;
       spring(f.s, Math.max(-0.7, Math.min(0.6, target)) + Math.sin(performance.now() * 0.013 + f.hinge.position.x * 3) * 0.015 * Math.min(1, Math.abs(speed) / 3), dt, 25, 4);
-      f.hinge.rotation.x = f.face > 0 ? Math.min(0, f.s.x) : f.s.x; // the front ones rest on the model's rubber: never back through it
+      f.hinge.rotation.x = f.face > 0 ? REST + Math.min(0, f.s.x) : f.s.x;
     }
   }
 }
@@ -290,39 +318,10 @@ export function turretMarkings(scene, tank) {
   const hullMeshes = tank.root.getChildMeshes().filter((x) => fromModel(x) && !turretMeshes.includes(x));
   tank.root.computeWorldMatrix(true);
   const wm = tank.root.getWorldMatrix();
-  // The turret side slopes and has bolt-on boxes, so a plate set on the surface at its middle got covered at one end
-  // (Gal). Stand the plate just in front of the nearest thing anywhere across its face, so nothing can hide it.
-  const own = new Set(tank.root.getChildMeshes()); // only the tank: asked about everything, the search also went through every triangle of the desert
-  const anyMesh = (mm) => own.has(mm) && mm.isEnabled() && mm.getTotalVertices() > 0;
-  const nearest = (local, dirLocal, along, size) => {
-    let best = Infinity;
-    // the antenna foot is narrow and slipped between the other rays, then stood through the plate like another letter
-    const feet = ANTENNAS.map(([b]) => (b[2] - local.z) / size).filter((u) => along.z && Math.abs(u) < 1);
-    for (const u of [-0.95, -0.5, 0, 0.5, 0.95, ...feet]) for (const v of [-0.45, 0, 0.45]) {
-      const o = local.add(along.scale(u * size)).add(new Vector3(0, v * size, 0));
-      const h = scene.pickWithRay(new Ray(Vector3.TransformCoordinates(o, wm), Vector3.TransformNormal(dirLocal, wm).normalize(), 4), anyMesh);
-      if (h?.hit) best = Math.min(best, h.distance);
-    }
-    return best;
-  };
-  const place = (local, dirLocal, size, material, meshes, parent, flat = false, fallback = null, along = null) => {
+  const place = (local, dirLocal, size, material, meshes, parent) => {
     const origin = Vector3.TransformCoordinates(local, wm);
     const dir = Vector3.TransformNormal(dirLocal, wm).normalize();
     const hit = scene.pickWithRay(new Ray(origin, dir, 4), (mm) => meshes.includes(mm));
-    if (flat && along) { // in front of whatever sticks out furthest across the plate
-      const d = nearest(local, dirLocal, along, size);
-      if (isFinite(d) && (!hit?.hit || d < hit.distance)) { hit.hit = true; hit.pickedPoint = origin.add(dir.scale(d - 0.01)); }
-    }
-    if (flat) { // a flat plate: the basket side is open mesh, too thin for a decal
-      // if the ray misses (it slipped through the open basket), use the known outer face of the bustle
-      const at = hit?.hit ? hit.pickedPoint : Vector3.TransformCoordinates(fallback, wm);
-      const q = MeshBuilder.CreatePlane("marking", { width: size * 2, height: size }, scene);
-      q.position.copyFrom(at.subtract(dir.scale(0.04)));
-      q.lookAt(q.position.add(dir)); // face out (the plane's front looks down -z)
-      // seen from outside, not mirrored: the texture is flipped (num.uScale) rather than the plate, so its lighting stays right
-      q.material = material; q.isPickable = false; q.setParent(parent);
-      return;
-    }
     if (!hit?.hit) return;
     const d = MeshBuilder.CreateDecal("marking", hit.pickedMesh, {
       position: hit.pickedPoint, normal: hit.getNormal(true), size: new Vector3(size, size, 0.6), angle: 0,
@@ -331,11 +330,32 @@ export function turretMarkings(scene, tank) {
     d.isPickable = false;
     d.setParent(parent);
   };
-  for (const sx of [1, -1]) {
-    place(new Vector3(sx * 3.5, 2.33, -2.25), new Vector3(-sx, 0, 0), 0.5, nm, turretMeshes, tank.turret, true, new Vector3(sx * 1.47, 2.33, -2.25), new Vector3(0, 0, 1)); // number on the bustle side
-    place(new Vector3(sx * 3.5, 1.0, 2.35), new Vector3(-sx, 0, 0), 0.55, m, hullMeshes, tank.root);        // chevron at the front of the skirt
+  for (const sx of [1, -1]) place(new Vector3(sx * 3.5, 1.0, 2.35), new Vector3(-sx, 0, 0), 0.55, m, hullMeshes, tank.root); // chevron at the front of the skirt
+
+  // The turret plates, each against the tank and held by it (Gal: parallel to the hull they stood in the air, because
+  // the turret narrows toward the back). Places measured on the model: [middle, the way it faces, size, bracket length].
+  const parts = [], TAPER = 1 / 3; // how fast the back of the turret narrows
+  for (const [x, y, z, nx, nz, size, arm] of [
+    [1.69, 2.33, -2.25, 1, -TAPER, 0.5, 0.3],
+    [-1.795, 2.33, -2.25, -1, -TAPER, 0.5, 0.3],
+    [0, 2.33, -4.075, 0, -1, 0.45, 0.25],   // just clear of the jerrycan and the pipe on the basket
+  ]) {
+    const at = new TransformNode("signAt", scene);
+    at.position.set(x, y, z).subtractInPlace(tank.turret.position);
+    at.rotation.y = Math.atan2(-nx, -nz); // its back (+z) to the tank
+    const q = MeshBuilder.CreatePlane("marking", { width: size * 2, height: size }, scene);
+    q.material = nm; q.isPickable = false; q.parent = tank.turret;
+    q.position.copyFrom(at.position); q.rotation.y = at.rotation.y;
+    const back = MeshBuilder.CreateBox("plate", { width: size * 2, height: size, depth: 0.014 }, scene);
+    back.position.z = 0.009; back.parent = at; parts.push(back);
+    for (const u of [-1, 1]) for (const v of [-1, 1]) {
+      const b = MeshBuilder.CreateBox("arm", { width: 0.045, height: 0.03, depth: arm }, scene);
+      b.position.set(u * size * 0.76, v * size * 0.3, 0.01 + arm / 2); b.parent = at;
+      parts.push(b, bolt(scene, [u * size * 0.95, v * size * 0.44, -0.004], at));
+    }
+    for (const p of parts) p.computeWorldMatrix(true);
   }
-  place(new Vector3(0, 2.32, -6), new Vector3(0, 0, 1), 0.45, nm, turretMeshes, tank.turret, true, new Vector3(0, 2.32, -3.82), new Vector3(1, 0, 0));               // number on the back
+  signHardware(scene, parts, tank.turret);
 }
 
 // ---------------------------------------------------------------- heavy chains
