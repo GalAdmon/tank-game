@@ -270,6 +270,7 @@
     #tankBar.hit { animation: barHit .35s ease-out; } @keyframes barHit { 0% { box-shadow: 0 0 0 3px #ff5a3c; } 100% { box-shadow: 0 0 0 0 transparent; } }
     #tankBar div { position: absolute; left: 100%; bottom: -4px; margin: 0 7px; display: flex; gap: 5px; } #tankBar .vehicle { left: auto; right: 100%; flex-direction: row-reverse; } #tankBar svg { width: 20px; height: 20px; display: none; } #tankBar svg[style*="color"] { display: block; }
     #tankBar svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 0 1px rgba(20,16,10,.8)); }
+    #tankBar.mend { border-color: #7dff9a; } #tankBar.mend .now { animation: none; overflow: hidden; } #tankBar.mend .now::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, #7dff9a, transparent); animation: barMend 1.8s linear infinite; } @keyframes barMend { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
     body.lobby #tankBar { display: none; } body.lost #tankBar { opacity: .5; }
     body:not(.touch) #trophyAlert, body.sight #trophyAlert { bottom: calc(24px + env(safe-area-inset-bottom)) !important; } body.touch:not(.sight) #trophyAlert { margin-bottom: env(safe-area-inset-bottom); }
     #dial { transition: opacity .15s; } body.alert:not(.touch) #dial { opacity: 0; } body.lobby #trophyAlert { display: none; }

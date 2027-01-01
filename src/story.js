@@ -128,7 +128,7 @@ export class Story {
     const G = this.game, C = this.comms, H = G.hull; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
     if (G.trophy.lock && this.stage === 2 && G.ambush.fighting && !this.spoken.has("kar_trophy")) this._once("kar_trophy", { now: true });
     if (!this.marked && !C.busy && G.miniMap.box && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
-    if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need
+    if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered && !(G.spider?.visible && G.spider.aggro) && !G.brood?.alive.length) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need. No wall keeps spiders out
   }
 
   update(dt) {
