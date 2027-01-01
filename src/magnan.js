@@ -2,12 +2,16 @@
 // marks leading out through the exit, and the wind lifting sand off the berm tops like off a dune crest.
 // Shape and sizes live in berms.js. Removed for good (with the camp) once the dust has swallowed it.
 import { Mesh, VertexData, MeshBuilder, ParticleSystem, DynamicTexture, Texture, StandardMaterial, Color3, Color4, Vector3, Matrix, Quaternion } from "./babylon.js";
-import { bermHeight, SEGMENTS, BOUNDS, BERM_H, removeBerms, RAMPS } from "./berms.js";
+import { bermHeight, armHeight, SEGMENTS, ARM, ARM_H, BERM_BOUNDS, BERM_H, removeBerms, RAMPS } from "./berms.js";
 import { sunDirection } from "./lighting.js";
 import { treadMaterial } from "./effects.js";
 
 const SPACING = 0.6; // mesh spacing, m: fine enough for a crisp crest
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze as the dust and smoke
+
+// The arm outside the exit was pushed up later than the rest: freshly turned sand is darker than what the wind has bleached, most of all
+// down its sides. Pale sand on pale sand, nobody saw that it was there.
+const FRESH = (x, z) => { const s = Math.min(1, armHeight(x, z) / ARM_H); return s <= 0 || bermHeight(x, z) > ARM_H * 1.15 ? 1 : 1 - 0.2 * Math.min(1, s * 4) * (1 - 0.55 * s * s); };
 
 export class Magnan {
   constructor(scene, terrain) {
@@ -17,7 +21,7 @@ export class Magnan {
     this._crestSand();
   }
 
-  _berms() { for (const m of drape(this.scene, this.terrain, bermHeight, BOUNDS, "berms", BERM_H)) this.parts.push(m); }
+  _berms() { for (const m of drape(this.scene, this.terrain, bermHeight, BERM_BOUNDS, "berms", BERM_H, SPACING, FRESH)) this.parts.push(m); }
 
   // ---------- old track marks: the other tanks already left, out through the exit (Gal)
   _oldTracks() {
@@ -66,7 +70,7 @@ export class Magnan {
     const { scene, terrain } = this;
     // points along the crests that face the wind
     const crest = [];
-    for (const [ax, az, bx, bz] of SEGMENTS) {
+    for (const [ax, az, bx, bz] of [...SEGMENTS, ...ARM.slice(1).map((p, i) => [...ARM[i], ...p])]) {
       const L = Math.hypot(bx - ax, bz - az);
       for (let d = 0; d < L; d += 1.5) {
         const x = ax + ((bx - ax) * d) / L, z = az + ((bz - az) * d) / L;
@@ -123,7 +127,7 @@ export class Magnan {
 
 // One mesh draped over the ground for a shape added to the desert (berms, firing ramps): the same powder
 // as the sand around it, normals straight from the shape, plus its baked sun shadow if it throws one.
-export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING) {
+export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING, tone = null) {
   const out = [], BOUNDS = B, bermHeight = heightFn, BERM_H = maxH;
   const nx = Math.ceil((BOUNDS.x1 - BOUNDS.x0) / STEP) + 1, nz = Math.ceil((BOUNDS.z1 - BOUNDS.z0) / STEP) + 1;
     const H = new Float32Array(nx * nz), G = new Float32Array(nx * nz);
@@ -154,7 +158,8 @@ export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING) {
       // tone: wind-sorted pale powder on the crest, dozer-blade streaks down the sides, a darker damp-ish foot
       const s = h / BERM_H, streak = 0.5 + 0.5 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(x * 0.7 - z * 2.9);
       const t = 0.96 + 0.06 * s * s - 0.035 * streak * Math.sin(Math.PI * Math.min(1, s * 1.2)) - 0.02 * (1 - s) * (s > 0 ? 1 : 0);
-      col.push(t, t, t, 1);
+      const f = tone ? tone(x, z) : 1;
+      col.push(t * f, t * f * (0.97 + 0.03 * f), t * f * (0.9 + 0.1 * f), 1);
       return (map[k] = pos.length / 3 - 1);
     };
     const svert = (k) => {

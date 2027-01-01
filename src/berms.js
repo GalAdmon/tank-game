@@ -24,6 +24,18 @@ export const SEGMENTS = [
 ];
 export const BOUNDS = { x0: cx0 - HALF_BASE - 1, x1: cx1 + HALF_BASE + 1, z0: cz0 - HALF_BASE - 1, z1: cz1 + HALF_BASE + 1 };
 
+// ---------- the arm (Gal 2027-01-01): the berm left of the exit runs on forward and bends over to the right, across the way out, like the
+// letter resh. Whoever drives out is turned gently toward the firing positions. Low enough to see over the whole way, and far enough out
+// that the tank has room to turn. Not part of the safe ground: that still ends at the front berm (BOUNDS).
+export const ARM_H = 2.3;        // m, along most of it
+const ARM_HALF = 4.6;            // crest to foot where it is low, m
+const ARM_X = GAP + HALF_BASE, ARM_Z = 76, ARM_END = -26, ARM_BEND = 17; // where it leaves the front berm, how far out it crosses, where it ends, the radius of its corner
+export const ARM = [[ARM_X, cz1]];
+for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; ARM.push([ARM_X - ARM_BEND + Math.cos(a) * ARM_BEND, ARM_Z - ARM_BEND + Math.sin(a) * ARM_BEND]); }
+ARM.push([ARM_END, ARM_Z]);
+// what is drawn as one piece: the compound and its arm
+export const BERM_BOUNDS = { ...BOUNDS, z1: ARM_Z + ARM_HALF + 1 };
+
 let on = true; // the compound is taken away for good once the dust has swallowed it (see Magnan)
 export function removeBerms() { on = false; }
 export function restoreBerms() { on = true; } // the practice starts over
@@ -31,9 +43,27 @@ export function restoreBerms() { on = true; } // the practice starts over
 // lumpy like a real dozer pile: the crest rises and dips, the sides bulge in and out
 const lump = (u) => 0.5 * Math.sin(u * 0.21) + 0.3 * Math.sin(u * 0.53 + 1.7) + 0.2 * Math.sin(u * 1.31 + 0.4);
 
+// the same pile everywhere: s = 0 at the foot, 1 on the crest line. Flattish top (the dozer blade), steep sides, a soft foot where loose sand has slid down
+const pile = (s) => { const sm = s < 0.88 ? s / 0.88 : 1; return sm * sm * (3 - 2 * sm); };
+
+export function armHeight(x, z) {
+  if (x < ARM_END - ARM_HALF - 1 || x > ARM_X + HALF_BASE + 1 || z < cz1 || z > BERM_BOUNDS.z1) return 0;
+  let near = Infinity, u = 0, run = 0;
+  for (let i = 1; i < ARM.length; i++) {
+    const [ax, az] = ARM[i - 1], dx = ARM[i][0] - ax, dz = ARM[i][1] - az, L = Math.hypot(dx, dz);
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L))), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < near) { near = d; u = run + t * L; }
+    run += L;
+  }
+  const k = 1 - sstep(u / 16); // it comes down from the height of the front berm over its first 16 m
+  const d = near / ((ARM_HALF + (HALF_BASE - ARM_HALF) * k) * (1 + 0.025 * lump(u + 50)));
+  return d >= 1 ? 0 : (ARM_H + (BERM_H - ARM_H) * k) * (1 + 0.06 * lump(u + 20)) * pile(1 - d);
+}
+
 export function bermHeight(x, z) {
-  if (!on || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return 0;
-  let best = 0;
+  if (!on || x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BERM_BOUNDS.z1) return 0;
+  let best = armHeight(x, z);
+  if (z > BOUNDS.z1) return best;
   for (let i = 0; i < SEGMENTS.length; i++) {
     const [ax, az, bx, bz] = SEGMENTS[i];
     const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
@@ -43,11 +73,7 @@ export function bermHeight(x, z) {
     const u = t * Math.sqrt(L2) + i * 37; // metres along the berm
     const hb = HALF_BASE * (1 + 0.025 * lump(u + 11)); // (a wobbling slope made the shady side blotchy)
     if (d >= hb) continue;
-    const s = 1 - d / hb; // 0 at the foot, 1 on the crest line
-    // flattish top (the dozer blade), steep sides, a soft foot where loose sand has slid down
-    const sm = s < 0.88 ? (s / 0.88) : 1;
-    const prof = sm * sm * (3 - 2 * sm);
-    const h = BERM_H * (1 + 0.06 * lump(u)) * prof;
+    const h = BERM_H * (1 + 0.06 * lump(u)) * pile(1 - d / hb);
     if (h > best) best = h;
   }
   return best;
