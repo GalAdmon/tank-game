@@ -5,6 +5,7 @@
 // so the endless desert stays endless.
 import { MeshBuilder, Mesh, VertexData, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode, Constants } from "./babylon.js";
 import { sunDirection } from "./lighting.js";
+import { YARD, HALF_BASE, extraHeight } from "./berms.js";
 import { Magnan } from "./magnan.js";
 import { buildTower, TOWER_BREAK, TOWER_FOOT, TOWER_TOP, TOWER_H } from "./tower.js";
 import { Breakables } from "./breakable.js";
@@ -50,14 +51,16 @@ export class Camp {
     }
 
     // ---------- empty old guard tower just outside the front-right corner of the compound berms (Gal)
+    // In one line with the front berm and square to it: it used to stick out in front, right where you turn to the ramps (Gal 2027-01-01)
+    const TX = -47, TZ = YARD.z1 + HALF_BASE;
     { const tw = new TransformNode("tower", scene); tw.parent = this.root;
-      tw.position.set(-47, terrain.heightAt(-47, 47) - 0.05, 47); tw.rotation.y = Math.PI * 0.75; // ladder side toward the compound
+      tw.position.set(TX, terrain.heightAt(TX, TZ) - 0.05, TZ); tw.rotation.y = Math.PI / 2; // ladder side toward the compound
       buildTower(scene, tw);
       // it pivots on its feet (legs splay 2.3 m out from the middle); falls about 10 m long onto the sand
       // Rammed at the legs' weak points it falls like a felled tree: the legs snap at hull height, it
       // hinges on its far side and comes down away from the tank, onto the sand
       const hingeOut = TOWER_FOOT + (TOWER_TOP - TOWER_FOOT) * (TOWER_BREAK / TOWER_H);
-      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(-47, terrain.heightAt(-47, 47), 47), radius: 2.4, height: 9.8, maxTilt: 1.9,
+      tag(tw, this.breakables.add({ name: "tower", kind: "topple", foot: new Vector3(TX, terrain.heightAt(TX, TZ), TZ), radius: 2.4, height: 9.8, maxTilt: 1.9,
         hinge: { out: hingeOut, y: TOWER_BREAK }, solid: true, onSettled: (it) => this._landed(it) }));
       // the four leg stubs left in the sand; the tank can flatten those too as it drives through
       const stubs = [];
@@ -152,13 +155,18 @@ export class Camp {
   // the camp would lose its shadows the moment the tank drove off. The sun never moves and the camp only moves
   // when something is knocked down, so the shadow is cast then: every part's shape projected along the sunlight
   // onto the sand, crisp like real desert sun, as one mesh. The tank's own shadow still falls on the tent.
-  _shadows() {
+  // rough: while something is falling, quick enough for a phone
+  _shadows(rough = false) {
     if (this.gone) return;
     if (this.shadow) this.shadow.dispose();
     const shades = [];
     for (const m of this.finals) {
       if (m.material?.name === "campRope") continue;
-      const sh = projectShadow(this.scene, m, this.sun, this.terrain, this.banners.includes(m) ? this.bannerBase : null);
+      // the standing tower's shadow lies over the slope of the berm, which is slow to work out: once, and kept until the tower is hit
+      const still = /^tower/.test(m.material?.name) && this.breakables.items.every((it) => !it.name.startsWith("tower") || it.state === "up");
+      const kept = still && (this.keptShades ||= new Map()).get(m);
+      const sh = kept ? shadowMesh(this.scene, m, ...kept) : projectShadow(this.scene, m, this.sun, this.terrain, this.banners.includes(m) ? this.bannerBase : null, rough && !still);
+      if (still && !kept && sh) this.keptShades.set(m, [sh.getVerticesData("position"), sh.getIndices()].map((a) => a.slice()));
       if (sh) shades.push(sh);
     }
     this.shadow = shades.length > 1 ? Mesh.MergeMeshes(shades, true, true) : shades[0] || null;
@@ -254,7 +262,7 @@ export class Camp {
     this.breakables.update(dt);
     if (this.breakables.items.some((it) => it.state === "falling")) { // shadows follow a falling thing, a few times a second
       this.shadeT = (this.shadeT || 0) + dt;
-      if (this.shadeT > 0.2) { this.shadeT = 0; this._shadows(); }
+      if (this.shadeT > 0.2) { this.shadeT = 0; this._shadows(true); }
     }
     // banner stirs in the steady desert wind: more at the free edge
     if ((this.frame = (this.frame || 0) + 1) % 2) return; // every other frame is plenty for a slow flutter
@@ -290,19 +298,70 @@ export function dusty(pos, H) {
   return out;
 }
 
+// how far along the sunlight a point's shadow meets the sand, where the ground is not flat (the slope of a berm).
+// bare: the height of the desert there without the berm, which hardly changes over a few metres and is slow to ask for
+function sunToSand(x, y, z, sun, bare) {
+  const over = (t) => y + sun.y * t - bare - extraHeight(x + sun.x * t, z + sun.z * t);
+  let a = 0, b = 0;
+  while (b < 30 && over(b) > 0) { a = b; b += 0.8; }
+  for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (over(m) > 0) a = m; else b = m; }
+  return b;
+}
+// a big flat piece of shadow would cut through a rounded bank of sand: there it is split until it lies on it
+function drape(out, from, idx, banked, sun) {
+  const pts = Array.from(from), index = [], mids = new Map(), up = []; // up: how high the berm is under each point
+  for (let i = 0; i < out.length; i += 3) up.push(extraHeight(out[i], out[i + 2]));
+  const mid = (a, b) => {
+    const key = a < b ? a * 1e6 + b : b * 1e6 + a; let n = mids.get(key); if (n !== undefined) return n;
+    for (let k = 0; k < 3; k++) pts.push((pts[a * 3 + k] + pts[b * 3 + k]) / 2);
+    n = pts.length / 3 - 1; mids.set(key, n);
+    const bare = (out[a * 3 + 1] - up[a] + out[b * 3 + 1] - up[b]) / 2; // (already lifted off the sand)
+    const t = sunToSand(pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2], sun, bare), x = pts[n * 3] + sun.x * t, z = pts[n * 3 + 2] + sun.z * t;
+    up.push(extraHeight(x, z)); out.push(x, bare + up[n], z); return n;
+  };
+  // the middle of this edge is well under the sand, or hangs over it (each edge is asked once)
+  const bent = new Map(), long = (a, b) => {
+    const key = a < b ? a * 1e6 + b : b * 1e6 + a; let y = bent.get(key); if (y !== undefined) return y;
+    const A = a * 3, B = b * 3, x = (out[A] + out[B]) / 2, z = (out[A + 2] + out[B + 2]) / 2;
+    y = Math.abs(out[A] - out[B]) + Math.abs(out[A + 2] - out[B + 2]) > 0.3
+      && Math.abs((up[a] + up[b]) / 2 - extraHeight(x, z)) > 0.012;
+    bent.set(key, y); return y;
+  };
+  const add = (a, b, c, left) => {
+    const ab = left && long(a, b), bc = left && long(b, c), ca = left && long(c, a);
+    if (ab && bc && ca) { const d = mid(a, b), e = mid(b, c), f = mid(c, a); add(a, d, f, left - 1); add(d, b, e, left - 1); add(f, e, c, left - 1); add(d, e, f, left - 1); }
+    else if (ab) { const d = mid(a, b); add(a, d, c, left - 1); add(d, b, c, left - 1); }
+    else if (bc) { const d = mid(b, c); add(a, b, d, left - 1); add(a, d, c, left - 1); }
+    else if (ca) { const d = mid(c, a); add(a, b, d, left - 1); add(d, b, c, left - 1); }
+    else index.push(a, b, c);
+  };
+  for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2]; add(a, b, c, banked[a] || banked[b] || banked[c] ? 5 : 0); }
+  return index;
+}
+
 // flatten a mesh onto the sand along the sunlight (world space), a few mm above the ground
-export function projectShadow(scene, mesh, sun, terrain, basePositions) {
+export function projectShadow(scene, mesh, sun, terrain, basePositions, rough = false) {
   const pos = basePositions || mesh.getVerticesData("position"), idx = mesh.getIndices();
   if (!pos || !idx) return null;
-  const wm = mesh.computeWorldMatrix(true), out = new Float32Array(pos.length), v = new Vector3(), w = new Vector3();
+  const wm = mesh.computeWorldMatrix(true), out = new Array(pos.length), w = new Vector3();
+  const seen = new Map(), from = new Float32Array(pos.length), banked = new Uint8Array(pos.length / 3); // where each point is; does its shadow fall on a bank of sand
   for (let i = 0; i < pos.length; i += 3) {
     Vector3.TransformCoordinatesFromFloatsToRef(pos[i], pos[i + 1], pos[i + 2], wm, w);
-    const g = terrain.heightAt(w.x, w.z), t = Math.max(0, (w.y - g) / -sun.y);
-    v.set(w.x + sun.x * t, 0, w.z + sun.z * t);
-    out[i] = v.x; out[i + 1] = terrain.heightAt(v.x, v.z) + 0.02; out[i + 2] = v.z;
+    from[i] = w.x; from[i + 1] = w.y; from[i + 2] = w.z;
+    const key = rough ? "" : `${w.x.toFixed(3)},${w.y.toFixed(3)},${w.z.toFixed(3)}`, twin = seen.get(key); // a box has every corner three times
+    if (twin !== undefined) { out[i] = out[twin]; out[i + 1] = out[twin + 1]; out[i + 2] = out[twin + 2]; banked[i / 3] = banked[twin / 3]; continue; }
+    if (!rough) seen.set(key, i);
+    const g = terrain.heightAt(w.x, w.z); let t = Math.max(0, (w.y - g) / -sun.y);
+    if (!rough && t > 0 && (extraHeight(w.x + sun.x * t, w.z + sun.z * t) > 0.02 || extraHeight(w.x + sun.x * t / 2, w.z + sun.z * t / 2) > 0.02)) { banked[i / 3] = 1; t = sunToSand(w.x, w.y, w.z, sun, g - extraHeight(w.x, w.z)); }
+    const x = w.x + sun.x * t, z = w.z + sun.z * t;
+    out[i] = x; out[i + 1] = terrain.heightAt(x, z) + 0.02; out[i + 2] = z;
   }
+  const index = !rough && banked.includes(1) ? drape(out, from, idx, banked, sun) : idx;
+  return shadowMesh(scene, mesh, out, index);
+}
+function shadowMesh(scene, mesh, positions, indices) {
   const sh = new Mesh(mesh.name + "Shadow", scene), d = new VertexData();
-  d.positions = out; d.indices = idx; d.applyToMesh(sh);
+  d.positions = positions; d.indices = indices; d.applyToMesh(sh);
   sh.isPickable = false;
   return sh;
 }
