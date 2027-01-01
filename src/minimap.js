@@ -53,7 +53,7 @@ const PX = 1.5;         // points per metre of the picture of the ground
 
 export class MiniMap {
   constructor(game) {
-    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.boot = null; /* s since it was switched on; null: not yet */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
+    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.suspect = null; /* {x, z}: something suspicious קרני has marked (story.js) */ this.boot = null; /* s since it was switched on; null: not yet */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
     const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     this.ctx = c.getContext("2d"); this.ground = null;
     const b = this.button = document.createElement("button"); b.id = "btnMap"; b.setAttribute("aria-label", "מפה"); b.innerHTML = ICONS.map; document.body.appendChild(b);
@@ -63,6 +63,7 @@ export class MiniMap {
     addEventListener("resize", () => (this.size = 0));
   }
   clear() { this.known.clear(); }
+  get marks() { for (const u of this.known.keys()) if (this.game.soldiers?.list.includes(u)) return true; return false; } // is there a soldier on it?
   restart() { this.boot = null; } // the tank is back in its compound, as at the start
   fold(on) { this.folded = on; this.due = 0; this._show(); this.game.sound?.menu?.(); }
   _show() { this.canvas.classList.toggle("on", this.shown && !this.folded); this.button.classList.toggle("on", this.shown && this.folded); }
@@ -181,6 +182,10 @@ export class MiniMap {
       if (o) { o.x += (x - o.x) / ++o.n; o.y += (y - o.y) / o.n; o.a = Math.max(o.a, a); } else list.push({ kind, x, y, out, a, n: 1 });
     });
     const w = this.icons.men.width / this.k; for (const o of list) { const z = o.out ? w * 0.72 : w; g.globalAlpha = o.a; g.drawImage(this.icons[o.kind], o.x - z / 2, o.y - z / 2, z, z); }
+    if (this.suspect) { // a question mark in a ring, in the green of the arrow over the thing itself: nobody knows yet what it is, so no enemy's red
+      let [x, y] = at(this.suspect.x, this.suspect.z); const r = Math.max(1, (x - mx) / (S - mx - IN), (mx - x) / (mx - IN), (y - my) / (T - my - IN), (my - y) / (my - IN)); x = mx + (x - mx) / r; y = my + (y - my) / r;
+      g.globalAlpha = 1; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fillStyle = "rgba(10,20,12,.7)"; g.fill(); g.strokeStyle = GREEN; g.lineWidth = 1.4; g.stroke(); g.fillStyle = GREEN; g.font = "700 11px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", x, y + 0.5);
+    }
     if (aim) { // the mortar's circle; only while it is aimed: left there until the bomb landed, it looked like a bug (Gal 2027-01-01)
       const [x, y] = at(aim.at.x, aim.at.z), q = RING; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
       for (const [c, w] of [["rgba(10,20,12,.6)", 2.8], [GREEN, 1.3]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }

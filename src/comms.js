@@ -9,7 +9,6 @@ const voice = (id) => FILES[`./assets/voice/${id}.mp3`];
 export const VOICES = Object.keys(LINES).map(voice).filter(Boolean); // in the order they are needed
 const STALE = 6;          // s a line may wait for its turn
 const OPEN = 10;          // s without קודקוד until his next line is a new transmission, with two breaths into the microphone first
-const URGENT = new Set(["kod_trophy", "kod_move", "kod_miss"]); // an order that cannot wait: no breaths
 const LATE = 4;           // s a line waits, written on the screen, for a recording that is still on its way
 const GAP = 0.35;         // s of quiet between two lines
 const TURN = 1.3;         // s between one voice and the other: they do not hear each other, and it must not sound like a conversation
@@ -55,7 +54,7 @@ export class Comms {
     // the clock of the line starts with the voice, not before it: on a slow connection it used to run out first, and the line stayed silent
     const length = (sec) => { if (this.now !== n || n.turn !== turn) return; n.late = 0; if (sec > 0) { n.left = Math.max(n.left, sec + 0.4); n.lead = kod ? this.game.radio.lead || 0 : 0; n.span = sec - n.lead; } }; n.up = 0; this._piece(n); const turn = n.turn = (n.turn || 0) + 1, lost = () => length(0);
     n.late = url && S?.ready ? LATE : 0;
-    if (kod) { if (url) this.game.radio?.play(url, this.away >= OPEN && !URGENT.has(id)).then(length, lost); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
+    if (kod) { if (url) this.game.radio?.play(url, this.away >= OPEN).then(length, lost); else this.game.radio?.demo(0.45); } // no recording yet: only the click and breath of the radio
     else if (url) this._clean(url, n).then(length, lost); else S?.hint?.();
   }
   // she is inside the tank: straight to the ear, nothing done to the voice

@@ -106,11 +106,8 @@ export class Chains {
 }
 
 // ---------------------------------------------------------------- mud flaps with the tank's marking
-// The tank's marking (number + Hebrew letter) shows the commander's rank. In the game it is the player's level:
-// start at 3ד (Gal, 2026-12-21; was 3ב), then 2ד, 1ד, ד and up. Same marking on the turret and the mud flaps.
-export const RANKS = ["3ד", "2ד", "1ד", "ד"];
-let MARK = RANKS[0];
-const markTextures = []; // every texture that shows the marking, redrawn when the rank changes
+// The tank is called מ׳ in the story, so every plate carries its letter (Gal, 2027-01-01; was a rank, 3ד and up).
+const MARK = "מ";
 // Hand-painted marking (Gal 2026-12-21): white brushed frame, white letters with a thinner black outline,
 // uneven paint edges and streaks, then a poodra dust film over it all, but still readable.
 function paintMark(c, mark, box, font, cx, cy) {
@@ -137,7 +134,7 @@ function paintMark(c, mark, box, font, cx, cy) {
   const L = document.createElement("canvas"); L.width = c.canvas.width; L.height = c.canvas.height;
   const l = L.getContext("2d");
   const chars = [...mark].reverse(); // Hebrew reads right to left: first character sits rightmost
-  const capH = fs * 0.62, gap = fs * 0.1;
+  const capH = fs * 0.9, gap = fs * 0.1;
   const glyphs = chars.map((ch) => {
     const G = document.createElement("canvas"), pad = Math.ceil(fs * 0.25);
     const g = G.getContext("2d"); g.font = font;
@@ -209,14 +206,7 @@ function flapTexture(scene, text, short = false) {
     t.update(true);
   };
   t.draw(text);
-  if (text) markTextures.push(t);
   return t;
-}
-
-// change the marking everywhere (called when the player goes up a level)
-export function setRank(i) {
-  MARK = RANKS[Math.max(0, Math.min(RANKS.length - 1, i))];
-  for (const t of markTextures) t.draw(MARK);
 }
 
 export class MudFlaps {
@@ -289,7 +279,7 @@ export function turretMarkings(scene, tank) {
     dustOver(lc, 512, 256);
     num.update(true);
   };
-  num.wrapU = 1; num.uScale = -1; num.draw(MARK); markTextures.push(num);
+  num.wrapU = 1; num.uScale = -1; num.draw(MARK);
   const nm = m.clone("numberMat"); nm.diffuseTexture = num;
   // cut-out instead of see-through: drawn with the solid parts, so it never flickers or vanishes behind dust
   nm.emissiveColor = new Color3(0.12, 0.12, 0.1); // painted plate stays readable in the turret shadow
@@ -306,7 +296,9 @@ export function turretMarkings(scene, tank) {
   const anyMesh = (mm) => own.has(mm) && mm.isEnabled() && mm.getTotalVertices() > 0;
   const nearest = (local, dirLocal, along, size) => {
     let best = Infinity;
-    for (const u of [-0.95, -0.5, 0, 0.5, 0.95]) for (const v of [-0.45, 0, 0.45]) {
+    // the antenna foot is narrow and slipped between the other rays, then stood through the plate like another letter
+    const feet = ANTENNAS.map(([b]) => (b[2] - local.z) / size).filter((u) => along.z && Math.abs(u) < 1);
+    for (const u of [-0.95, -0.5, 0, 0.5, 0.95, ...feet]) for (const v of [-0.45, 0, 0.45]) {
       const o = local.add(along.scale(u * size)).add(new Vector3(0, v * size, 0));
       const h = scene.pickWithRay(new Ray(Vector3.TransformCoordinates(o, wm), Vector3.TransformNormal(dirLocal, wm).normalize(), 4), anyMesh);
       if (h?.hit) best = Math.min(best, h.distance);
