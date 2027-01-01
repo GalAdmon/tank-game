@@ -358,6 +358,8 @@
     #introHand svg { position: absolute; left: -42px; top: -16px; width: 84px; height: 90px; color: #fff; overflow: visible; transform-origin: 42px 16px; }
     #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; transform-origin: 30px 14px; }
     #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
+    #btns button.unmet, #hud span.unmet, #hud span.unmet + br { display: none !important; } /* not met yet on the range (src/cue.js) */
+    #btns button.arrive { animation: arrive .8s ease-out !important; } @keyframes arrive { 0% { scale: .3; opacity: 0; } 45% { scale: 1.2; opacity: 1; box-shadow: 0 0 0 2px #7dff9a, 0 0 22px 8px rgba(125,255,154,.7); } 100% { scale: 1; } }
     #btns button.off, #btnSight.off, #hud span.off { opacity: .35 !important; pointer-events: none !important; } /* switched off while another one is taught (src/cue.js) */
     #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; will-change: transform; } #pointer.on { display: block; }
     #pointer svg { position: absolute; left: -15px; top: -23px; width: 30px; height: 24px; overflow: visible; filter: var(--hudGlow); }

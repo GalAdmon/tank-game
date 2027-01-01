@@ -110,7 +110,7 @@ export class Chains {
 const MARK = "מ";
 // Hand-painted marking (Gal 2026-12-21): white brushed frame, white letters with a thinner black outline,
 // uneven paint edges and streaks, then a poodra dust film over it all, but still readable.
-function paintMark(c, mark, box, font, cx, cy) {
+function paintMark(c, mark, box, font, cx, cy, tall = 0.9) { // tall: letter height, of the font size
   const [x0, y0, w, h] = box, fs = parseFloat(font.match(/(\d+)px/)[1]);
   const wob = () => (Math.random() - 0.5) * fs * 0.025;
   // brushed frame: a few slightly wobbly passes, not a ruler-straight line
@@ -134,7 +134,7 @@ function paintMark(c, mark, box, font, cx, cy) {
   const L = document.createElement("canvas"); L.width = c.canvas.width; L.height = c.canvas.height;
   const l = L.getContext("2d");
   const chars = [...mark].reverse(); // Hebrew reads right to left: first character sits rightmost
-  const capH = fs * 0.9, gap = fs * 0.1;
+  const capH = fs * tall, gap = fs * 0.1;
   const glyphs = chars.map((ch) => {
     const G = document.createElement("canvas"), pad = Math.ceil(fs * 0.25);
     const g = G.getContext("2d"); g.font = font;
@@ -193,15 +193,15 @@ function dustOver(c, W, H) {
 }
 
 function flapTexture(scene, text, short = false) {
-  const W = 128, H = short ? 96 : 192;
+  const W = 256, H = short ? 192 : 384;
   const t = new DynamicTexture("flapTex", { width: W, height: H }, scene, true);
   t.draw = (mark) => {
     const c = t.getContext();
     c.fillStyle = "#26231f"; c.fillRect(0, 0, W, H);
     // rubber texture: faint ribs and dust settled at the bottom
-    for (let y = 0; y < H; y += 6) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 12 ? 0 : 0.02)})`; c.fillRect(0, y, W, 2); }
+    for (let y = 0; y < H; y += 12) { c.fillStyle = `rgba(255,255,255,${0.025 + (y % 24 ? 0 : 0.02)})`; c.fillRect(0, y, W, 4); }
     const cy = short ? H * 0.52 : H * 0.42;
-    if (mark) paintMark(c, mark, [10, cy - 38, W - 20, 76], "bold 56px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif", W / 2, cy + 2);
+    if (mark) paintMark(c, mark, [20, cy - 76, W - 40, 152], "bold 112px 'Arial Hebrew', 'Noto Sans Hebrew', 'FreeSans', 'DejaVu Sans', sans-serif", W / 2, cy + 4, 0.42); // a small letter (Gal 2027-01-01: less than half of what it was)
     dustOver(c, W, H);
     t.update(true);
   };
@@ -224,7 +224,7 @@ export class MudFlaps {
     this.flaps = [];
     // [x, top y, z, facing]: in front of and behind each track, hanging from the track guards
     const spots = [
-      [1.52, 1.36, 4.0, 1], [-1.52, 1.36, 4.0, 1],
+      [1.52, 1.27, 4.025, 1], [-1.52, 1.27, 4.025, 1], // level with the hull's front edge (Gal), just clear of the model's own rubber
       [1.52, 1.38, -3.75, -1], [-1.52, 1.38, -3.75, -1],
     ];
     for (const [x, y, z, face] of spots) {
@@ -250,7 +250,7 @@ export class MudFlaps {
       // wind pushes flaps back at speed; braking swings them forward
       const target = (-speed * 0.022 - accel * 0.03) * (f.face > 0 ? 1 : 1);
       spring(f.s, Math.max(-0.7, Math.min(0.6, target)) + Math.sin(performance.now() * 0.013 + f.hinge.position.x * 3) * 0.015 * Math.min(1, Math.abs(speed) / 3), dt, 25, 4);
-      f.hinge.rotation.x = f.s.x;
+      f.hinge.rotation.x = f.face > 0 ? Math.min(0, f.s.x) : f.s.x; // the front ones rest on the model's rubber: never back through it
     }
   }
 }

@@ -7,6 +7,7 @@
 //  - dark see-through buttons with icons and round counts
 //  - the tank's strength: a bar under that marker, and beside it what is out of order (Gal 2026-12-29)
 // No score or timer. The map is in minimap.js.
+import { met } from "./cue.js";
 import { ICONS } from "./icons.js";
 import { MORTAR_RELOAD } from "./mortar.js";
 import { MG_BELT_SWAP } from "./weapons.js";
@@ -171,6 +172,6 @@ export class Hud {
     this.hullG.setAttribute("transform", `rotate(${(hullRel * 180 / Math.PI).toFixed(1)})`);
     this.turG.setAttribute("transform", `rotate(${(turretRel * 180 / Math.PI).toFixed(1)})`);
     const stat = (now, more) => `<bdi dir="ltr">${now}${more ? ` +${more}` : ""}</bdi>`;
-    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)} · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""}${smoke ? ` · <b>עשן</b> ${w.smoke}` : ""}${mortar.unlocked ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
+    this._set("st", this.status, "innerHTML", `<b>120</b> ${stat(w.ready, w.stowed)}${!met("btnMg") ? "" : ` · <b>מקלע</b> ${stat(w.belt, w.mgStowed)}${w.beltSwap > 0 ? " (שרשור נטען)" : w.mgOverheat ? " (מתקרר)" : w.mgHeat > 0 ? ` (חום ${Math.round(w.mgHeat * 100)}%)` : ""}`}${smoke ? ` · <b>עשן</b> ${w.smoke}` : ""}${mortar.unlocked && met("btnMortar") ? ` · <b>מרגמה</b> ${mortar.bombs}${mortar.bombs && mortar.reload > 0 ? " (נטענת)" : ""}` : ""}`);
   }
 }
