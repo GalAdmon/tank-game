@@ -238,7 +238,7 @@ export class Supply {
       const d = Math.hypot(s.x - pos.x, s.z - pos.z);
       if (!s.taken) { if (d < REACH + (s.near ? 3 : 0)) { s.near = true; this._load(s, dt); } else if (s.near) { s.near = false; this._glow(null); } }
       s.posed.commit(); this._shadeStep(s);
-      if (this.pending && d > LEFT_BEHIND) this._free();
+      if (this.pending && d > LEFT_BEHIND && !this.game.wilds?.on) this._free(); // (in the story it stays the goal, and whoever drives off meets the spiders)
       if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > 420)) this._remove(); // out of sight in the dust
       if (!s.taken) return;
     }

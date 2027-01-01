@@ -5,13 +5,15 @@
 //                       every ammunition pile, the ambush (its road in and out), every small team
 //   G.route.off(x, z)   m outside the corridor; negative: inside it
 const FREE = 220; // m to each side of the way. The men of an ambush lie up to 100 m from their road and reach 125 m: there is room to go round them
+const EDGE = -100; // m: a goal that is due is put down before the tank gets this close to the edge, so there is always one to drive to
 const START = [[0, 0], [-77, 70], [-78, 142], [8, 104]]; // compound, ramps, range, and the way out of it
 
 export class Route {
   constructor(game) { this.game = game; this.reset(); }
   reset() { this.legs = []; for (let i = 1; i < START.length; i++) this._leg(...START[i - 1], ...START[i]); this.goal = { x: START.at(-1)[0], z: START.at(-1)[1] }; }
   _leg(ax, az, bx, bz) { this.legs.push({ ax, az, bx, bz }); }
-  to(x, z) { const p = this.game.state.pos, g = this.goal; if (g.x === x && g.z === z) return; this._leg(g.x, g.z, p.x, p.z); this._leg(p.x, p.z, x, z); this.goal = { x, z }; }
+  // (from a tank that has strayed the way starts where it left it: otherwise every new goal would turn the desert it is in into the way)
+  to(x, z) { const t = this.game.state.pos, p = this.off(t.x, t.z) > 0 ? this.nearest(t.x, t.z) : t, g = this.goal; if (g.x === x && g.z === z) return; this._leg(g.x, g.z, p.x, p.z); this._leg(p.x, p.z, x, z); this.goal = { x, z }; }
   // the point of the way nearest to here, and how far it is
   nearest(x, z) {
     let best = null;
@@ -21,5 +23,9 @@ export class Route {
     }
     return best;
   }
+  // the heading back to it, for a tank that has strayed; null: it has not
+  back() { const { state: { pos: p }, wilds } = this.game; if (!wilds?.on || this.off(p.x, p.z) <= 0) return null; const n = this.nearest(p.x, p.z); return Math.atan2(n.x - p.x, n.z - p.z); }
+  // about to leave the corridor, or out of it already
+  get leaving() { const { state: { pos: p }, wilds } = this.game; return !!wilds?.on && this.off(p.x, p.z) > EDGE; }
   off(x, z) { return this.nearest(x, z).d - FREE; }
 }
