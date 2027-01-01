@@ -124,6 +124,7 @@ export class Ambush {
   }
   // the men, each in his place, heads down
   man() {
+    this.calm = 0;
     const S = this.game.soldiers, X = this.site; for (const m of this.men) S.remove(m.u); this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear();
     Object.assign(this, { plan: "cripple", planned: 0, free: 0, covered: -9, wiped: 0, learned: false, shut: false, blind: false, range: null, fired: 0, gave: undefined, volley: 0, behind: false, phase: "set", due: null, clock: 0, t: 0, tick: 0, seen: null, lost: 0, confused: 0, idle: 0, bomb: null, stopped: this.game.trophy.stopped, shotsAt: 0, last: null, still: 0, dead: 0, smokeLeft: 8 + this.level, held: undefined, hot: -9, bounds: -9, screen: -9, hits: 0, away: 0, spin: 0, glimpse: 0, eyeDown: 0, halt: 0, relief: 0, known: {}, top: 0 }); this.mg = this.game.weapons.mgCount;
     // after the second loss there is one launcher less, after the third two
@@ -148,7 +149,7 @@ export class Ambush {
 
   // ---------- what reaches them of what the tank does
   hitTest() { return null; } onHit() {}
-  onBlast(p) { this.heard(p, 1); }
+  onBlast(p) { this.game.rpgLesson?.landed(p); this.heard(p, 1); }
   heard(p, k = 1) { // a shell or a bomb close by
     if (this.phase === "off" || this.phase === "over") return; let near = 99;
     for (const m of this.up()) { const d = dist(m.u, p); near = Math.min(near, d); if (d < 17) this.hot = this.clock; if (d < 12) { this.known[m.team] = this.clock; this._under(m.team); } if (d < 17) this._shake(m, (d < 8 ? 0.42 : 0.19) * k * (m.u.shield(p) ? 0.6 : 1), d < 10 ? 3 : 1.5); }
@@ -198,7 +199,7 @@ export class Ambush {
   _volley(list, delay = 0) { if (this.game.rpgLesson?.due) list = this.game.rpgLesson.pick(list, this.seen || this.game.state.pos); const aim = AIM[Math.min(this.level, 2)] * (this.eased || 1), E = this.seen || this.game.state.pos, far = Math.max(...list.map((m) => dist(m.u, E))), at = this.clock + delay + aim + 0.4; list.forEach((m) => { m.order = { at: at + (far - dist(m.u, E)) / ROCKET + rnd(0, 0.08), aim }; }); this.volley = at; this._distract(list, E, delay); }
   // the first rocket is being shown in slow motion (rpglesson.js): nobody else fires, and nobody is about to when it is over
   holdFire() { for (const m of this.men) { if (m.order || m.mode === "aim") this.game.trophy.unlock(m); m.order = null; m.support = 0; if (m.mode === "aim") this._down(m); } this.bombs.length = 0; this.bombMesh.setEnabled(false); }
-  resume() { this.volley = this.clock + 1.5; this.tick = 1.2; for (const m of this.men) m.wait = Math.max(m.wait, 2.5); if (this.bomb !== null) this.bomb = Math.max(this.bomb, 4); }
+  resume() { this.calm = this.clock + 3; this.volley = this.clock + 3; this.tick = 1.2; for (const m of this.men) m.wait = Math.max(m.wait, 2.5); if (this.bomb !== null) this.bomb = Math.max(this.bomb, 4); }
   // rifles cannot hurt the tank. They are there to turn the player's head: just before the rockets come, two of them open up from another side (Gal 2026-12-29)
   _distract(list, E, delay) {
     const at = (m) => Math.atan2(m.u.x - E.x, m.u.z - E.z), off = (m) => Math.min(...list.map((q) => Math.abs(wrap(at(q) - at(m))))), men = this.up((m) => (m.role === "rifle" || m.role === "trigger") && !m.bush && m.mode === "cover" && this.site.shows(m.u.x, m.u.z, E)).sort((a, b) => off(b) - off(a)).slice(0, 2);
@@ -512,7 +513,7 @@ export class Ambush {
     this._bullets(); this._noticed(dt); for (const m of this.men) if (m.u.down && !m.fell) this._fell(m);
     for (const e of this.later.slice()) if (this.clock >= e.at) { this.later.splice(this.later.indexOf(e), 1); e.f(); }
     this._spy(dt); if (this.phase === "set") this._watch(dt, me, from, st); else { this.t += dt; if (this.phase === "fight") this._command(dt); }
-    if (this.phase === "off") return; this.evac.update(dt); this._charges(st); this._mortar(dt, st); for (const m of this.men) if (!m.u.down && !m.gone) this._man(m, dt, st);
+    if (this.phase === "off") return; this.evac.update(dt); if (this.clock > (this.calm || 0) && !this.game.rpgLesson?.on) this._charges(st); this._mortar(dt, st); for (const m of this.men) if (!m.u.down && !m.gone) this._man(m, dt, st);
     if (this.phase === "leave" && (!this.up((m) => dist(m.u, st.pos) < 150).length || this.t > 45)) return this._end("won");
     if (this.phase === "fight" && !this.up().length) return this._end("won");
     if (this.fighting) { this.away = from > LEAVE ? this.away + dt : 0; if (this.away > 5) this._end("escaped"); }

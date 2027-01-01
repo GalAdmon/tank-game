@@ -16,12 +16,14 @@ const ROCKET = 80;            // m/s (squad.js)
 const AHEAD = 5;              // m in front of the tube when the picture starts: the man is behind the camera
 const ALERT = 1.5;            // s until the button comes up: קרני's first word, and a look at what is coming
 const WAIT = 23;              // m from the tank: here it hangs until the button is pressed
+const NEAR = 27;              // m: this close, and with the button pressed, the picture goes over to the side
 const FAST = 21, EASE = 2;    // m/s the rocket is seen to fly at most; s over which it slows down towards WAIT
 const STOP = 0.1;             // pace while the Trophy works
 const LOOK = 1.5;             // s to look at what is left of the rocket
 const TURN = 0.55, BACK = 2;  // pace while the gun turns; s the camera takes to get back
 const AIM = 0.3, SHOT = 0.55; // pace while the player has the shot, and once it is fired
 const STILL = 0.02;           // what is left of the enemy's time meanwhile
+const NEARLY = 16;            // m from the man: a shell that lands this close gets him
 const AFTER = 1.1, WAKE = 0.9; // s to see it hit; s until time runs as always
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, k) => a + (b - a) * k;
@@ -45,6 +47,7 @@ export class RpgLesson {
     for (const L of G.trophy.launchers) L.charges = Math.max(L.charges, 1);
     if (!W.shellsLeft) W.addShells(1); if (!W.ready) { W.ready = 1; W.stowed--; W.refill = 0; } W.reload = 0; // a shell in the barrel, whatever went on before
     A.holdFire(); G.squad.rockets = G.squad.rockets.filter((r) => r === rocket); G.learn.clear(); G.learn.knows("trophy");
+    G.calmDust(); G.state.speed *= 0.3; // the cut to the rocket hides it: a fast tank stands in a cloud of its own dust, and nothing would be seen of what this is all about
     rocket.film = true; const d = this._way(rocket.p); rocket.p.addInPlace(d.scale(AHEAD)); rocket.last.copyFrom(rocket.p);
     this.side = this._clearer(rocket.p, d); lock([]); G.cut.bars(true); G.sound?.slow?.(true); G.story.comms.say("kar_rpg", { now: true });
   }
@@ -73,9 +76,9 @@ export class RpgLesson {
     this.t += real; const r = this.rocket, left = Vector3.Distance(r.p, this._centre());
     if (this.phase === "fly") {
       if (!G.squad.rockets.includes(r)) { this.stop(); return; }
-      const v = Math.min(FAST, Math.max(0, left - WAIT + 0.3) / EASE); pace.world = this.pressed ? STOP : v / ROCKET; pace.foe = 0.1;
+      const v = Math.min(FAST, Math.max(0, left - WAIT + 0.3) / EASE); pace.world = this.pressed ? Math.max(STOP, v / ROCKET) : v / ROCKET; pace.foe = 0.1;
       if (this.t >= ALERT && !this.told) { this.told = true; say("kar_press"); }
-      if (this.pressed) { G.story.kept.rpg = true; G.story._keep(); G.story.spoken.add("kar_trophy"); this.dir = this._way(r.p); this._next("stop"); }
+      if (this.pressed && left < NEAR) { this.dir = this._way(r.p); this._next("stop"); }
     } else if (this.phase === "stop") {
       pace.world = STOP; pace.foe = STILL; const gone = !G.squad.rockets.includes(r); if (!gone) { this.t = 0; this.last = r.p.clone(); }
       if (this.t > LOOK) { this._next("turn"); say("kar_slew"); G.sound?.slow?.(false); }
@@ -85,12 +88,16 @@ export class RpgLesson {
     } else {
       const W = G.weapons; if (!this.fired) { pace.world = W.charge ? SHOT : AIM; pace.foe = STILL; this.t = 0; if (this.was && !W.charge) { this.fired = true; cue(null); } this.was = !!W.charge; }
       else { pace.world = SHOT; pace.foe = this.man.down ? 1 : STILL; if (this.t > AFTER) this.stop(true); }
+      if (!this.fired && G.slew.there) G.slew.held = 0; // the gun stays on him for as long as the player needs
       if (!this.fired && !G.slew.on && !W.charge && this.man.down) this.stop(true); // nobody left to shoot at
     }
     if (this.phase !== "fly") this.told = false;
   }
   // the Trophy's button
-  press() { if (this.phase === "fly" && !this.quiet) this.pressed = true; }
+  press() { if (this.phase !== "fly" || this.quiet || this.pressed) return; this.pressed = true; const S = this.game.story; S.kept.rpg = true; S._keep(); S.spoken.add("kar_trophy"); }
+
+  // the shell has burst: close to him is close enough this once, also if he has a bank of sand before him
+  landed(p) { const m = this.man; if (this.phase === "shoot" && this.fired && !m.down && Math.hypot(m.x - p.x, m.z - p.z) < NEARLY) this.game.soldiers.kill(m); }
 
   // it flies straight at the middle of the tank, whatever the tank does
   steer(r) { const v = this._way(r.p).scale(ROCKET); r.v.copyFrom(v); }

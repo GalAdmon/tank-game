@@ -17,6 +17,7 @@ const GAP = 0.4, RELOAD = 18, MISS = 4.2; // s between shots of one side, s per 
 const SLEW = 11; // rad/s
 const FRESH = 3; // s after a shot that the one who fired matters more than the next one taking aim
 const BURST = 17; // m from the tank: a threat this close is shot down. The real one does it nearer still, but then a phone would hardly show it
+const SHOWN = 12; // m: the first rocket, in slow motion, comes closer, to the middle of the picture (rpglesson.js)
 // where the launcher sits, in the turret's own space
 const BOX = { x0: 1.53, x1: 1.8, y0: 0.905, y1: 1.34, z0: -0.64, z1: -0.43 }, PIVOT = { x: 1.665, y: 0.91, z: -0.53 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -165,7 +166,7 @@ export class Trophy {
         const p = L.node.getAbsolutePosition(), a = wrap(Math.atan2(from.x - p.x, from.z - p.z) - aim);
         if (Math.abs(wrap(a - L.want)) > 0.6 && L.hold <= 0) this.game.sound?.launcherTurn?.(L.side);
         L.want = a; L.hold = Math.max(L.hold, 0.4);
-        if (near && near.d < BURST && L.wait <= 0 && (near.d < BURST * 0.6 || Math.abs(wrap(L.want - L.yaw)) < 0.25)) this._fire(L, near.g, near.src);
+        if (near && near.d < (this.game.rpgLesson?.on ? SHOWN : BURST) && L.wait <= 0 && (near.d < BURST * 0.6 || Math.abs(wrap(L.want - L.yaw)) < 0.25)) this._fire(L, near.g, near.src);
       }
     }
     for (const L of this.launchers) {

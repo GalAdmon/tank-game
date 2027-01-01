@@ -347,6 +347,7 @@ const aimMark = document.getElementById("aim"), gunStatus = document.getElementB
 const dust = new TrackDust(scene, tank);
 const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
+(window.__game = window.__game || {}).calmDust = () => { for (const { ps } of dust.systems) ps.reset(); };
 const spill = new PowderSpill(scene, tank);
 const driveMarks = new DriveMarks(scene, terrain); // green chevrons ahead of the tracks
 const bushes = new Bushes(scene, terrain); // on the low sand heaps, see mounds.js
@@ -522,6 +523,7 @@ scene.onBeforeRenderObservable.add(() => {
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
   driveMarks.update(dt, state, sight.inside || rpgLesson.film ? 0 : vL, sight.inside || rpgLesson.film ? 0 : vR); // not on the gunner's screen
+  driveMarks.mesh.isVisible = !rpgLesson.film;
 
   if (slew.on) refreshGun(); // it measures from where the gun is now
   if (!rpgLesson.holdsGun) slew.update(dt, state, view, hull.turretRate * (brood?.turretDrag ?? 1), mortar.aiming || spin.active);
