@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "perf": "node perf/perf-test.mjs",
+    "test:touch": "node perf/touch-test.mjs",
     "test:governor": "node perf/governor-test.mjs"
   },
   "dependencies": {
