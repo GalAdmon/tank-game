@@ -863,6 +863,7 @@ export function initSound(game) {
     usingRec = !!S.startRec;
     if (usingRec) play(S.startRec, { dest: S.master, gain: 0.9, send: 0.15 });
   };
+  api.engineStop = () => { engineOn = false; }; // for the opening scene: it starts again in front of the player
   api.startDemo = () => { if (S?.startRec) play(S.startRec, { dest: S.preview, gain: 0.9, send: 0.15 }); }; // the same start-up, for the catalog: the engine itself stays off
   let prevSpeed = 0, prevTurret = 0, prevGun = 0, prevPitch = 0, prevRoll = 0, turFrac = 0;
   let jolt = 0; let chainWait = 0;

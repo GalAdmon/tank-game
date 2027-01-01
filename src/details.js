@@ -442,6 +442,12 @@ export class Antennas {
     this.items.forEach((it, i) => (it.at = now + 0.5 + i * 0.22 + Math.random() * 0.12));
   }
 
+  // back under their ropes, for the opening scene
+  tie() {
+    if (!this.released) return; this.released = false;
+    for (const it of this.items) { it.at = Infinity; it.untied = false; it.r.x = it.r.v = 0; it.lx = it.lz = undefined; it.path = this._whip(it); }
+  }
+
   // a whip 2 m long. Tied: rising from its base and arching over to the anchor. Free: standing up, leaning
   // back a little; r blends the two (and overshoots past upright while it springs up); sway bends it
   _whip(it) {

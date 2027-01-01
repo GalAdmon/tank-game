@@ -49,11 +49,12 @@ export class Story {
   get dark() { return !!this.cutting && !this.cutting.opening; } // nobody drives while there is nothing to see
   // straight into a stage, from the menu. A moment of black, while the tank and the ground are put in place. While playing, one
   // stage runs into the next without any of it, and without a title (Gal 31.12.2026)
-  begin(n) {
+  begin(n, film) {
     this.game.reward.ready(["thermal", "smoke", "spin"][Math.min(n, 3) - 1]);
     this.comms.clear(); this.times.length = 0; this.game.learn?.clear(); if (n > 1) this.fresh(); // (clears the story too, so it comes first)
     this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n; this.game.kit.from(n);
-    if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
+    if (n === 1 && film) { this.hold = true; this.game.opening(BLACK, () => { this.hold = false; }); }
+    else if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
     if (n === 2) this._road(BLACK + 2.5); if (n === 3) this.cutting.after = () => this._ammo();
   }
   _cutting(dt) {

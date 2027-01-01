@@ -61,6 +61,8 @@ import { MiniMap } from "./minimap.js";
 import { canvasSize } from "./canvassize.js";
 import { trained, setTrained } from "./progress.js";
 import { Story, LAST } from "./story.js";
+import { Cutscene } from "./cutscene.js";
+import { opening } from "./opening.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance" }, true);
@@ -161,7 +163,7 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
-const turnAim = (yaw, up) => { if (G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
+const turnAim = (yaw, up) => { if (G.cut?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
 const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
@@ -394,6 +396,16 @@ weapons.targets.push(squad); // (it only listens for shells landing)
 trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 const kit = (G.kit = new Kit(G)), reward = (G.reward = new Reward(G)); // what the tank has been given so far, and how it is given
+const cut = (G.cut = new Cutscene()); // scenes played by the game itself
+let asleep = false, shiver = 0; // in the opening scene: the gun hangs until the tank has woken up; the powder that shakes off when the engine catches
+const openingFilm = opening({
+  engine: () => G.sound?.engineStart?.(),
+  catch: () => { rock.v -= 0.16; cut.shake = 1; shiver = 1; },
+  gun: () => { asleep = false; },
+  antennas: () => antennas.release(),
+  call: () => G.comms.say("kod_call", { keep: true }),
+});
+G.opening = (wait, done) => { asleep = true; shiver = 0; state.gunPitch = GUN_LOW; antennas.tie(); G.sound?.engineStop?.(); cut.play(openingFilm, { wait, done: () => { asleep = false; done(); } }); };
 let spiders = false; G.holdEnemies = () => !spiders; // by themselves the spiders come only in their practice scenarios; in the story wilds.js brings them, away from its way
 const unmarkRange = () => { markers.remove(rangeMark); rangeMark = null; };
 // the opening (Gal 2026-12-25): aim, then drive, and only outside the compound the weapon buttons. From there the range's own arrow leads
@@ -499,9 +511,10 @@ scene.onBeforeRenderObservable.add(() => {
   const vL = state.speed + slip * 3 - state.turn * HALF_TRACK; // left track is on the inside of a left turn
   const vR = state.speed + slip * 3 + state.turn * HALF_TRACK;
   tank.animate(vL * dt, vR * dt);
-  dust.update(vL, vR);
+  shiver = Math.max(0, shiver - dt * 0.7); if (shiver > 0.02) rock.v += Math.sin(shiver * 90) * shiver * dt * 1.6;
+  dust.update(vL + shiver * 7, vR + shiver * 7);
   exhaust.update(state.speed, Math.max(Math.abs(throttle), Math.abs(state.turn) > 0.05 ? 0.5 : 0));
-  spill.update(vL, vR, state.turn);
+  spill.update(vL + shiver * 26, vR + shiver * 26, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
   driveMarks.update(dt, state, sight.inside ? 0 : vL, sight.inside ? 0 : vR); // not on the gunner's screen
@@ -521,7 +534,7 @@ scene.onBeforeRenderObservable.add(() => {
   const wantGun = Scalar.Clamp(view.elev + hullTilt, GUN_LOW, GUN_HIGH);
   view.lo = GUN_LOW - hullTilt; view.hi = GUN_HIGH - hullTilt;
   view.held += (wantGun - hullTilt - view.elev - view.held) * (1 - Math.exp(-dt * 6)); // the hull tips past what the gun can make up for: the camera eases after the gun
-  state.gunPitch = approach(state.gunPitch, wantGun, GUN_SPEED * (slew.on ? 4 : 2) * dt);
+  state.gunPitch = approach(state.gunPitch, asleep ? GUN_LOW : wantGun, (cut.on ? 0.18 : GUN_SPEED) * (slew.on ? 4 : 2) * dt);
   const prevTurret = tank.turretYaw;
   const gunPose = state.gunPitch * (1 - spin.level); // level while it spins
   tank.setAim(state.turretYaw, gunPose);
@@ -565,11 +578,12 @@ scene.onBeforeRenderObservable.add(() => {
     ahead.y = camPos.y + flat * Math.tan(tip);
   }
   sight.place(camera.position, ahead, target.set(state.pos.x, gunY, state.pos.z), view.yaw, elev);
-  camera.setTarget(ahead);
   camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / (focus.mag * sight.mag));
+  cut.update(dt); cut.place(camera, ahead, state);
+  camera.setTarget(ahead);
 
   hitFrom.update(dt, state, view.yaw, sight.inside, camera);
-  halo.update(dt, sight.inside); // finds the tank for the player when smoke or dust hides it
+  halo.update(dt, sight.inside || cut.on); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z); bushes.update(state.pos.x, state.pos.z);
@@ -650,6 +664,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
+  cut.stop(); asleep = false;
   G.story.clear();
   slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
@@ -671,20 +686,20 @@ const story = (G.story = new Story(G, { fresh }));
 // past the end of the story so far: ammunition, an ambush, and on it goes (campaign.js)
 const mission = () => { fresh(); story.stage = story.saved; kit.from(story.saved); supply.first("תחמושת בשטח. נוע לסימון", true); };
 // the practice from its first step: aiming, driving, the range
-G.train = () => {
+G.train = (film) => { // film: with the opening scene first
   if (begun) { // the compound and the range may be wrecked, or gone in the dust
     newRange();
     camp.dispose(); restoreBerms(); weapons.targets.splice(weapons.targets.indexOf(camp), 1);
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = false;
-  unmarkRange(); pointer.aim(null); intro.restart(); miniMap.restart(); park([0, 0, 0]); story.begin(1);
+  unmarkRange(); pointer.aim(null); intro.restart(); miniMap.restart(); park([0, 0, 0]); story.begin(1, film === true);
 };
 // "המשך": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
-const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n); begun = true; };
+const stages = (n) => { if (n === 1) G.train(true); else if (n > LAST) mission(); else story.begin(n); begun = true; };
 G.enter = () => { if (!begun || drilled || (G.training && story.saved > 1)) stages(story.saved); begun = true; };
 G.playStage = stages;
-G.restart = () => { story.forget(); G.train(); begun = true; }; // "התחל", and "התחל מההתחלה" once the player has confirmed it
+G.restart = () => { story.forget(); G.train(true); begun = true; }; // "התחל", and "התחל מההתחלה" once the player has confirmed it
 // Practice (Settings): straight into one situation, out in the open
 G.practice = (kind) => {
   wipe(); begun = true; G.training = false; // wipe: a quiet minute for the drill, then the desert goes back to normal

@@ -302,6 +302,16 @@
     body.lobby #comms, body.lost #comms { display: none; }
     #storyBlack { position: fixed; inset: 0; z-index: 30; background: #0b0906; opacity: 0; pointer-events: none; } #storyBlack.on { opacity: 1; } #storyBlack.open { transition: opacity 1.3s; } body.lobby #storyBlack { display: none; }
     /* one short line of help, once ever, when it matters (src/learn.js) */
+    /* a scene played by the game itself (src/cutscene.js): black bars, one small button, and nothing else of the game's own */
+    #film { position: fixed; inset: 0; z-index: 7; pointer-events: none; visibility: hidden; transition: visibility 0s .9s; } #film.on { visibility: visible; transition: none; }
+    #film i { position: absolute; left: 0; right: 0; height: 10vh; background: #0b0906; transition: transform .9s ease-in-out; } #film i:first-child { top: 0; transform: translateY(-101%); } #film i + i { bottom: 0; transform: translateY(101%); }
+    #film.on:not(.leaving) i { transform: none; transition: none; }
+    #film button { position: absolute; right: 0; bottom: 0; min-width: 96px; height: max(44px, 10vh); padding: 0 calc(22px + env(safe-area-inset-right)) 0 22px; border: 0; background: none; color: #fffaf0; font: 600 20px "Handjet", system-ui, sans-serif; cursor: pointer; touch-action: none; opacity: 0; transition: opacity .3s; }
+    #film.on:not(.leaving) button { opacity: .85; pointer-events: auto; transition: opacity .6s 1.2s; }
+    #filmDip { position: fixed; inset: 0; z-index: 30; background: #0b0906; opacity: 0; pointer-events: none; } #filmDip.on { opacity: 1; } #filmDip.open { transition: opacity .5s; }
+    body.filming { --subs: calc(10vh + 12px); } body.filming #radioBar { top: calc(10vh + 12px); }
+    body.filming :is(#btns, #btnSight, #btnThermal, #aimRing, #gunMark, #hitMark, #dial, #tankBar, #menuBtn, #miniMap, #btnMap, #perfChip, #hud, #hint, #hintLine, #joy, #touchHelp, #gunStatus, #pointer, #introShade, #introHand) { visibility: hidden !important; }
+    body.lobby #film, body.lobby #filmDip { display: none; }
     #hintLine { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
       font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 0; white-space: nowrap; }
     #hintLine.on { opacity: 1; transform: translate(-50%, 0); } body.lobby #hintLine { display: none; }
