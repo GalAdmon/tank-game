@@ -5,11 +5,12 @@
 // (all a good fifth closer since 2026-12-25: Gal found them far off and hard to see)
 // A green arrow (pointer.js) leads to the first ramp, and once the tank is up on a ramp, to the one target to shoot at.
 // The player meets one weapon at a time (Gal 2026-12-25): one short line, the arrow on its target, a green glow
-// round its button. First the target is found; then only that button works, until it has been used (Gal 2027-01-01). One hit is enough to go on to the next
+// round its button. First the target is found; then only that button works, until it has been used.
+// A weapon is not on the screen at all before its turn (Gal 2027-01-01). One hit is enough to go on to the next
 // weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
 import { blow } from "./smokewind.js";
-import { cue, lock } from "./cue.js";
+import { cue, keepBack, lock } from "./cue.js";
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "./babylon.js";
 import { rampHeight, RAMP_BOUNDS, RAMPS, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
@@ -78,7 +79,7 @@ export class FiringRange {
     this.ready = loadVehicles(scene, terrain, SPOTS).then((list) => {
       if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
       this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i], v); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
-    }).catch((e) => { console.error("range vehicles did not load", e); });
+    }).catch((e) => { this.failed = true; console.error("range vehicles did not load", e); });
   }
 
   // a red range flag at each firing position (red = live firing), so the row stands out from the compound exit
@@ -198,7 +199,7 @@ export class FiringRange {
     if (w.lastShot && w.lastShot !== this.lastShot && this.t - (this.shotT ??= this.t) > 1) this.fired.add("btnFire"); // the shell has landed by now
     if (w.mgHeat > 0) this.fired.add("btnMg");
   }
-  end() { if (this.done) return; this.done = true; this._cue(null); lock(null); this.stage = null; this._point(null); this.game.rangeDone?.(); }
+  end() { if (this.done) return; this.done = true; this._cue(null); lock(null); keepBack([]); this.stage = null; this._point(null); this.game.rangeDone?.(); }
   _point(at) { this.game.pointer?.aim(at); }
   // the point just over a target (it may have been knocked about)
   _tip(t) { return t.men ? above(t.x, t.y + 3.4, t.z) : () => { const p = t.pos.clone(); p.y += t.h.y + 0.9; return p; }; }
@@ -212,6 +213,7 @@ export class FiringRange {
   }
   _guide(dt, tank) {
     const G = this.game;
+    keepBack(G.unlockAll || this.failed ? [] : STAGES.slice((this.met ??= 0) + 1).map((s) => s.btn)); // the cannon alone at first (and everything at once if the targets did not load: there is no lesson then)
     if (!this.hulks.length || !G.armed()) { lock(null); return; } // still in the compound: that is the opening's business (intro.js)
     this._watch(G.weapons);
     const over = this._over(tank);
@@ -243,6 +245,7 @@ export class FiringRange {
       if (st.btn === "btnMortar") this.game.sight?.toggle(false); // its button is not in the gunner's view
       this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
       this.stage = st; this.next = next; this.here = true;
+      const i = STAGES.indexOf(st); if (i > this.met) { this.met = i; G.haptic?.(0.3); } // a new weapon comes onto the screen
     }
     if (st.btn === "btnFire") this._shell(); else this._find(st, tank);
     this._lock(st);
@@ -309,7 +312,7 @@ export class FiringRange {
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null);
+    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
     if (!this.done) this._point(null); // (once it is over the arrow belongs to others: the range vanishes in the haze behind the tank and took the arrow off the side charge with it)
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
