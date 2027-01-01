@@ -345,6 +345,12 @@
     #introHand svg { position: absolute; left: -42px; top: -16px; width: 84px; height: 90px; color: #fff; overflow: visible; transform-origin: 42px 16px; }
     #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; transform-origin: 30px 14px; }
     #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
+    /* the range lessons (src/spotlight.js): dark all round, but for the target, the sight and the button being taught */
+    #spotShade { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+    #spotShade.on { opacity: 1; visibility: visible; transition: opacity .5s; } body.lobby #spotShade, body.lost #spotShade { display: none; }
+    #spotShade i { position: absolute; left: -256px; top: -256px; width: 512px; height: 512px; will-change: transform; }
+    body.spot #btns, body.spot #btnSight.cue, body.spot #hud, body.spot #aimRing, body.spot #gunMark, body.spot #pointer { z-index: 5 !important; }
+    body.spot #btns.teach button:not(.cue), body.spot #hud.teach > :not(.cue) { opacity: .3; }
     #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; will-change: transform; } #pointer.on { display: block; }
     #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; filter: var(--hudGlow); }
     #pointer path { fill: rgba(125,255,154,.06); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }

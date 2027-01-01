@@ -44,6 +44,7 @@ const SHELL = {
   aim: { btn: null, text: "כוון למרכז הנגמ״ש" },
   fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. לחץ: אש!" },
 };
+const DARK = 12; // s the dark round a lesson lasts at most: whoever is still looking for the target gets the light back
 const TIPS = {
   mgArmor: "מקלע לא חודר. החלף לתותח",
   ricochet: "ריקושט. כוון למרכז הדופן",
@@ -228,8 +229,9 @@ export class FiringRange {
       this.stage = st; this.next = next; this.here = true;
     }
     if (st.btn === "btnFire") this._shell();
+    this._light(dt);
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(this._line(st), 6, 2);
-    if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
+    if ((this.again -= dt) <= 0) { this.again = 30; this.darkT = DARK; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
   }
   // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
   watched() { return this._all().filter((t) => !t.hit || t === this.next || this.t - (t.hitT ??= this.t) < 3.2); }
@@ -252,6 +254,16 @@ export class FiringRange {
   // the weapon being taught: its button (on a computer, its row in the list of keys) glows, the others dim a little
   _cue(id, now = false) {
     if (this.cued === id) return; this.cued = id; cue(id, now);
+    if (!id) this.game.spotlight?.show(null);
+    else if (id !== this.lit) { this.lit = id; this.used = false; this.darkT = DARK; this.shot0 = this.game.weapons?.lastShot; } // a new one: dark again
+  }
+  // everything dark but the button being taught and its target, until the player puts a hand to it (Gal 2027-01-01, like the drive ring in intro.js)
+  _light(dt) {
+    const G = this.game, id = this.cued, t = this.next; if (!id || !t) return;
+    const w = G.weapons, m = G.mortar;
+    if (id === "btnFire" ? w.charge || w.lastShot !== this.shot0 : id === "btnMg" ? w.mgHeat > 0 : id === "btnMortar" ? m.aiming || m.queue || m.shots.length : G.sight.want) this.used = true;
+    this.darkT -= dt;
+    G.spotlight?.show(this.used || this.darkT <= 0 ? null : t.men ? above(t.x, t.y + 1.2, t.z) : () => t.pos, t.men ? 4 : t.R);
   }
 
   update(dt, tankPos) {
