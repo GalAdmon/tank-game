@@ -4,7 +4,7 @@
 //  2. drive: the ramps are marked, then everything but the drive ring goes dark. Gone as soon as the tank moves
 //  3. go:   nothing on the screen but the mark. No weapon buttons at all until the tank is out of the compound (armed)
 // On a computer the same with a mouse in place of the hand, and the list of keys in place of the ring.
-// Nobody is held back: driving off first is fine, and leaving the compound ends it whatever has been done.
+// The tank can't drive until the first is done (Gal 2027-01-01). After that nobody is held back: leaving the compound ends it whatever has been done.
 import { inCompound } from "./berms.js";
 import { ICONS } from "./icons.js";
 
@@ -23,6 +23,7 @@ export class Intro {
   // onDrive: time to mark the ramps; onArmed: out of the compound, the weapons are the player's
   constructor(game, { onDrive, onArmed }) {
     Object.assign(this, { game, onDrive, onArmed }); this.step = "aim"; this.t = 0; this.turned = 0; this.armed = false;
+    document.body.classList.add("turnOnly");
     this.touch = document.body.classList.contains("touch");
     document.body.classList.add("unarmed");
     const el = (id, html = "") => { const d = document.createElement("div"); d.id = id; d.innerHTML = html; document.body.appendChild(d); return d; };
@@ -44,14 +45,16 @@ export class Intro {
   _say(text) { this.game.learn?.say(text, 1e6, 3); this.said = text; }
   _hush() { if (this.said) this.game.learn?.hush(this.said); this.said = null; }
 
+  // the turret check comes first, and until it is done the tank stays put (Gal 2027-01-01: people drove off and then did not know how to turn the turret)
+  get aiming() { return !this.armed && this.step === "aim"; }
   _clear() { this._shade(""); document.body.classList.remove("showAim"); this.hand.classList.remove("on"); this._hush(); }
   // from the top, with the tank back in its place in the compound (the "אימון" button)
   restart() {
-    this._clear(); Object.assign(this, { step: "aim", t: 0, turned: 0, armed: false, last: null, shown: undefined, dark: false });
+    this._clear(); Object.assign(this, { step: "aim", t: 0, turned: 0, armed: false, last: null, shown: undefined, dark: false }); document.body.classList.add("turnOnly");
     document.body.classList.add("unarmed");
   }
   // a practice scenario, or everything unlocked: straight to the weapons
-  skip() { this._clear(); this.step = "done"; this._arm(); }
+  skip() { this._clear(); this.step = "done"; document.body.classList.remove("turnOnly"); this._arm(); }
   _arm() { if (this.armed) return; this.armed = true; document.body.classList.remove("unarmed"); this.onArmed?.(); }
 
   update(dt, st, view) {
@@ -70,7 +73,7 @@ export class Intro {
   }
 
   _aim(moving) {
-    if (this.turned > AIMED) { this._clear(); this.step = "drive"; this.t = 0; this.onDrive?.(); return; }
+    if (this.turned > AIMED) { this._clear(); this.step = "drive"; document.body.classList.remove("turnOnly"); this.t = 0; this.onDrive?.(); return; }
     const on = !moving && this.t > 0.7; // already driving: nothing in the way until the tank stands again
     if (on !== this.shown) {
       this.shown = on;

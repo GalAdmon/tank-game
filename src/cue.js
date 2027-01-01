@@ -1,5 +1,13 @@
 // The weapon being taught (the range, the turret spin): its button, or on a computer its row in the list of keys, glows,
 // and the others dim a little but work as ever. null: everything back to normal. now: this is the moment, the glow quickens
+// While a lesson on the range is waiting for one button, the others are switched off (Gal 2027-01-01). allow: the ids that
+// still work, null = all. A finger on a button that is off aims, like anywhere else on the screen
+let only = null;
+export const may = (id) => !only || only.includes(id);
+export function lock(allow) {
+  if (String(allow) === String(only)) return; only = allow;
+  for (const el of document.querySelectorAll("#btns button, #btnSight, #hud [data-btn]")) el.classList.toggle("off", !may(el.dataset.btn || el.id));
+}
 export function cue(id, now = false) {
   for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id);
   for (const el of document.querySelectorAll("#btns button, #btnSight, #hud [data-btn]")) {

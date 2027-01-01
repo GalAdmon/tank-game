@@ -6,6 +6,7 @@ import {
 } from "./babylon.js";
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
+import { may } from "./cue.js";
 import { RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Markers } from "./markers.js";
@@ -41,7 +42,6 @@ import { Kit } from "./kit.js";
 import { Reward } from "./reward.js";
 import { Intro } from "./intro.js";
 import { Pointer } from "./pointer.js";
-import { Spotlight } from "./spotlight.js";
 import { SpinLesson } from "./spinlesson.js";
 import { Focus } from "./focus.js";
 import { Learn } from "./learn.js";
@@ -190,7 +190,7 @@ const backPull = (dy) => {
 // The ring has one fixed place, where the left thumb naturally rests. It never follows the finger: it used to, and an
 // aiming thumb that strayed just left of the middle dragged the ring onto the gun sight (Gal 2026-12-24).
 const joyHome = () => ({ x: Math.max(90, innerWidth * 0.13), y: innerHeight - Math.max(90, innerHeight * 0.3) });
-const inDriveZone = (x, y) => { if (document.body.classList.contains("sight")) return false; const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
+const inDriveZone = (x, y) => { if (/\b(sight|turnOnly)\b/.test(document.body.className)) return false; const h = joyHome(); return x < Math.min(h.x + 120, innerWidth * 0.4) && y > h.y - 120; }; // the ring and a generous margin; anywhere else aims
 const joyPlace = () => {
   const h = joyHome(); joyBase.style.left = `${h.x}px`; joyBase.style.top = `${h.y}px`;
   document.body.style.setProperty("--joyX", `${h.x}px`); document.body.style.setProperty("--joyY", `${h.y}px`); // the turret spin button sits beside the ring
@@ -267,17 +267,17 @@ const weapons = new Weapons(scene, tank, terrain, (k) => { rock.v -= 0.32 * k; }
 const fireBtn = document.getElementById("btnFire"), mgBtn = document.getElementById("btnMg"), smokeBtn = document.getElementById("btnSmoke");
 let mouseMg = false, touchMg = false;
 // pressed with nothing ready to fire: a dry click (a held key repeats itself: only the first press counts)
-const fireGun = (again) => { if (!intro.armed || (!again && slew.wait())) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
-const fireSmoke = (again) => { if (!intro.armed || !G.kit.has("smoke")) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
+const fireGun = (again) => { if (!intro.armed || !may("btnFire") || (!again && slew.wait())) return; if (!weapons.fire() && !again && !weapons.charge && !spin.active) window.__game?.sound?.dry?.(); };
+const fireSmoke = (again) => { if (!intro.armed || !may("btnSmoke") || !G.kit.has("smoke")) return; if (!weapons.fireSmoke() && !again) window.__game?.sound?.dry?.(); };
 addEventListener("keydown", (e) => {
   if (e.code === "Space") fireGun(e.repeat);
   if (!sight.want) { // in the gunner's view only the cannon and the machine gun work, like the buttons there
     if (e.code === "KeyG") fireSmoke(e.repeat);
-    if (e.code === "KeyR" && !e.repeat) mortar.hold();
-    if (e.code === "KeyQ" && !e.repeat) spin.start();
+    if (e.code === "KeyR" && !e.repeat && may("btnMortar")) mortar.hold();
+    if (e.code === "KeyQ" && !e.repeat && may("btnSpin")) spin.start();
   }
   if (e.code === "KeyT" && !e.repeat) trophy.arm();
-  if (e.code === "KeyZ" && !e.repeat) sight.toggle();
+  if (e.code === "KeyZ" && !e.repeat && may("btnSight")) sight.toggle();
   if (e.code === "KeyX" && !e.repeat) sight.toggleThermal();
 });
 canvas.addEventListener("mousedown", (e) => {
@@ -419,7 +419,6 @@ const toScreen = (p) => {
   return Vector3.Dot(p.subtract(camera.position), fwd) > 0 ? sight.bent({ x: sp.x * k, y: sp.y * k }) : null;
 };
 const pointer = (G.pointer = new Pointer(camera, toScreen)); // the green arrow: "this one"
-const spotlight = (G.spotlight = new Spotlight(toScreen)); // the dark round what is being taught on the range
 const spinLesson = (G.spinLesson = new SpinLesson(G)); // the turret spin, taught when the first small spiders come
 
 // ---------- driving ----------
@@ -447,7 +446,7 @@ scene.onBeforeRenderObservable.add(() => {
   const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
 
   // throttle and steering
-  const still = hull.lost || G.story?.dark; // nobody drives in the dark, while a stage is being set up
+  const still = hull.lost || G.story?.dark || intro.aiming; // (nor before the turret check is done: Gal 2027-01-01) nobody drives in the dark, while a stage is being set up
   const throttle = still ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
   const drive = hull.drive, steer = still ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
@@ -583,7 +582,7 @@ scene.onBeforeRenderObservable.add(() => {
 
   // weapons and the rocking they cause
   for (let i = 0, n = Math.ceil(dt / 0.01); i < n; i++) { rock.v += (-rock.x * 60 - rock.v * 7) * dt / n; rock.x += rock.v * dt / n; }
-  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed && !hull.lost);
+  weapons.update(dt, (down("KeyF") || mouseMg || touchMg) && !spin.active && intro.armed && may("btnMg") && !hull.lost);
   if (brood) wilds.update(dt); spider.update(dt, tank, state, view, rock);
   hull.update(dt); jam.update(dt, lobby); campaign.update(dt); squad.update(dt, state, rock, view); trophy.update(dt);
   if (spin.step) refreshGun(); // the blow lands where the barrel is now, not a frame ago
@@ -595,7 +594,7 @@ scene.onBeforeRenderObservable.add(() => {
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
   markers.update(state.pos);
-  pointer.update(dt); spotlight.update(canvas);
+  pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
   refreshGun();
   const hit = weapons.predictImpact();

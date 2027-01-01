@@ -12,6 +12,7 @@
 //   - veils: large, faint, ragged puffs from ~20 m to ~260 m; overlapping in the distance they read
 //     as the dust wall, and they fade away as you get near, so it seems to thin out around you
 // The wind blows in gusts, and every speck also swirls a little on its own.
+import { squall } from "./smokewind.js";
 import { Mesh, VertexData, ShaderMaterial, Effect, Vector2, Vector3, Vector4, Color3, Texture } from "./babylon.js";
 import { Q } from "./quality.js";
 
@@ -212,7 +213,7 @@ export class AirDust {
     const t = this.time;
     // gusts: the breeze rises and falls
     const gust = 1 + 0.45 * Math.sin(t * 0.21) + 0.25 * Math.sin(t * 0.57 + 1.3) + 0.12 * Math.sin(t * 1.7);
-    this.wind.addInPlace(WIND.scale(gust * dt));
+    this.wind.addInPlace(WIND.scale((gust + squall.v * 0.5) * dt));
     this.wind.y = 0.08 * Math.sin(t * 0.09) * 6; // slow rise and fall of the layers
     const cam = this.camera.globalPosition;
     const w = this.weapons;

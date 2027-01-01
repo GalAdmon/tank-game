@@ -305,18 +305,20 @@
       font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 0; white-space: nowrap; }
     #hintLine.on { opacity: 1; transform: translate(-50%, 0); } body.lobby #hintLine { display: none; }
     /* target range, one weapon at a time (src/range.js): a very light glow round the outline of the button being taught, the
-       others a little dimmer but working as ever (Gal 2026-12-25). A shadow, because the buttons cut off anything drawn past
+       others dimmer and switched off (.off), and a small bounce that calls for a press (Gal 2027-01-01: no dark background here). A shadow, because the buttons cut off anything drawn past
        their edge */
     #btns button, #hud span { transition: opacity .5s, box-shadow .5s, border-color .5s; }
     #btns.teach button:not(.cue), #hud.teach span:not(.cue) { opacity: .66; }
-    body.touch #btns.teach button.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; } /* the green of the arrow on its target: this button, that target */
+    body.touch #btns.teach button.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate, cueHop 1.5s infinite; } /* the green of the arrow on its target: this button, that target */
     @keyframes cueBtn { from { box-shadow: 0 0 0 1px rgba(125,255,154,.5), 0 0 8px 2px rgba(125,255,154,.35); } to { box-shadow: 0 0 0 2px rgba(125,255,154,.9), 0 0 18px 6px rgba(125,255,154,.6); } }
+    @keyframes cueHop { 0%, 55%, 100% { translate: 0 0; } 18% { translate: 0 -7px; } 34% { translate: 0 0; } 43% { translate: 0 -2.5px; } } /* translate, so the buttons' own transform is left alone */
     #btns button.loadAmmo, #hud span.loadAmmo { border-color: #fffaf0; box-shadow: 0 0 0 1px rgba(255,250,235,.45), 0 0 12px 3px rgba(255,250,235,.5); } /* ammunition of this kind is being loaded */
-    body.touch.started #btnSight.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate; }
-    body.touch #btns.teach button.cue.now { animation-duration: .32s; } /* now is the moment to press it */
+    body.touch.started #btnSight.cue { border-color: #7dff9a; animation: cueBtn 1.1s ease-in-out infinite alternate, cueHop 1.5s infinite; }
+    body.touch #btns.teach button.cue.now { animation-duration: .32s, .8s; } body.touch button.cue.on { animation-name: cueBtn !important; } /* now is the moment to press it */
     body.touch #btns #btnFire.onTarget { border-color: #7dff9a; animation: cueBtn .32s ease-in-out infinite alternate; } /* the gun has turned to whoever fired (src/slew.js): only the shot is left */
     #hud.teach span.cue { box-shadow: 0 0 0 1px rgba(255,250,235,.9), 0 0 10px 3px rgba(255,250,235,.6); }
     /* the opening (src/intro.js): no weapon buttons in the compound, no turret spin before the other weapons */
+    body.turnOnly #joy { opacity: 0 !important; } /* the turret check: nothing to drive with until it is done */
     body.unarmed #btns, body.unarmed #gunStatus, body.unarmed #hint, body.unarmed #touchHelp { display: none !important; }
     body.unarmed #hud [data-btn], body.unarmed #hud [data-btn] + br, body.noSpin #hud [data-btn="btnSpin"], body.noSpin #hud [data-btn="btnSpin"] + br, body.noSpin #btns #btnSpin { display: none !important; }
     /* tools the player has not been given yet (src/kit.js): nothing on the screen hints at them */
@@ -345,15 +347,10 @@
     #introHand svg { position: absolute; left: -42px; top: -16px; width: 84px; height: 90px; color: #fff; overflow: visible; transform-origin: 42px 16px; }
     #introHand.mouse svg { left: -30px; top: -14px; width: 60px; height: 60px; transform-origin: 30px 14px; }
     #introHand .streak { position: absolute; left: 0; top: -9px; height: 18px; transform-origin: 0 50%; background: linear-gradient(90deg, #fff, rgba(255,255,255,.75) 35%, rgba(255,255,255,0)); }
-    /* the range lessons (src/spotlight.js): dark all round, but for the target, the sight and the button being taught */
-    #spotShade { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; opacity: 0; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
-    #spotShade.on { opacity: 1; visibility: visible; transition: opacity .5s; } body.lobby #spotShade, body.lost #spotShade { display: none; }
-    #spotShade i { position: absolute; left: -256px; top: -256px; width: 512px; height: 512px; will-change: transform; }
-    body.spot #btns, body.spot #btnSight.cue, body.spot #hud, body.spot #aimRing, body.spot #gunMark, body.spot #pointer { z-index: 5 !important; }
-    body.spot #btns.teach button:not(.cue), body.spot #hud.teach > :not(.cue) { opacity: .3; }
+    #btns button.off, #btnSight.off, #hud span.off { opacity: .35 !important; pointer-events: none !important; } /* switched off while another one is taught (src/cue.js) */
     #pointer { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; display: none; will-change: transform; } #pointer.on { display: block; }
-    #pointer svg { position: absolute; left: -20px; top: -46px; width: 40px; height: 48px; overflow: visible; filter: var(--hudGlow); }
-    #pointer path { fill: rgba(125,255,154,.06); stroke: #7dff9a; stroke-width: 2.6; stroke-linejoin: miter; }
+    #pointer svg { position: absolute; left: -15px; top: -23px; width: 30px; height: 24px; overflow: visible; filter: var(--hudGlow); }
+    #pointer path { fill: #7dff9a; }
     body.lobby #introShade, body.lobby #introHand, body.lobby #pointer { display: none; }
     /* the gunner's view (src/gunsight.js): its button sits under the cannon's, one of the same set. In there only the sight,
        the fire buttons and this button (the way back) are on the screen */

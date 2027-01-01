@@ -1,6 +1,6 @@
 // The Merkava 4's weapons: the 120 mm main gun, the coaxial 7.62 mm machine gun and the smoke grenade launchers.
 // Shells fly on a real ballistic path, land on the sand and explode; everything kicks up the fine powder.
-import { addCloud, ageClouds, blowAway } from "./smokewind.js";
+import { addCloud, ageClouds, ageGust, blowAway, gusty } from "./smokewind.js";
 import { Q } from "./quality.js";
 import { layOn } from "./firecontrol.js";
 import {
@@ -467,7 +467,7 @@ export class Weapons {
   // Grey gas keeps curling out of the muzzle for a few seconds after the shot (bore evacuator venting).
   _wisps() {
     const s = this.scene;
-    const ps = smokePS("wisps", 70, s);
+    const ps = smokePS("wisps", 70, s); gusty(ps);
     const at = this._gunWorld(this.muzzle).clone();
     ps.emitter = at;
     ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
@@ -492,7 +492,7 @@ export class Weapons {
   _muzzleBlast(m, dir) {
     const s = this.scene;
     // smoke and gas from the muzzle
-    const ps = smokePS("blast", 160, s);
+    const ps = smokePS("blast", 160, s); gusty(ps);
     ps.emitter = m.clone();
     ps.minEmitBox = ps.maxEmitBox = Vector3.Zero();
     ps.direction1 = dir.scale(2).add(new Vector3(-1.5, 0.3, -1.5)); ps.direction2 = dir.scale(7).add(new Vector3(1.5, 1.5, 1.5));
@@ -507,7 +507,7 @@ export class Weapons {
     ps.start();
     // the blast pressure blows the powder off the ground in a ring around and in front of the tank
     const ground = new Vector3(m.x, this.terrain.heightAt(m.x, m.z) + 0.3, m.z).add(new Vector3(dir.x, 0, dir.z).scale(-1.5));
-    const pd = smokePS("blastDust", 260, s);
+    const pd = smokePS("blastDust", 260, s); gusty(pd);
     pd.emitter = ground;
     pd.minEmitBox = new Vector3(-2.5, 0, -2.5); pd.maxEmitBox = new Vector3(2.5, 0.4, 2.5);
     pd.direction1 = new Vector3(-5, 0.4, -5).add(dir.scale(1)); pd.direction2 = new Vector3(5, 2.2, 5).add(dir.scale(6));
@@ -544,7 +544,7 @@ export class Weapons {
     }
     // fountain of sand and dust
     const n = big ? k : 0.2;
-    const ps = smokePS("impact", big ? 420 : 40, s);
+    const ps = smokePS("impact", big ? 420 : 40, s); gusty(ps);
     ps.emitter = p.clone();
     ps.minEmitBox = new Vector3(-0.6, 0, -0.6).scale(n * 2); ps.maxEmitBox = new Vector3(0.6, 0.5, 0.6).scale(n * 2);
     ps.direction1 = new Vector3(-4, 10, -4).scale(big ? k : 0.4); ps.direction2 = new Vector3(4, 22, 4).scale(big ? k : 0.4);
@@ -591,7 +591,7 @@ export class Weapons {
 
   // a low wave of poodra, e.g. where something heavy falls onto the sand
   dustPuff(p, scale = 1) {
-    const ps = smokePS("fallDust", 90, this.scene);
+    const ps = smokePS("fallDust", 90, this.scene); gusty(ps);
     ps.emitter = p.clone();
     ps.minEmitBox = new Vector3(-1.5, 0, -1.5).scale(scale); ps.maxEmitBox = new Vector3(1.5, 0.4, 1.5).scale(scale);
     ps.direction1 = new Vector3(-5, 0.5, -5); ps.direction2 = new Vector3(5, 2.5, 5);
@@ -623,7 +623,7 @@ export class Weapons {
 
   // years of poodra jump off every surface of something that has just been struck, and drift away
   shaken(c, h, dir) {
-    const ps = smokePS("shaken", 60, this.scene);
+    const ps = smokePS("shaken", 60, this.scene); gusty(ps);
     ps.emitter = c.clone(); ps.minEmitBox = h.scale(-0.9); ps.maxEmitBox = h.scale(0.95);
     ps.direction1 = dir.scale(1).add(new Vector3(-1.6, 0.2, -1.6)); ps.direction2 = dir.scale(3).add(new Vector3(1.6, 2.2, 1.6)); ps.minEmitPower = 0.5; ps.maxEmitPower = 1.1;
     ps.addColorGradient(0, new Color4(1.05, 0.97, 0.82, 0.55)); ps.addColorGradient(0.4, new Color4(1.12, 1.05, 0.92, 0.3)); ps.addColorGradient(1, new Color4(1.17, 1.12, 1, 0));
@@ -637,7 +637,7 @@ export class Weapons {
   // column that keeps rising until the smoke of the player's own gun has cleared: that is when they look for the hit
   blownOpen(roof, hole, n) {
     const go = (at, a, b, count, size, life, stop, rate) => {
-      const ps = smokePS("blownOpen", count + 40, this.scene); ps.emitter = at.clone(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5);
+      const ps = smokePS("blownOpen", count + 40, this.scene); gusty(ps); ps.emitter = at.clone(); ps.minEmitBox = new Vector3(-0.5, 0, -0.5); ps.maxEmitBox = new Vector3(0.5, 0.2, 0.5);
       ps.direction1 = a; ps.direction2 = b; ps.minEmitPower = 0.4; ps.maxEmitPower = 1.1;
       ps.addColorGradient(0, new Color4(0.76, 0.67, 0.53, 0.9)); ps.addColorGradient(0.35, new Color4(0.9, 0.81, 0.67, 0.65)); ps.addColorGradient(1, new Color4(1.16, 1.1, 0.98, 0));
       ps.addSizeGradient(0, size * 0.25); ps.addSizeGradient(1, size); ps.minLifeTime = life * 0.5; ps.maxLifeTime = life; ps.addDragGradient(0, 0.15); ps.addDragGradient(1, 0.95);
@@ -768,7 +768,7 @@ export class Weapons {
   update(dt, mgHeld) {
     const cam = this.scene.activeCamera;
     if (cam) fadeFarClouds(cam.globalPosition);
-    ageClouds(this, dt);
+    ageClouds(this, dt); ageGust(dt);
     if (this.charge && (this.charge.t += dt) >= this.charge.dur) this._release();
     if (this.lastShot) this.lastShot.t += dt;
     // the hull rides forward and back on its suspension (metres along the gun's direction)
