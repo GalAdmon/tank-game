@@ -149,7 +149,7 @@ export class MiniMap {
   _draw(yaw) {
     if (!this.size && !this._fit()) return;
     const G = this.game, st = G.state, g = this.ctx, S = this.size, T = this.tall, k = S / 2 / REACH, px = st.pos.x, pz = st.pos.z;
-    const aim = G.mortar?.spot, f = 1 - Math.exp(-(this.t - (this.drawn ?? this.t)) / PAN); this.drawn = this.t;
+    const aim = G.mortar?.aiming ? G.mortar.spot : null, f = 1 - Math.exp(-(this.t - (this.drawn ?? this.t)) / PAN); this.drawn = this.t;
     let mx = S * (0.5 + BACK * this.bx), my = T * (0.5 + BACK * this.by); // mx, my: the tank's spot
     const over = (v, size) => Math.max(IN, Math.min(size - IN, v)) - v; // how far the circle is off the map
     this.sx += ((aim ? over(mx - (aim.at.x - px) * k, S) : 0) - this.sx) * f; this.sy += ((aim ? over(my - (aim.at.z - pz) * k, T) : 0) - this.sy) * f; mx += this.sx; my += this.sy;
@@ -176,8 +176,8 @@ export class MiniMap {
       if (o) { o.x += (x - o.x) / ++o.n; o.y += (y - o.y) / o.n; o.a = Math.max(o.a, a); } else list.push({ kind, x, y, out, a, n: 1 });
     });
     const w = this.icons.men.width / this.k; for (const o of list) { const z = o.out ? w * 0.72 : w; g.globalAlpha = o.a; g.drawImage(this.icons[o.kind], o.x - z / 2, o.y - z / 2, z, z); }
-    if (aim) { // the mortar's circle; once fired it closes in as the bomb comes down, like the one on the sand
-      const [x, y] = at(aim.at.x, aim.at.z), q = RING * aim.k; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
+    if (aim) { // the mortar's circle; only while it is aimed: left there until the bomb landed, it looked like a bug (Gal 2027-01-01)
+      const [x, y] = at(aim.at.x, aim.at.z), q = RING; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
       for (const [c, w] of [["rgba(10,20,12,.6)", 2.8], [GREEN, 1.3]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
     }
   }
