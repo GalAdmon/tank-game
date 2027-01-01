@@ -13,7 +13,7 @@ import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
 import { AirDust } from "./airdust.js";
-import { Chains, MudFlaps, turretMarkings, towCables, Antennas, setRank } from "./details.js";
+import { Chains, MudFlaps, turretMarkings, towCables, Antennas } from "./details.js";
 import { Weapons, START } from "./weapons.js";
 import { tankShadows, castSimply, dustyTank, dustShadows, sunDirection } from "./lighting.js";
 import { initSound, SOUND_FILES } from "./sound.js";
@@ -629,7 +629,7 @@ canvas.focus();
 
 engine.runRenderLoop(() => scene.render());
 addEventListener("resize", () => engine.resize());
-window.__game = Object.assign(spider.game, { chains, scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, setRank, spider,
+window.__game = Object.assign(spider.game, { chains, scene, tank, state, terrain, view, keys, touch, freezeTurret: false, quality, BJS: { Ray, Vector3 }, weapons, spider,
   hitMark: (big) => hud.hitMark(big) }); // small white X on the sight when a shot hits
 tank.root.computeWorldMatrix(true);
 brood = G.brood = new Brood(scene, terrain, tank, weapons, G);
