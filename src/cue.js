@@ -8,7 +8,7 @@ export const may = (id) => !kept.includes(id) && (!only || only.includes(id));
 export const met = (id) => !kept.includes(id);
 export function keepBack(ids) {
   if (String(ids) === String(kept)) return; const come = kept.filter((id) => !ids.includes(id)); kept = ids;
-  for (const el of document.querySelectorAll("#btns button, #hud [data-btn]")) {
+  for (const el of document.querySelectorAll("#btns button, #btnSight, #hud [data-btn]")) {
     const id = el.dataset.btn || el.id; el.classList.toggle("unmet", ids.includes(id));
     if (come.includes(id)) { el.classList.add("arrive"); setTimeout(() => el.classList.remove("arrive"), 900); }
   }
