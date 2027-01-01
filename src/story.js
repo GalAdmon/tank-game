@@ -14,15 +14,13 @@ const WARN = 150;                 // m from the side charge when קרני speaks
 const ROAD = 110;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
 const CALM = 5;                   // s between that and her first warning, at least
 const BLACK = 0.7, OPEN = 1.4;    // s: the picture is dark, and comes back
-const STAND = 5;                  // s the tank stands still in the fight before קודקוד has something to say
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const LOW = 45, WELL = 65;        // strength of the tank: under the first קרני advises to take cover, and she may say it again once it has been over the second
 
 // what the rest of the game would write on the screen, and who says it now. null: nobody, the voices have it covered
-const REPORT = { // from the tank itself: קרני, from the moment she is there
-  "זחל נפגע. בתיקון": "kar_track", "מנוע נפגע": "kar_engine", "צידוד נפגע": "kar_turret", "תותח נפגע. טעינה איטית": "kar_gun", "נזק כבד! פרוס עשן": "kar_heavy",
-  "זיהוי! חוליות נ״ט": "kar_found", "אויב מאחור! הפנה חזית לאויב": "kar_behind", "פצמ״ר! אל תעצור": "kar_mortar", "האויב נסוג": "kar_leave",
+const REPORT = { // what her map shows: קרני, from the moment she is there, each once in a fight. What is broken on the tank is written, not spoken
+  "כיתור! הפנה חזית לאויב": "kar_flank", "אויב מאחור! הפנה חזית לאויב": "kar_behind", "פצמ״ר! אל תעצור": "kar_mortar", "האויב נסוג": "kar_leave",
 };
-const QUIET = new Set(["היתקלות! נ״ט", "נותק מגע", "תצפיתן חוסל", "שריפה בטנק! בכיבוי", "נפגעים בצוות", "גלגלים בדרך לתחמושת. עצור אותם!", "גלגלים נמלטו", "גלגלים הושמדו", "גלגלים הושמדו. התחמושת אבדה", "פגיעה"]);
+const QUIET = new Set(["נזק כבד! פרוס עשן", "זיהוי! חוליות נ״ט", "היתקלות! נ״ט", "נותק מגע", "תצפיתן חוסל", "נפגעים בצוות", "גלגלים בדרך לתחמושת. עצור אותם!", "גלגלים נמלטו", "גלגלים הושמדו", "גלגלים הושמדו. התחמושת אבדה", "פגיעה"]);
 const INSTEAD = { "אויב בגזרה. נוע לנקודה ב׳": "נוע לסימון", "פרוס עשן. אל תעצור": "אל תעצור" };
 
 export class Story {
@@ -31,9 +29,9 @@ export class Story {
     this.game = game; this.fresh = fresh; this.comms = game.comms = new Comms(game); this.stage = 0; this.on = false; this.times = []; this.cutting = null; this._zero();
     try { this.kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { this.kept = {}; } this.kept.choices ||= {};
     const el = this.black = document.createElement("div"); el.id = "storyBlack"; document.body.appendChild(el);
-    game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._point(null); });
+    game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._suspect(null); });
   }
-  _zero() { this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.stand = 0; this.scolded = 0; this.side = -99; this.clock = 0; this.truck = null; this.full = this.found = false; this.first = 0; this.missed = 0; this.shot = null; this.locked = false; }
+  _zero() { this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -47,7 +45,7 @@ export class Story {
 
   // ---------- from stage to stage
   // everything off: a practice scenario, or a new start
-  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this.game.reward.clear(); this._point(null); this._zero(); this.cutting = null; this.black.className = ""; }
+  clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this.game.reward.clear(); this._suspect(null); this._zero(); this.cutting = null; this.black.className = ""; }
   get dark() { return !!this.cutting && !this.cutting.opening; } // nobody drives while there is nothing to see
   // straight into a stage, from the menu. A moment of black, while the tank and the ground are put in place. While playing, one
   // stage runs into the next without any of it, and without a title (Gal 31.12.2026)
@@ -78,10 +76,11 @@ export class Story {
   takes(text) {
     if (!this.on && this.stage <= LAST) return undefined;
     const id = REPORT[text];
-    if (id) { if (id === "kar_track" && this.rock && !this.rock.live) return null; if (id === "kar_found") { if (this.found) return null; this.found = true; } if (this.comms.queue.length < 2) this.comms.say(id); return null; }
+    if (id) { this._once(id); return null; } if (text === "נזק כבד! פרוס עשן") return null;
     if (!this.on) return undefined;
     return QUIET.has(text) || text.startsWith("מארב נהדף") ? null : INSTEAD[text];
   }
+  _once(id, o) { if (this.spoken.has(id)) return; this.spoken.add(id); this.comms.say(id, o); } // once in a fight
   aimed() { if (this.on && this.stage === 1) this.comms.say("kod_range"); }
   ramp() { if (this.on && this.stage === 1) { this.comms.say("kod_ramp"); } }
   weapon(btn) { if (this.on && this.stage === 1) this.comms.say(btn === "btnMg" ? "kod_mg" : "kod_mortar", { now: true }); }
@@ -93,7 +92,7 @@ export class Story {
   }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
-    this._point(null); this._later(2.5, () => this.game.reward.give("smoke", () => this._later(1, () => this.comms.say("kod_alive", { keep: true, then: () => this._later(2, () => { this._reach(3); this._ammo(); }) })))); return true;
+    this._suspect(null); this._later(2.5, () => this.game.reward.give("smoke", () => this._later(1, () => { this._reach(3); this._ammo(); }))); return true;
   }
   supplied() { if (!this.on || this.stage !== 3) return false; this.full = true; return true; }
 
@@ -101,50 +100,40 @@ export class Story {
   _ammo() { const S = this.game.supply; this.truck = "wait"; S.pending = true; S.wasRobbed = false; S.sent ||= 1; S._call("drop", 95, null, 4); this.comms.say("kod_ammo", { keep: true }); }
   _watchTruck() {
     const T = this.game.thief, C = this.comms, say = (id) => C.say(id, { keep: true });
-    if (this.truck === "wait" && T.alive && T.seen) { this.truck = "come"; say("kar_truck"); say("kar_unarmed"); say("kod_stop"); }
-    if (this.truck === "come" && (T.mode === "flee" || T.mode === "none")) { this.truck = "fled"; this.choose("truck3", true); say("kod_fled"); }
-    if (T.mode === "wreck" && this.truck && this.truck !== "dead") { this.truck = "dead"; this.choose("truck3", false); C.clear(); say("kar_killed"); say("kod_killed"); }
+    if (this.truck === "wait" && T.alive && T.seen) { this.truck = "come"; say("kar_truck"); say("kar_unarmed"); }
+    if (this.truck === "come" && (T.mode === "flee" || T.mode === "none")) { this.truck = "fled"; this.choose("truck3", true); }
+    if (T.mode === "wreck" && this.truck && this.truck !== "dead") { this.truck = "dead"; this.choose("truck3", false); C.clear(); say("kar_killed"); }
     if (this.full && !C.busy && !this.times.length && (this.truck !== "come")) { this.full = false; this._later(1.5, () => C.say("kod_next", { then: () => this._end() })); }
   }
   _end() {
     this._reach(LAST + 1); this.on = false; const G = this.game; G.campaign.stage = "teams"; G.campaign.teams = 0; G.squad.next();
   }
 
-  // ---------- 2. the side charge
+  // ---------- 2. the side charge, which looks like a rock: something suspicious, on the map and under the green arrow, and the player decides
   _watchRock(st) {
     const X = this.game.site, A = this.game.ambush, r = X.on ? X.charges.find((c) => c.rock) : null, C = this.comms;
-    if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._point(null); } if (!r || this.told) return;
+    if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._suspect(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._point(null); if (d < 10 && this.game.hull.parts.track) C.say("kar_track", { keep: true }); return;
+      this.told = true; this._suspect(null); return;
     }
-    const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._point(null); return; } // driven past it
+    const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._suspect(null); return; } // driven past it
     if (this.warned || d > WARN || A.phase !== "set" || (d > 90 && !(this.clock - this.met > CALM))) return; this.warned = true;
-    const mark = () => { if (r.live && !this.told) this._point(above(r.x, r.y + 1.1, r.z)); };
-    mark(); C.say("kar_charge", { keep: true });
+    this._suspect(r); C.say("kar_object", { keep: true });
   }
-  // ---------- 2. the ambush
-  _watchFight(dt, st) {
-    const G = this.game, C = this.comms, T = G.trophy; if (!G.ambush.fighting) { this.locked = this.launched = false; this.stand = this.first = 0; return; }
-    const lock = T.lock;
-    if (lock && !this.locked) { this.locked = true; this.side = this.clock; C.say("kod_trophy", { now: true }); }
-    else if (lock && this.clock - this.side > 9) { // from which side the next ones come
-      const a = wrap(Math.atan2(lock.p.x - st.pos.x, lock.p.z - st.pos.z) - G.view.yaw), b = Math.abs(a); if (b > 0.6) { this.side = this.clock; if (C.queue.length < 2) C.say(b > 2.3 ? "kar_behind" : a > 0 ? "kar_left" : "kar_right"); }
-    }
-    if (!this.launched && (this.first += dt) > 2.5) { this.launched = true; if (!this.found) C.say("kar_found"); } // not spotted beforehand: how many they are, once it has begun
-    this.stand = Math.abs(st.speed) < 1 && !G.site.stuck ? this.stand + dt : 0;
-    if (this.stand > STAND && this.scolded < 2) { this.scolded++; this.stand = -20; C.say("kod_move"); }
-  }
-  // ---------- 1. a shell that missed
-  _watchShots() {
-    const s = this.game.weapons.lastShot, R = this.game.range; if (s === this.shot) return; const first = this.shot === null && !s; this.shot = s; if (first || !s || R?.stage?.kind !== "armor" || this.missed > 1) return;
-    this._later(1.8, () => { if (R.stage?.kind === "armor" && !R._down(R.stage)) { this.missed++; this.comms.say("kod_miss"); } });
+  _suspect(r) { this._point(r && above(r.x, r.y + 1.1, r.z)); this.game.miniMap.suspect = r; }
+  // ---------- any fight, from the first ambush on: what קרני sees on her map and on the tank
+  _watchFight() {
+    const G = this.game, C = this.comms, H = G.hull; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
+    if (G.trophy.lock && this.stage === 2 && G.ambush.fighting && !this.spoken.has("kar_trophy")) this._once("kar_trophy", { now: true });
+    if (!this.marked && !C.busy && G.miniMap.box && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
+    if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need
   }
 
   update(dt) {
     if (document.body.classList.contains("lobby")) return; this.clock += dt; this._cutting(dt); this.comms.update(dt);
     for (const t of this.times.slice()) if ((t.s -= dt) <= 0) { const i = this.times.indexOf(t); if (i >= 0) { this.times.splice(i, 1); t.f(); } }
-    if (!this.on || this.dark || this.game.hull.lost) return; const st = this.game.state;
-    if (this.stage === 1) this._watchShots(); else if (this.stage === 2) { this._watchRock(st); this._watchFight(dt, st); } else if (this.stage === 3) this._watchTruck();
+    if (this.dark || this.game.hull.lost) return; if (this.stage > 1) this._watchFight(); if (!this.on) return;
+    if (this.stage === 2) this._watchRock(this.game.state); else if (this.stage === 3) this._watchTruck();
   }
 }
