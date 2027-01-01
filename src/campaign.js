@@ -31,7 +31,7 @@ export class Campaign {
     this.stage = "teams"; this.later = 7;
   }
   // the ammunition after a fight: nobody else goes for this one
-  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; S.again("תחמושת בשטח. נוע לסימון"); }
+  _drop() { const S = this.game.supply; S.pending = true; S.wasRobbed = true; S.sent ||= 1; if (!S.reveal("תחמושת בהמשך. נוע לסימון")) S.again("תחמושת בשטח. נוע לסימון"); }
 
   retry() {
     const G = this.game, A = G.ambush, st = G.state; if (!G.hull.lost) return; this.el.classList.remove("on"); document.body.classList.remove("lost"); this.wait = 0;

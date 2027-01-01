@@ -23,6 +23,7 @@ import { Patch } from "./debris.js";
 import { loadVehicles } from "./vehicles.js";
 import { FireDrum } from "./firedrum.js";
 
+const BEHIND = 215; // the same when the player is looking the other way: gone before the ambush begins
 const HIDE_AT = 320; // m from the nearest part of the range
 // where the vehicles stand: x, z, heading (0 = its nose toward +Z), which model. Mostly side-on, dragged there years ago
 // the tutorial area (Gal 2026-12-25): ramps and targets, together with the compound (_over). Driving out of it means "no thanks"
@@ -302,7 +303,7 @@ export class FiringRange {
     if (document.body.classList.contains("lobby")) return;
     const dRamps = Math.hypot(tankPos.x - this.centre.x, tankPos.z - this.centre.z);
     const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 142);
-    if (this.done && Math.min(dRamps, dTargets) > HIDE_AT) { this.dispose(); return; }
+    const far = Math.min(dRamps, dTargets); if (this.done && (far > HIDE_AT || far > BEHIND && this.game.supply && [[-135, 130], [-20, 130], [-78, 60]].every((p) => !this.game.supply._seen(...p)))) { this.dispose(); return; }
     this.t += dt;
     this.breakables.update(dt); this.drum.update(this.t);
     let holes = false, moved = [];

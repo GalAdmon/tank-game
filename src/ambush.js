@@ -49,6 +49,8 @@ const BOMBS = 9, BOMB_EVERY = [6, 8]; // mortar rounds, s between them
 const BOMB_FLIGHT = 3.6;             // s
 const SHOT = [5, 7.5];                 // s between the sniper's shots
 const REACHED = -75;                 // along the road: before this the tank is out of their reach
+const LEFT = 2;                       // launchers there are at least when the fight begins, however many men were hit from afar before it (Gal 2027-01-01)
+const PILE = [[9, 232], [-10, 236], [14, 246], [-16, 226], [20, 256]]; // the ammunition a little further on, beside the road: there from the start, so that the game only ever leads forward (Gal 2027-01-01)
 const LEAVE = 190;                   // m from the middle: the tank has got away
 const LAME = 2;                      // s of driving freely again before they take the tank for a sound one
 const HALT = 4;                      // s the tank stands still near them before they take their chance
@@ -106,7 +108,7 @@ export class Ambush {
   up(f) { return this.men.filter((m) => !m.u.down && !m.gone && (!f || f(m))); }
   // the next ambush, after `wait` seconds
   next(wait = 3, further = 0) { this.due = wait; this.tries = 0; this.further = further; } // further: m added to the way there, for the story
-  clear(keep = false) { for (const s of this.burns || []) s.stop(); this.burns = null; for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
+  clear(keep = false) { this.game.supply?.plan(null); for (const s of this.burns || []) s.stop(); this.burns = null; for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
   _mark(p) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (p) this.mark = M?.add("ב", p.x, p.z, 30); }
   say(text, secs = 3, level = 2) { if (level < 3 && this.clock - (this.said ?? -9) < 4) return; this.said = this.clock; this.game.learn?.say(text, secs, level); }
 
@@ -115,20 +117,20 @@ export class Ambush {
     const st = this.game.state, dir = this.game.view.yaw; if (!this.site.files || !this.game.soldiers.lods) return false;
     for (const near of AHEAD) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
       const d = near + (this.further || 0), yaw = dir + a, x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d, s = Math.sin(yaw), c = Math.cos(yaw);
-      let ok = true; for (let v = -200; v <= 180 && ok; v += 38) for (const u of v < -112 ? [0] : [-98, 0, 98]) { const px = x + c * u + s * v, pz = z - s * u + c * v; if (px > -205 && px < 55 && pz > -75 && pz < 265) { ok = false; break; } } // clear of the compound and the range
+      let ok = true; for (let v = -200; v <= 180 && ok; v += 38) for (const u of v < -112 ? [0] : [-98, 0, 98]) { const px = x + c * u + s * v, pz = z - s * u + c * v; if (px > -205 && px < 55 && pz > -75 && pz < (this.further ? 180 : 265)) { ok = false; break; } } // clear of the compound and the range
       if (ok) return this.begin(x, z, yaw, this.level % 2 ? -1 : 1);
     }
     return false;
   }
   begin(x, z, yaw, side) {
-    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level, !this.tries)) return false; this.man(); this._mark(this.site.at(0, 175)); for (const v of [-165, 175]) { const p = this.site.at(0, v); this.game.route?.to(p.x, p.z); }
+    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level, !this.tries)) return false; this.man(); this._mark(this.site.at(0, 175)); if (!this.game.campaign?.off) this.game.supply?.plan(PILE.map((p) => this.site.at(...p))); for (const v of [-165, 175]) { const p = this.site.at(0, v); this.game.route?.to(p.x, p.z); }
     return true;
   }
   // the men, each in his place, heads down
   man() {
     this.calm = 0;
     const S = this.game.soldiers, X = this.site; for (const m of this.men) S.remove(m.u); this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear();
-    Object.assign(this, { plan: "cripple", planned: 0, free: 0, covered: -9, wiped: 0, learned: false, shut: false, blind: false, range: null, fired: 0, gave: undefined, volley: 0, behind: false, phase: "set", due: null, clock: 0, t: 0, tick: 0, seen: null, lost: 0, confused: 0, idle: 0, bomb: null, stopped: this.game.trophy.stopped, shotsAt: 0, last: null, still: 0, dead: 0, smokeLeft: 8 + this.level, held: undefined, hot: -9, bounds: -9, screen: -9, hits: 0, away: 0, spin: 0, glimpse: 0, eyeDown: 0, halt: 0, relief: 0, known: {}, top: 0 }); this.mg = this.game.weapons.mgCount;
+    Object.assign(this, { plan: "cripple", planned: 0, free: 0, covered: -9, wiped: 0, learned: false, shut: false, blind: false, range: null, fired: 0, shot: false, gave: undefined, volley: 0, behind: false, phase: "set", due: null, clock: 0, t: 0, tick: 0, seen: null, lost: 0, confused: 0, idle: 0, bomb: null, stopped: this.game.trophy.stopped, shotsAt: 0, last: null, still: 0, dead: 0, smokeLeft: 8 + this.level, held: undefined, hot: -9, bounds: -9, screen: -9, hits: 0, away: 0, spin: 0, glimpse: 0, eyeDown: 0, halt: 0, relief: 0, known: {}, top: 0 }); this.mg = this.game.weapons.mgCount;
     // after the second loss there is one launcher less, after the third two
     const eye = (v) => { const p = X.at(roadU(v), v); return { x: p.x, y: X.ground(p.x, p.z) + 2.6, z: p.z }; }, from = [-110, -85, -65, -45, -25, -5].map(eye), zone = eye(32), way = [-190, -150, -110].map(eye), list = [...FORCE, ...MORE.slice(0, this.level)].filter((o) => !(o.spare && this.tries >= o.spare)); let r = 0, f = 0;
     for (const o of list) {
@@ -144,7 +146,7 @@ export class Ambush {
       const k = zone; u.yaw = Math.atan2(k.x - u.x, k.z - u.z); this.men.push(m);
     }
     const B = this.game.bushes; if (B) { B.cut = this.men.filter((m) => m.bush).map((m) => m.spot); B.at = null; }
-    this.total = this.men.length; const t = X.at(-0.5, 150.5); this.tube.position.set(t.x, X.ground(t.x, t.z), t.z); this.tube.rotation.y = this.spot.yaw; this.tube.setEnabled(true);
+    this.total = this.force = this.men.length; const t = X.at(-0.5, 150.5); this.tube.position.set(t.x, X.ground(t.x, t.z), t.z); this.tube.rotation.y = this.spot.yaw; this.tube.setEnabled(true);
   }
   // after the tank was destroyed: the same ground, everything standing again, a little easier. Without the false rock: that is behind the player, and he knows it by now
   again() { const s = this.spot; if (!s) return null; this.clear(); this.begin(s.x, s.z, s.yaw, s.side); const p = this.site.at(roadU(-165), -165); return { x: p.x, z: p.z, yaw: s.yaw }; }
@@ -185,12 +187,41 @@ export class Ambush {
     if (this.phase !== "set") return; const st = this.game.state, s = this.site.local(st.pos.x, st.pos.z);
     if (why === "found" && s.v < REACHED) { for (const m of this.men) { m.peek = false; m.look = rnd(15, 30); } this.curious = 0; this.found = 0; return; } // spotted from far outside their reach: whoever is not hit lies still and lets it come
     if (why === "found" && this.chief && this.dead < 3 && s.v < EARLY && this.clock - (this.held ??= this.clock) < 16) { if (this.held === this.clock) this.say("זיהוי! חוליות נ״ט", 3.2, 4); this.found = 0; return; } // one of them is found, and the tank is not in the trap yet: the others keep their heads down and their fingers off the trigger
-    this.phase = "fight"; this.t = 0; this._mark(null); this.begun = Math.hypot(s.u, s.v - 20);
+    this.phase = "fight"; this.t = 0; this._mark(null); this.shot = false; this._muster(); this.begun = Math.hypot(s.u, s.v - 20);
     const told = !!this.eye || why !== "found", early = !told && !this.seen; this.seen ||= { x: st.pos.x, y: st.y + 2.4, z: st.pos.z, heading: st.heading, speed: st.speed }; this.lost = early ? 3 : 0; if (!told) this.confused = 8; this.game.learn?.knows?.("squad");
     this.say(why === "found" ? (told ? "זיהוי! חוליות נ״ט" : "תצפיתן חוסל") : "היתקלות! נ״ט", 3.2, 4);
     const G = this.up((m) => m.role === "rpg"); // everyone who has the tank in front of him, together
     const ready = G.filter((m) => this._angle(m, this.seen) > FRONT && this.site.shows(m.u.x, m.u.z, this.seen)), go = this._pair(ready.filter((m) => dist(m.u, this.seen) < 125 && this._gun(m) > 0.25), this.seen, this.level ? TOGETHER : 2); if (go.length > 1) this._volley(go, told ? (why === "found" ? 1.2 : 0.4) : 4);
     this.tick = go.length > 1 ? 1.5 : 0.3; this.bomb = 5; this.stage = s.v; // nobody in a good place? then they run to one at once
+  }
+  // Whoever was hit from afar stays hit, and that many fewer are here. But the fight itself always comes (Gal 2027-01-01): the others have
+  // had time to pull themselves together and to share out the launchers, and until a rocket has been fired at the tank nobody gives up
+  _muster() {
+    for (const m of this.up()) m.morale = Math.max(m.morale, 0.7); for (const m of this.men) if (m.u.down) m.saved = true; // nobody goes back for those now
+    this.wiped = 0; this._arm(); this.force = this.up().length;
+  }
+  _arm() {
+    const E = this.seen || { x: this.game.state.pos.x, y: this.game.state.y + 2.4, z: this.game.state.pos.z }, has = () => this.up((m) => m.role === "rpg" && m.rockets > 0), h = this.game.state.heading, D = (p) => Math.abs(dist(p, E) - 70) + (Math.abs(wrap(Math.atan2(p.x - E.x, p.z - E.z) - h)) < FRONT + 0.1 ? 60 : 0) + (this.site.shows(p.x, p.z, E) ? 0 : 50); // off its nose, and where one only has to stand up to see it
+    const free = this.up((m) => (m.role === "rifle" || m.role === "trigger") && !m.eye && !this.site.shows(m.u.x, m.u.z, E)).sort((a, b) => D(a.u) - D(b.u));
+    while (has().length < LEFT && free.length) { const o = free.shift(); o.role = "rpg"; o.u.rpg = o.u.loaded = true; o.rockets = ROCKETS; }
+    // nobody left to take it: men from further back, in a place the tank cannot look into
+    const S = this.site, spots = S.spots.filter((s) => dist(s, E) > 45 && dist(s, E) < 115 && S.hides(s.x, s.z, E, LOW) && !this.up().some((m) => dist(m.u, s) < 4)).sort((a, b) => D(a) - D(b)); let n = 0;
+    while (has().length < LEFT && spots.length) {
+      const k = n++ ? spots.findIndex((s) => Math.abs(wrap(Math.atan2(s.x - E.x, s.z - E.z) - this.from)) > 0.8) : 0, s = spots.splice(Math.max(0, k), 1)[0]; this.from = Math.atan2(s.x - E.x, s.z - E.z); if (!this._man1("A", "rpg", s, E)) break;
+    }
+    if (n) { const s = spots.shift(); if (s) this._man1("A", "rifle", s, E); }
+  }
+  _man1(team, role, p, E) {
+    const rpg = role === "rpg", S = this.game.soldiers; for (const m of this.men.filter((m) => m.u.down && m.fell && !this.site.shows(m.u.x, m.u.z, E)).slice(0, 1)) { S.remove(m.u); this.men.splice(this.men.indexOf(m), 1); } // there is only room for so many
+    const u = S.add(p.x, p.z, Math.atan2(E.x - p.x, E.z - p.z), "crouch", { look: pick(rpg ? RPG_LOOKS : RIFLE_LOOKS), rpg }); if (!u) return null;
+    const m = { u, role, team, spot: { x: p.x, z: p.z }, home: [0, 0], mode: "cover", t: 0, left: 0, morale: 0.95, nerve: rnd(0.75, 1.1), pinned: 0, rockets: rpg ? ROCKETS : 0, check: rnd(0, 1), order: null, wait: rnd(1, 3), chief: false, eye: false, bush: false };
+    u.shield = (b) => S.low(u) && !this.site.los(b.x, this.site.ground(b.x, b.z) + 0.7, b.z, u.x, this.site.ground(u.x, u.z) + 0.8, u.z); this.men.push(m); return m;
+  }
+  launched(u) { if (this.phase === "fight" && this.men.some((m) => m.u === u)) this.shot = true; } // squad.js: a rocket is on its way
+  // the tank has turned back before anything was fired at it: down again, and wait for it
+  _settle() {
+    this.phase = "set"; this.later.length = 0; this.halt = this.idle = this.in = this.away = this.found = 0; this.held = undefined; this.mark || this._mark(this.site.at(0, 175));
+    for (const m of this.up()) { this.game.trophy.unlock(m); m.order = null; m.support = 0; m.look = rnd(6, 15); if (m.mode === "aim") this._down(m); }
   }
   // the two (or more) launchers that see the tank from the most different sides
   _pair(list, E, n = 2) {
@@ -212,12 +243,12 @@ export class Ambush {
   // ---------- the commander
   _command(dt) {
     this.confused = Math.max(0, this.confused - dt); if (!this.chief && !this.confused && this.up().length > 2) { const n = this.up((m) => m.role === "rifle" || m.role === "trigger").sort((a, b) => b.morale - a.morale)[0]; if (n) n.chief = true; } // somebody takes over
-    if ((this.tick -= dt) > 0) return; this.tick = TICK * rnd(0.8, 1.2); const st = this.game.state, men = this.up(), E = this.seen; if (!men.length || !E) return;
-    const me = this.site.local(E.x, E.z), guns = men.filter((m) => m.role === "rpg"), rockets = guns.reduce((n, m) => n + m.rockets, 0), mood = men.reduce((n, m) => n + m.morale, 0) / men.length, share = men.length / this.total;
+    if ((this.tick -= dt) > 0) return; this.tick = TICK * rnd(0.8, 1.2); if (!this.shot) { const T = this.game.state; this.seen = { x: T.pos.x, y: T.y + 2.4, z: T.pos.z, heading: T.heading, speed: T.speed }; this.lost = 0; for (const m of this.up()) m.morale = Math.max(m.morale, 0.5); if (!this.up((m) => m.role === "rpg" && m.rockets > 0).length) this._arm(); } const st = this.game.state, men = this.up(), E = this.seen; if (!men.length || !E) return;
+    const me = this.site.local(E.x, E.z), guns = men.filter((m) => m.role === "rpg"), rockets = guns.reduce((n, m) => n + m.rockets, 0), mood = men.reduce((n, m) => n + m.morale, 0) / men.length, share = men.length / this.force;
     if (this.level && this.eyeDown && this.clock - this.eyeDown > 20 && !this.men.some((m) => m.eye && !m.u.down && !m.gone)) { const n = men.filter((m) => m.role === "rifle" || m.role === "trigger").sort((a, b) => b.morale - a.morale)[0]; if (n) n.eye = true; this.eyeDown = 0; } // from the second ambush on, somebody takes his place
     // is it still worth it?
-    if (share <= 0.27 || !rockets || mood < 0.16 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.4) || this.t > 210) return this._leave(!rockets ? "dry" : "broken");
-    for (const m of this.men) if (m.u.down && !m.saved && this.clock - m.downAt > 2) this._rescue(m);
+    if (this.shot && (share <= 0.27 || !rockets || mood < 0.16 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.4) || this.t > 210)) return this._leave(!rockets ? "dry" : "broken");
+    if (this.shot) for (const m of this.men) if (m.u.down && !m.saved && this.clock - m.downAt > 2) this._rescue(m);
     this._plan(E, guns);
     const moved = this.last ? dist(E, this.last) : 9; this.still = moved < 2.5 ? this.still + TICK : 0; const back = this.last && me.v < this.site.local(this.last.x, this.last.z).v - 2; this.last = { x: E.x, z: E.z };
     if (this.lost > 2.4) { // they have lost sight of it: no wild shooting. The mortar works on the last place, the others use the time to move
@@ -239,7 +270,7 @@ export class Ambush {
     if (this.plan === "cripple" || this.plan === "pin" && since > 5) list = all; else if (this.plan === "finish") { const rear = all.filter((m) => this._angle(m, E) > REAR); if (rear.length || this.clock - this.planned > 5) list = [...rear, ...all.filter((m) => !rear.includes(m))]; }
     { const away = list.filter((m) => this._gun(m) > 0.4); if (away.length > 1) list = away; } // whoever has the gun on him stays down, and those it is not looking at fire
     const enough = Math.min(TOGETHER, armed.length); if (list.length >= 2 && list.length < enough && since < PATIENCE + wait) list = []; // not yet: the others are still getting into place
-    if (list.length < 2 && !(armed.length === 1 && list.length && since > ALONE)) list = []; // never one alone, unless there is only one left
+    if (list.length < 2 && !(!this.shot && this.t > 8 && list.length) && !(armed.length === 1 && list.length && since > ALONE)) list = []; // never one alone, unless there is only one left
     if (list.length && since > wait) {
       const rear = this.plan === "finish" && list.some((m) => this._angle(m, E) > REAR); const n = (this.learned ? TOGETHER + 1 : TOGETHER) - (this.tries > 1 ? 1 : 0), back = list.filter((m) => this._angle(m, E) > REAR); this._volley(list.length < 2 ? list : this.plan === "finish" && back.length ? [...back, ...list.filter((m) => !back.includes(m))].slice(0, n) : this._pair(list, E, n), rnd(...DELAY) * (this.confused > 0 ? 2 : 1)); this.shotsAt++;
       if (rear && !this.behind) { this.behind = true; this.say("אויב מאחור! הפנה חזית לאויב", 3.2, 3); }
@@ -302,7 +333,7 @@ export class Ambush {
   _takes(o, m) { o.role = "rpg"; o.u.rpg = true; o.u.loaded = false; o.rockets = m.rockets; m.rockets = 0; o.load = 5; }
   // s between volleys. The first ambush opens a little slower, and after every loss they press less hard
   get _gap() { return 0.5 + 2.5 * Math.min(5, this.tries); }
-  _able(list, E) { return list.filter((m) => m.mode === "cover" && m.u.loaded && m.rockets > 0 && !m.order && m.pinned <= 0 && dist(m.u, E) > 20 && dist(m.u, E) < 125 && this._angle(m, E) > FRONT && this.site.shows(m.u.x, m.u.z, E)); }
+  _able(list, E) { return list.filter((m) => m.mode === "cover" && m.u.loaded && m.rockets > 0 && !m.order && m.pinned <= 0 && dist(m.u, E) > 20 && dist(m.u, E) < 125 && this._angle(m, E) > (this.shot || this.t < 8 ? FRONT : 0) && this.site.shows(m.u.x, m.u.z, E)); }
   _behind(m) { return this.plan !== "cripple" || Math.abs(this.seen?.speed || 0) < 3 || m.team === "C" || m.team === "E"; } // who goes for the rear door: two teams always, and all of them once the tank is not going anywhere
   _gun(m) { const st = this.game.state; return Math.abs(wrap(Math.atan2(m.u.x - st.pos.x, m.u.z - st.pos.z) - st.heading - st.turretYaw)); } // how far the tank's gun is from pointing at him
   _waits(m, E) { return this.plan === "cripple" && this.still < 4 && this.t < 45 && this._angle(m, E) < FRONT && dist(m.u, E) > HOLD; } // it is still driving into the middle of them: down, and let it come
@@ -499,12 +530,13 @@ export class Ambush {
       ball.addColorGradient(0, new Color4(1.2, 1.1, 1, 1)); ball.addColorGradient(0.6, new Color4(1, 1, 1, 0.9)); ball.addColorGradient(1, new Color4(1, 1, 1, 0)); ball.manualEmitCount = 8; ball.targetStopDuration = 0.2; ball.start();
       // then only the remains smoke, for a few seconds, out of the hole itself: there is nothing there to go on burning (Gal 1.1.2027)
       const soot = smokePS("chargeSoot", 60, this.scene); soot.emitter = new Vector3(p.x, this.site.ground(p.x, p.z), p.z); soot.minEmitBox = new Vector3(-0.35, 0, -0.35); soot.maxEmitBox = new Vector3(0.35, 0.08, 0.35); soot.direction1 = new Vector3(-0.1, 0.5, -0.1); soot.direction2 = new Vector3(0.25, 1.1, 0.2); soot.updateSpeed = 1 / 60;
-      soot.addColorGradient(0, new Color4(0.3, 0.27, 0.23, 0)); soot.addColorGradient(0.12, new Color4(0.3, 0.27, 0.23, 0.4)); soot.addColorGradient(0.5, new Color4(0.48, 0.44, 0.38, 0.2)); soot.addColorGradient(1, new Color4(0.66, 0.6, 0.52, 0));
-      soot.addSizeGradient(0, 0.35); soot.addSizeGradient(0.3, 1); soot.addSizeGradient(1, 2.4); soot.minLifeTime = 1.4; soot.maxLifeTime = 2.4; soot.gravity = new Vector3(0.5, 0.25, 0.2); soot.blendMode = ParticleSystem.BLENDMODE_STANDARD; soot.addEmitRateGradient?.(0, 20 * Q.particles); soot.addEmitRateGradient?.(1, 4 * Q.particles); soot.targetStopDuration = SMOKES; soot.disposeOnStop = true; soot.start();
+      soot.addColorGradient(0, new Color4(0.16, 0.14, 0.12, 0)); soot.addColorGradient(0.15, new Color4(0.16, 0.14, 0.12, 0.34)); soot.addColorGradient(0.5, new Color4(0.27, 0.24, 0.2, 0.17)); soot.addColorGradient(1, new Color4(0.4, 0.36, 0.3, 0));
+      soot.addSizeGradient(0, 0.8); soot.addSizeGradient(0.3, 1.9); soot.addSizeGradient(1, 3.4); soot.minInitialRotation = 0; soot.maxInitialRotation = 6.28; // (small ones show up as separate balls)
+      soot.minLifeTime = 1.4; soot.maxLifeTime = 2.4; soot.gravity = new Vector3(0.5, 0.25, 0.2); soot.blendMode = ParticleSystem.BLENDMODE_STANDARD; soot.addEmitRateGradient?.(0, 20 * Q.particles); soot.addEmitRateGradient?.(1, 4 * Q.particles); soot.targetStopDuration = SMOKES; soot.disposeOnStop = true; soot.start();
       this.burns = [soot];
     }
     const dirt = fan("chargeDirt", 90, 0.8, 6, 24, [0, 0.3]); dirt.addColorGradient(0, new Color4(0.55, 0.47, 0.38, 0.9)); dirt.addColorGradient(0.3, new Color4(0.72, 0.63, 0.5, 0.75)); dirt.addColorGradient(1, new Color4(1, 0.92, 0.8, 0)); dirt.addSizeGradient(0, 0.7); dirt.addSizeGradient(0.25, 2.2); dirt.addSizeGradient(1, 5); dirt.minLifeTime = 1.6; dirt.maxLifeTime = 3.6; dirt.addDragGradient(0, 0.05); dirt.addDragGradient(0.12, 0.75); dirt.addDragGradient(1, 0.96); dirt.gravity = new Vector3(0.8, 0.1, 0.4); dirt.start();
-    W.dustPuff(p, 0.35); this.site.scorch(p, dir);
+    this.site.scorch(p, dir);
   }
 
   // ---------- every frame
@@ -520,13 +552,13 @@ export class Ambush {
     this._spy(dt); if (this.phase === "set") this._watch(dt, me, from, st); else { this.t += dt; if (this.phase === "fight") this._command(dt); }
     if (this.phase === "off") return; this.evac.update(dt); if (this.clock > (this.calm || 0) && !this.game.rpgLesson?.on) this._charges(st); this._mortar(dt, st); for (const m of this.men) if (!m.u.down && !m.gone) this._man(m, dt, st);
     if (this.phase === "leave" && (!this.up((m) => dist(m.u, st.pos) < 150).length || this.t > 45)) return this._end("won");
-    if (this.phase === "fight" && !this.up().length) return this._end("won");
-    if (this.fighting) { this.away = from > Math.max(LEAVE, this.begun + 45) ? this.away + dt : 0; if (this.away > 5) this._end("escaped"); }
+    if (this.phase === "fight" && !this.up().length) { if (this.shot) return this._end("won"); this._arm(); }
+    if (this.fighting) { this.away = from > Math.max(LEAVE, this.begun + 45) ? this.away + dt : 0; if (this.away > 5) { if (!this.shot && me.v < 0) this._settle(); else this._end("escaped"); } }
   }
   // still hidden: is it time?
   _watch(dt, me, from, st) {
     if (from > 430 && !this.game.wilds?.on) { const w = this.level; this.clear(); this.level = w; this.next(1); return; } // the tank went another way: they set up again in front of it. Not in the story: there they stay put, and the spiders (wilds.js) turn it back
-    const zone = Math.abs(me.u) < 20 && me.v > 17 && me.v < 60, e = { x: st.pos.x, y: st.y + 2.4, z: st.pos.z }, near = this.up((m) => { const d = dist(m.u, st.pos); return d < 13 || d < 18 && !this.site.hides(m.u.x, m.u.z, e); }).length, inside = Math.abs(me.u) < 75 && me.v > -75 && me.v < 130; this.idle = inside || from < 150 ? this.idle + dt * (Math.abs(st.speed) < 3 ? 1 : 0.35) : 0; this.in = zone ? (this.in || 0) + dt : 0; this.top = zone ? Math.max(this.top || 0, Math.abs(st.speed)) : 0;
+    const zone = Math.abs(me.u) < 20 && me.v > 17 && me.v < 60, e = { x: st.pos.x, y: st.y + 2.4, z: st.pos.z }, near = this.up((m) => { const d = dist(m.u, st.pos); return d < 13 || d < 18 && !this.site.hides(m.u.x, m.u.z, e); }).length, inside = Math.abs(me.u) < 75 && me.v > -75 && me.v < 130; this.idle = inside || from < 150 && me.v > REACHED ? this.idle + dt * (Math.abs(st.speed) < 3 ? 1 : 0.35) : 0; this.in = zone ? (this.in || 0) + dt : 0; this.top = zone ? Math.max(this.top || 0, Math.abs(st.speed)) : 0;
     if (near) return this._open("near"); if (this.site.stuck) return this._open("ditch");
     if (this.in > 0.6) { const v = Math.abs(st.speed); if (v < 3 || v < this.top * 0.6 || me.v > 47 || Math.abs(wrap(st.heading - this.spot.yaw)) > 0.7 || this.in > 7) this._open("zone"); return; } // the obstacle has done its work: the tank slows down, or turns to find a way round. That is the moment they have waited for (Gal 2026-12-29)
     this.halt = inside && Math.abs(st.speed) < 1.2 ? (this.halt || 0) + dt : 0; if (this.halt > 1 && this.seen) { // it has stopped short of the place: a tank that stands is a gift all the same. The launchers creep to where they see its flanks, and then
@@ -543,7 +575,7 @@ export class Ambush {
     if (m.eye) { this.eyeDown = this.clock; if (this.fighting) this.say("תצפיתן חוסל", 2.6, 3); }
     if (this.phase === "set") this._open("found");
     this._under(m.team); const mates = this.men.filter((o) => o.team === m.team); if (mates.every((o) => o.u.down || o.gone)) { // that was the last of a team
-      this.wiped++; if (this.phase === "fight" && this.wiped > PANIC) return this._leave("panic");
+      this.wiped++; if (this.phase === "fight" && this.shot && this.wiped > PANIC) return this._leave("panic");
     }
     if (m.role === "rpg" && m.rockets > 0) this._do(rnd(4, 7), () => { // somebody close by takes the launcher up
       if (m.saved || this.evac.of(m) || !m.rockets) return; const o = this.up((q) => q.role === "rifle" && q.mode === "cover" && q.morale > 0.35 && dist(q.u, m.u) < 32).sort((a, b) => dist(a.u, m.u) - dist(b.u, m.u))[0]; if (!o || this.phase !== "fight") return;

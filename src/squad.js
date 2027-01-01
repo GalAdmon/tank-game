@@ -261,7 +261,7 @@ export class Squad {
     const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed + (at?.l || 0), w = at?.w || 0, hs = Math.sin(st.heading), hc = Math.cos(st.heading), y = at ? at.y + rnd(-0.18, 0.18) * (1 + miss) : rnd(1.1, 2.1); // he aims a little ahead, not enough for a fast tank
     const to = new Vector3(st.pos.x + hs * lead + hc * w + rnd(-miss, miss), st.y + y, st.pos.z + hc * lead - hs * w + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
-    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u); const L = this.game.rpgLesson, film = L?.due; if (film) L.start(this.rockets[this.rockets.length - 1], u); // the first one ever: in slow motion
+    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u); this.game.ambush?.launched(u); const L = this.game.rpgLesson, film = L?.due; if (film) L.start(this.rockets[this.rockets.length - 1], u); // the first one ever: in slow motion
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
     // the backblast: a grey-blue jet out of the rear of the tube, and the sand it lifts behind him
     const puff = (name, at, n, d1, d2, s0, s1, life, c0) => {
