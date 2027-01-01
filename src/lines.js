@@ -14,7 +14,7 @@
 //   - in a fight she speaks little: each thing once, and only what teaches the player or saves him
 //   - our own forces are "כוחותינו". "עבור" is not used: it asks for an answer, and the player gives none
 //   - code words are welcome, the players know them from the army, but never a whole line of nothing else (Gal 31.12.2026).
-//     Only קודקוד uses them: כבד = tank, סוכריות = ammunition, לכלוכית = enemy vehicle. So the same pickup is "רכב" to her and "לכלוכית" to him
+//     Only קודקוד uses them: כבד = tank, סוכריות = ammunition, לכלוכית = enemy vehicle. Where the player must understand something new, plain words
 //   - the two cannot hear each other: she is inside the tank and speaks to the player alone, he is outside on the radio (Gal 31.12.2026).
 //     So neither answers, corrects or argues with the other. After her he starts afresh, "מ׳, כאן קודקוד". She never says "כאן" or "עבור": those belong to the radio
 export const LINES = {
@@ -43,8 +43,9 @@ export const LINES = {
   kar_mortar: "יורים עלינו במרגמה. תמשיך לזוז.",
   kar_low: "הטנק פגוע קשה. כדאי לסגת למחסה.",
   kar_leave: "הם נסוגים.",
-  // 3. the ammunition and the pickup. The order comes before the pickup does: he cannot see it
-  kod_ammo: "מ׳, כאן קודקוד. העמסת סוכריות. כל לכלוכית שמתקרבת לתחמושת, אש.",
+  // 3. the ammunition and the pickup. He warns of the thieves before they come, since he cannot see them: who they are, what they want and what
+  // it costs (Gal 1.1.2027: it was not clear what the pickup wants). In plain words, and "רשאי": whether to fire is the player's choice
+  kod_ammo: "מ׳, כאן קודקוד. תחמושת בהמשך הדרך. בגזרה פועלים גנבי תחמושת. אם יגיעו לפניך, ייקחו כמעט הכול. רשאי אש.",
   kar_truck: "רכב מתקרב לתחמושת.",
   kar_unarmed: "לא חמוש.",
   kar_killed: "היה בו אדם אחד.",
