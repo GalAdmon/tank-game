@@ -11,6 +11,8 @@
 //   - every line earns its place: it helps the player to play, or it moves the story or the player. If not, it is not said
 //   - קרני says only what a system on the tank can know: what its sensors pick up, and the state of the tank itself. A disguised charge is
 //     "something suspicious" to her, not a charge (Gal 1.1.2027)
+//   - never "אנשים": everybody in a fight is. Enemy, our forces or uninvolved, and if she cannot tell which, she does not speak of them. And she never
+//     advises to stay away: this is a fighting vehicle with a mission down this road (Gal 1.1.2027)
 //   - in a fight she speaks little: each thing once, and only what teaches the player or saves him
 //   - our own forces are "כוחותינו". "עבור" is not used: it asks for an answer, and the player gives none
 //   - code words are welcome, the players know them from the army, but never a whole line of nothing else (Gal 31.12.2026).
@@ -30,7 +32,6 @@ export const LINES = {
   kar_object: "יש חפץ חשוד ליד הדרך. סימנתי לך אותו במפה.",
   // 2. a fight, this one and all that come after
   kar_scan: "זה היה מטען צד. אולי יש עוד משהו בהמשך. כדאי לסרוק את הדרך בטרמי.", // now it has blown up, and she knows what it was
-  kar_people: "יש שם אנשים שמסתתרים. עדיף לא להתקרב.", // in the thermal picture
   kar_trophy: "מכוונים עלינו רקטה. תפעיל מעיל רוח.",
   // the first rocket, in slow motion (rpglesson.js). Gal's own words (1.1.2027), so they go before the rules above
   kar_rpg: "RPG!",
