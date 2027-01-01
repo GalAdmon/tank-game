@@ -20,7 +20,7 @@ export class Markers {
     const st = document.createElement("style");
     st.textContent = `.objMark { position: fixed; left: 0; top: 0; width: ${W}px; height: ${H}px; margin: ${-H / 2}px 0 0 ${-W / 2}px;
       pointer-events: none; z-index: 4; will-change: transform; color: ${GREEN}; filter: var(--hudGlow); }
-      body.lobby .objMark { display: none; }`;
+      body.lobby .objMark, body.suspect .objMark { display: none; }`;
     document.head.appendChild(st);
   }
 

@@ -10,9 +10,9 @@ import { FULL } from "./weapons.js";
 
 const KEY = "tankStory";
 export const TITLES = [null, "אימון", "הדרך לחי״ר", "תחמושת"], LAST = TITLES.length - 1; // the stages there are so far
-const WARN = 150;                 // m from the side charge when קרני speaks up: time to hear her out, stop and shoot
-const ROAD = 110;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
-const CALM = 5;                   // s between that and her first warning, at least
+const WARN = 8, NEAR = 70;        // קרני speaks up this many s before the side charge, at the speed the tank has now, and never closer than this (m). Her line takes 4 s: whoever drives on flat out hears all of it and can still stop (Gal 1.1.2027). Not sooner: he has to see what she means
+const ROAD = 265;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
+const CALM = 4;                   // s between that and her first warning, at least
 const BLACK = 0.7, OPEN = 1.4;    // s: the picture is dark, and comes back
 const LOW = 45, WELL = 65;        // strength of the tank: under the first קרני advises to take cover, and she may say it again once it has been over the second
 
@@ -72,7 +72,7 @@ export class Story {
     this._later(hello, () => this.comms.say("kar_hello", { keep: true, then: () => { this.met = this.clock; } }));
   }
   _later(s, f) { this.times.push({ s, f }); }
-  _point(at) { if (at || this.pointing) this.game.pointer?.aim(at); this.pointing = !!at; }
+  _point(at) { if (at || this.pointing) this.game.pointer?.aim(at, true); this.pointing = !!at; document.body.classList.toggle("suspect", this.pointing); } // (meanwhile the goal's own marker is away: two green signs on top of each other say nothing)
 
   // ---------- what the rest of the game tells it
   // text: a line about to be written on the screen -> undefined: go on, a string: write this instead, null: not needed
@@ -91,7 +91,7 @@ export class Story {
     if (!this.on || this.stage !== 1) return false;
     const go = (then) => this._later(1.2, () => this.game.reward.give("thermal", () => this._later(1, then))); // first the prize for it (Gal 31.12.2026)
     if (this.saved > 1) { go(() => this.game.playStage(this.saved)); return true; } // only practising again: back to where the player had got to
-    go(() => { this.game.reward.ready("smoke"); this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(9); }); return true;
+    go(() => { this.game.reward.ready("smoke"); this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(7); }); return true;
   }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
@@ -121,7 +121,7 @@ export class Story {
       this.told = true; this._suspect(null); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._suspect(null); return; } // driven past it
-    if (this.warned || d > WARN || A.phase !== "set" || (d > 90 && !(this.clock - this.met > CALM))) return; this.warned = true;
+    if (this.warned || d > Math.max(NEAR, Math.abs(st.speed) * WARN) || A.phase !== "set" || (d > NEAR && !(this.clock - this.met > CALM))) return; this.warned = true;
     this._suspect(r); C.say("kar_object", { keep: true });
   }
   _suspect(r) { this._point(r && above(r.x, r.y + 1.1, r.z)); this.game.miniMap.suspect = r; }

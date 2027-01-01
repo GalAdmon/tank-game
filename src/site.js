@@ -43,7 +43,7 @@ const THINGS = [
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
 ];
 const CAR = { u: -3.4, v: 46.5, yaw: 1.15 };
-export const ROCK = { v: [-48, -36], size: 0.36, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m
+export const ROCK = { v: [-130, -122], size: 0.36, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m. Well before the ambush (Gal 1.1.2027): the blast and the first rockets must never come together
 export const CHARGES = [{ u: 11, v: 46.5, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first where the road is blocked and the tank has to turn, the second past the way round
 const RADIUS = { barrier: 0, boulder2: 1.05, boulder3: 1.25, boulder5: 0.55, tyre: 0.35, barrel: 0.33 }, TOP = { boulder2: 0.8, boulder3: 1.4, boulder5: 0.5, tyre: 0.2, barrel: 0.93 };
 
@@ -122,11 +122,11 @@ export class Site {
   }
 
   // ---------- putting it down and taking it away
-  place(x, z, yaw, m = 1, level = 0) {
+  place(x, z, yaw, m = 1, level = 0, rock = true) { // rock: with the side charge on the way in
     if (!this.files) return false; this.remove(); seed = 7;
     setLand(x, z, yaw, m, level); this.stuck = null; this.area = landArea(); this._changed(); this.on = true;
     this.grid = new Map(); this.sun ||= sunDirection();
-    this._road(); this._ditch(); this._walls(); this._things(); this._shade(); this._net(); this._spots();
+    this._road(); this._ditch(); this._walls(rock); this._things(); this._shade(); this._net(); this._spots();
     return true;
   }
   remove() {
@@ -145,7 +145,7 @@ export class Site {
   local(x, z) { return toLocal(x, z); }
 
   // ---------- building
-  _walls() {
+  _walls(rock) {
     const pos = [], nor = [], uv = [], col = [], idx = [];
     const quad = (p, n, t, c) => { const s = pos.length / 3; for (let i = 0; i < 4; i++) { pos.push(...p[i]); nor.push(...n); uv.push(...t[i]); col.push(c[i], c[i] * 0.985, c[i] * 0.95, 1); } idx.push(s, s + 1, s + 2, s, s + 2, s + 3); };
     const block = (cx, cy, cz, a, b, h, yaw, tip, k) => { // one lump of rubble
@@ -194,7 +194,7 @@ export class Site {
       }
     }
     // the side charges, hidden under a few stones: small, but there to be found
-    { // the false rock: a hollow plaster shell, painted. Too round, too smooth and one flat colour, with a cast seam round it, and alone
+    if (rock) { // the false rock: a hollow plaster shell, painted. Too round, too smooth and one flat colour, with a cast seam round it, and alone
       const v = ROCK.v[land.level % 2 || 0], p = toWorld(roadU(v) + ROAD.half + 0.5, v), g = this.ground(p.x, p.z), start = pos.length / 3, A = 18, B = 10, R = ROCK.size;
       for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) {
         const a = (i / A) * Math.PI * 2, b = (j / B) * Math.PI * 0.8, r = R * (1 + 0.07 * Math.sin(a * 2 + 1) * Math.sin(b) + 0.05 * Math.sin(a * 3 + b * 4)), x = Math.sin(b) * Math.cos(a), y = Math.cos(b), z = Math.sin(b) * Math.sin(a), seam = Math.abs(j / B - 0.5) < 0.06 ? 1.025 : 1;

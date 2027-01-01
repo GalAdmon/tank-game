@@ -313,7 +313,7 @@ export class FiringRange {
 
   dispose() {
     this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
-    this._point(null);
+    if (!this.done) this._point(null); // (once it is over the arrow belongs to others: the range vanishes in the haze behind the tank and took the arrow off the side charge with it)
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
     const sand = this.terrain.mesh.material.diffuseTexture;

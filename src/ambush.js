@@ -119,7 +119,7 @@ export class Ambush {
     return false;
   }
   begin(x, z, yaw, side) {
-    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level)) return false; this.man(); this._mark(this.site.at(0, 175)); for (const v of [-165, 175]) { const p = this.site.at(0, v); this.game.route?.to(p.x, p.z); }
+    this.spot = { x, z, yaw, side }; this.eased = 1 + Math.min(3, this.tries) * 0.15; if (!this.site.place(x, z, yaw, side, this.level, !this.tries)) return false; this.man(); this._mark(this.site.at(0, 175)); for (const v of [-165, 175]) { const p = this.site.at(0, v); this.game.route?.to(p.x, p.z); }
     return true;
   }
   // the men, each in his place, heads down
@@ -143,7 +143,7 @@ export class Ambush {
     const B = this.game.bushes; if (B) { B.cut = this.men.filter((m) => m.bush).map((m) => m.spot); B.at = null; }
     this.total = this.men.length; const t = X.at(-0.5, 150.5); this.tube.position.set(t.x, X.ground(t.x, t.z), t.z); this.tube.rotation.y = this.spot.yaw; this.tube.setEnabled(true);
   }
-  // after the tank was destroyed: the same ground, everything standing again, a little easier
+  // after the tank was destroyed: the same ground, everything standing again, a little easier. Without the false rock: that is behind the player, and he knows it by now
   again() { const s = this.spot; if (!s) return null; this.clear(); this.begin(s.x, s.z, s.yaw, s.side); const p = this.site.at(roadU(-165), -165); return { x: p.x, z: p.z, yaw: s.yaw }; }
 
   // ---------- what reaches them of what the tank does
