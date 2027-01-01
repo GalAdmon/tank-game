@@ -12,8 +12,8 @@ export class Pointer {
     el.innerHTML = `<svg viewBox="0 0 30 24"><path d="M1 1H29L15 23Z"/></svg>`;
     document.body.appendChild(el);
   }
-  // at: a function giving the point (Vector3) the tip should touch, or null to put the arrow away
-  aim(at) { this.at = at; if (!at) this.el.classList.remove("on"); }
+  // at: a function giving the point (Vector3) the tip should touch, or null to put the arrow away. close: it stays right on the thing, also under the gun sight
+  aim(at, close = false) { this.at = at; this.close = close; if (!at) this.el.classList.remove("on"); }
   update(dt) {
     if (!this.at) return;
     this.t += dt;
@@ -23,8 +23,8 @@ export class Pointer {
     let x, y, turn = 0;
     if (s && s.x > 30 && s.x < vw - 30 && s.y > 0) { 
       // once the gun sight is on it, the arrow rises out of the way: the target and the sight stay in plain view
-      this.lift += ((Math.abs(s.x - vw / 2) < 75 ? 38 : 0) - this.lift) * (1 - Math.exp(-dt * 7));
-      x = s.x; y = Math.max(62, Math.min(vh - 20, s.y - this.lift)) - bob;
+      this.lift += ((Math.abs(s.x - vw / 2) < 75 && !this.close ? 38 : 0) - this.lift) * (1 - Math.exp(-dt * 7));
+      x = s.x; y = Math.max(this.close ? 24 : 62, Math.min(vh - 20, s.y - this.lift)) - bob;
     }
     else {
       const f = cam.getForwardRay(1).direction, to = p.subtract(cam.position), right = to.z * f.x - to.x * f.z > 0; // the player's right (right-handed scene)
