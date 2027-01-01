@@ -163,6 +163,7 @@ export class Hud {
       const left = Math.ceil(hull.strength); if (this.last.hp !== left) { // what was just lost stays bright for a moment, then runs out
         const drop = left < (this.last.hp ?? 100) - 1; this.last.hp = left; this.barNow.style.transform = this.barWas.style.transform = `scaleX(${left / 100})`; if (drop) { this.bar.classList.remove("hit"); void this.bar.offsetWidth; this.bar.classList.add("hit"); }
       }
+      if (this.last.mend !== hull.mending) { this.last.mend = hull.mending; this.bar.classList.toggle("mend", hull.mending); } // being put right, in cover
       if (this.last.hb !== hs) { this.bar.classList.remove(this.last.hb || "h0"); this.bar.classList.add(hs || "h0"); this.last.hb = hs; }
       for (const [k, n] of this.partI) this._set("p" + k, n.style, "color", k === "sight" ? (hull.sights >= 3 ? "#ff5a3c" : hull.sights ? "#ffb35c" : "") : p[k] ? "#ff5a3c" : hull.worn[k] ? "#ffb35c" : "");
       if (this.last.si !== hull.sights) { this.last.si = hull.sights; document.body.classList.toggle("sightBroken", hull.sights >= 3); }
