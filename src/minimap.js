@@ -188,7 +188,7 @@ export class MiniMap {
     const h = this.game.state.heading, f = this.bx === undefined ? 1 : 1 - Math.exp(-dt / GLIDE), sx = Math.sin(h), sy = Math.cos(h); this.bx = (this.bx ?? 0) + (sx - (this.bx ?? 0)) * f; this.by = (this.by ?? 0) + (sy - (this.by ?? 0)) * f;
     this._shot(); if (off === this.shown) { this.shown = !off; this._show(); }
     if ((this.due -= dt) > 0 && !this.game.mortar?.aiming) return; // (every frame while the mortar is aimed: the circle must keep up with the finger)
-    this.due = Math.max(0, this.due + 1 / RATE);
+    this.due = Math.min(1 / RATE, Math.max(0, this.due + 1 / RATE)); // (never more than one turn ahead: drawing every frame used to pile up, and the map then froze for as long as the mortar had been aimed)
     this._look(); if (!off && !this.folded) this._draw(yaw);
   }
 }
