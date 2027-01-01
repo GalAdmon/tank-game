@@ -12,6 +12,7 @@
 //   - veils: large, faint, ragged puffs from ~20 m to ~260 m; overlapping in the distance they read
 //     as the dust wall, and they fade away as you get near, so it seems to thin out around you
 // The wind blows in gusts, and every speck also swirls a little on its own.
+import { pace } from "./pace.js";
 import { squall } from "./smokewind.js";
 import { Mesh, VertexData, ShaderMaterial, Effect, Vector2, Vector3, Vector4, Color3, Texture } from "./babylon.js";
 import { Q } from "./quality.js";
@@ -197,7 +198,7 @@ export class AirDust {
     // the near specks are drawn after the veils
     this.veils.mesh.alphaIndex = 1; this.motes.mesh.alphaIndex = 2;
     this.applyQuality(Q);
-    scene.onBeforeRenderObservable.add(() => this.update(scene.getEngine().getDeltaTime() / 1000));
+    scene.onBeforeRenderObservable.add(() => this.update(scene.getEngine().getDeltaTime() / 1000 * pace.world));
   }
 
   applyQuality(q) {

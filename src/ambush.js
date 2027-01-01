@@ -195,7 +195,10 @@ export class Ambush {
     return n > 2 ? [...best, ...list.filter((m) => !best.includes(m))].slice(0, n) : best;
   }
   // rockets that arrive together: each aims for as long as it takes to fire at the same moment
-  _volley(list, delay = 0) { const aim = AIM[Math.min(this.level, 2)] * (this.eased || 1), E = this.seen || this.game.state.pos, far = Math.max(...list.map((m) => dist(m.u, E))), at = this.clock + delay + aim + 0.4; list.forEach((m) => { m.order = { at: at + (far - dist(m.u, E)) / ROCKET + rnd(0, 0.08), aim }; }); this.volley = at; this._distract(list, E, delay); }
+  _volley(list, delay = 0) { if (this.game.rpgLesson?.due) list = this.game.rpgLesson.pick(list, this.seen || this.game.state.pos); const aim = AIM[Math.min(this.level, 2)] * (this.eased || 1), E = this.seen || this.game.state.pos, far = Math.max(...list.map((m) => dist(m.u, E))), at = this.clock + delay + aim + 0.4; list.forEach((m) => { m.order = { at: at + (far - dist(m.u, E)) / ROCKET + rnd(0, 0.08), aim }; }); this.volley = at; this._distract(list, E, delay); }
+  // the first rocket is being shown in slow motion (rpglesson.js): nobody else fires, and nobody is about to when it is over
+  holdFire() { for (const m of this.men) { if (m.order || m.mode === "aim") this.game.trophy.unlock(m); m.order = null; m.support = 0; if (m.mode === "aim") this._down(m); } this.bombs.length = 0; this.bombMesh.setEnabled(false); }
+  resume() { this.volley = this.clock + 1.5; this.tick = 1.2; for (const m of this.men) m.wait = Math.max(m.wait, 2.5); if (this.bomb !== null) this.bomb = Math.max(this.bomb, 4); }
   // rifles cannot hurt the tank. They are there to turn the player's head: just before the rockets come, two of them open up from another side (Gal 2026-12-29)
   _distract(list, E, delay) {
     const at = (m) => Math.atan2(m.u.x - E.x, m.u.z - E.z), off = (m) => Math.min(...list.map((q) => Math.abs(wrap(at(q) - at(m))))), men = this.up((m) => (m.role === "rifle" || m.role === "trigger") && !m.bush && m.mode === "cover" && this.site.shows(m.u.x, m.u.z, E)).sort((a, b) => off(b) - off(a)).slice(0, 2);
@@ -382,7 +385,7 @@ export class Ambush {
           const o = m.order; if (o && (this.phase === "fight" || this.phase === "leave") && this.clock > o.at - o.aim) {
             const now2 = { x: st.pos.x, y: st.y + 2.4, z: st.pos.z }; // he has to see it himself, whatever the others report
             if (!u.loaded || !m.rockets || !this.site.shows(u.x, u.z, now2) || smokeBetween(this.game.weapons, u, st.pos) || this.clock > o.at + 2) { m.order = null; break; }
-            S.play(u, "rise", "aim"); this._go(m, "aim", Math.max(1.2, o.at - this.clock)); this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); this.game.learn?.on("rpg");
+            S.play(u, "rise", "aim"); this._go(m, "aim", Math.max(1.2, o.at - this.clock)); if (!this.game.rpgLesson?.due) { this.game.trophy.lockOn(new Vector3(u.x, u.y + 1.4, u.z), m.left + 0.3, m); this.game.learn?.on("rpg"); } // the very first one is called out when it flies
           }
           break;
         }

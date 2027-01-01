@@ -100,7 +100,7 @@ export class Trophy {
     return s && (this.since < FRESH || !aims) ? s : aims || null;
   }
   arm() {
-    if (!this.alert) return false;
+    if (!this.alert) return false; this.game.rpgLesson?.press();
     const u = this._source(); if (u) this.game.slew?.press(u); // even while the Trophy is loading, or armed already
     if (this.armed || !this.charges) return false;
     this.armed = true; this.game.sound?.latch?.(0.8); return true;
@@ -144,6 +144,7 @@ export class Trophy {
   }
 
   update(dt) {
+    if (this.game.rpgLesson?.quiet) return; // (the first rocket: the alert comes a moment later)
     const st = this.game.state, aim = st.heading + st.turretYaw;
     this.threat = null; this.since += dt;
     let near = null;

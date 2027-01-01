@@ -308,6 +308,8 @@
     #film.on:not(.leaving) i { transform: none; transition: none; }
     #film button { position: absolute; right: 0; bottom: 0; min-width: 96px; height: max(44px, 10vh); padding: 0 calc(22px + env(safe-area-inset-right)) 0 22px; border: 0; background: none; color: #fffaf0; font: 600 20px "Handjet", system-ui, sans-serif; cursor: pointer; touch-action: none; opacity: 0; transition: opacity .3s; }
     #film.on:not(.leaving) button { opacity: .85; pointer-events: auto; transition: opacity .6s 1.2s; }
+    #film.plain i { transition: transform .35s ease-out !important; } #film.plain button { display: none; } /* the first rocket (src/rpglesson.js): only the bars, and the Trophy's own button over them */
+    body.filming #trophyAlert { z-index: 8; bottom: calc(10vh + 14px) !important; margin-bottom: 0 !important; } body.filming #trophyAlert b { font-size: 16px; } body.filming #trophyAlert i { font-size: 24px; opacity: 1; order: -1; } body.filming #trophyAlert.armed { opacity: 0; } body.plainFilm { --subs: calc(90vh - 54px) !important; } /* what is said stands at the top there: the rocket and the button are below */ body.filming .objMark { visibility: hidden; }
     #filmDip { position: fixed; inset: 0; z-index: 30; background: #0b0906; opacity: 0; pointer-events: none; } #filmDip.on { opacity: 1; } #filmDip.open { transition: opacity .5s; }
     body.filming { --subs: calc(10vh + 12px); } body.filming #radioBar { top: calc(10vh + 12px); }
     body.filming :is(#btns, #btnSight, #btnThermal, #aimRing, #gunMark, #hitMark, #dial, #tankBar, #menuBtn, #miniMap, #btnMap, #perfChip, #hud, #hint, #hintLine, #joy, #touchHelp, #gunStatus, #pointer, #introShade, #introHand) { visibility: hidden !important; }

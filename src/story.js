@@ -43,6 +43,8 @@ export class Story {
   earned(tool) { this.kept[tool] = true; this._keep(); } // the turret spin comes from the desert, not from a stage: it is remembered by itself
   get leaning() { return Object.values(this.kept.choices).reduce((a, b) => a + b, 0); }
 
+  again() { if (!this.kept.rpg) return; delete this.kept.rpg; this._keep(); } // the second stage chosen from the menu: the first rocket is shown again
+
   // ---------- from stage to stage
   // everything off: a practice scenario, or a new start
   clear() { this.on = false; this.stage = 0; this.times.length = 0; this.comms.clear(); this.game.reward.clear(); this._suspect(null); this._zero(); this.cutting = null; this.black.className = ""; }
@@ -125,14 +127,14 @@ export class Story {
   _suspect(r) { this._point(r && above(r.x, r.y + 1.1, r.z)); this.game.miniMap.suspect = r; }
   // ---------- any fight, from the first ambush on: what קרני sees on her map and on the tank
   _watchFight() {
-    const G = this.game, C = this.comms, H = G.hull; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
+    const G = this.game, C = this.comms, H = G.hull; if (G.rpgLesson?.on) return; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
     if (G.trophy.lock && this.stage === 2 && G.ambush.fighting && !this.spoken.has("kar_trophy")) this._once("kar_trophy", { now: true });
     if (!this.marked && !C.busy && G.miniMap.box && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
     if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered && !(G.spider?.visible && G.spider.aggro) && !G.brood?.alive.length) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need. No wall keeps spiders out
   }
 
   update(dt) {
-    if (document.body.classList.contains("lobby")) return; this.clock += dt; this._cutting(dt); this.comms.update(dt);
+    if (document.body.classList.contains("lobby")) return; this.clock += dt; this._cutting(dt); this.comms.update(this.game.realDt ?? dt);
     for (const t of this.times.slice()) if ((t.s -= dt) <= 0) { const i = this.times.indexOf(t); if (i >= 0) { this.times.splice(i, 1); t.f(); } }
     if (this.dark || this.game.hull.lost) return; if (this.stage > 1) this._watchFight(); if (!this.on) return;
     if (this.stage === 2) this._watchRock(this.game.state); else if (this.stage === 3) this._watchTruck();
