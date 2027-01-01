@@ -261,7 +261,7 @@ export class Squad {
     const T = Math.hypot(st.pos.x - u.x, st.pos.z - u.z) / ROCKET, lead = ahead * T * st.speed + (at?.l || 0), w = at?.w || 0, hs = Math.sin(st.heading), hc = Math.cos(st.heading), y = at ? at.y + rnd(-0.18, 0.18) * (1 + miss) : rnd(1.1, 2.1); // he aims a little ahead, not enough for a fast tank
     const to = new Vector3(st.pos.x + hs * lead + hc * w + rnd(-miss, miss), st.y + y, st.pos.z + hc * lead - hs * w + rnd(-miss, miss));
     const dir = to.subtract(from).normalize();
-    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u);
+    this.rockets.push({ p: from, last: from.clone(), v: dir.scale(ROCKET), t: 0, spin: 0 }); u.loaded = false; this.game.trophy.fired(u); const L = this.game.rpgLesson, film = L?.due; if (film) L.start(this.rockets[this.rockets.length - 1], u); // the first one ever: in slow motion
     this.weapons._pooledFlash(from, 1.8, 0.1, 9); this.game.sound?.rpg?.(from);
     // the backblast: a grey-blue jet out of the rear of the tube, and the sand it lifts behind him
     const puff = (name, at, n, d1, d2, s0, s1, life, c0) => {
@@ -284,18 +284,18 @@ export class Squad {
   }
   _fly(dt, st, rock, view) {
     for (const r of this.rockets.slice()) {
-      r.t += dt; r.spin += dt * 9; r.last.copyFrom(r.p);
+      r.t += dt; r.spin += dt * 9; r.last.copyFrom(r.p); if (r.film) this.game.rpgLesson.steer(r);
       for (let i = 0, n = Math.max(1, Math.ceil(dt * ROCKET / 0.8)); i < n; i++) { // short steps, so it can't pass through the tank between two frames
         r.p.addInPlaceFromFloats(r.v.x * dt / n, r.v.y * dt / n, r.v.z * dt / n);
         if (this._inTank(r.p, st)) { this.remove(r); this._struck(r, st, rock, view); break; }
-        if (r.t > 0.12 && r.p.y <= this.terrain.heightAt(r.p.x, r.p.z)) { this.remove(r); this.weapons._explode(r.p, true, 0.35); break; }
+        if (!r.film && r.t > 0.12 && r.p.y <= this.terrain.heightAt(r.p.x, r.p.z)) { this.remove(r); this.weapons._explode(r.p, true, 0.35); break; }
       }
       if (r.t > 4.5) { this.remove(r); this.weapons._pooledFlash(r.p, 3, 0.12, 12); } // the real one blows itself up too
       this._smoke(r);
     }
   }
   _smoke(r) { // the trail: one cloud of puffs for all rockets, laid along the stretch flown in this frame
-    if (r.t < 0.09) return; const ps = this.trail, a = r.last, b = r.p.clone();
+    if (r.t < 0.09 && !r.film) return; const ps = this.trail, a = r.last.clone(), b = r.p.clone(); if (r.film) { const back = r.v.scale(-3.2 / ROCKET); a.addInPlace(back); b.addInPlace(back); } // not into the camera beside it
     ps.emitter = b; // (only so it is not thinned out as if it were far away)
     ps.startPositionFunction = (wm, pos) => { const k = Math.random(); pos.set(a.x + (b.x - a.x) * k + rnd(-0.1, 0.1), a.y + (b.y - a.y) * k + rnd(-0.1, 0.1), a.z + (b.z - a.z) * k + rnd(-0.1, 0.1)); };
     ps.manualEmitCount = Math.max(1, Math.round(Vector3.Distance(a, b) * 1.7 * Math.max(0.6, Q.particles)));
@@ -347,7 +347,7 @@ export class Squad {
 
   _draw() {
     const list = this._list || (this._list = []); list.length = 0;
-    for (const r of this.rockets) {
+    for (const r of this.rockets) { if (r.film) continue; // (rpglesson.js draws its own, made to be seen from close by)
       Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, this._d.copyFrom(r.v).scaleInPlace(1 / ROCKET), this._q);
       const k = 1 + Math.min(1, r.t * 2) * 0.7; // drawn a little larger as it nears, or it would be a dot on a phone
       Matrix.ComposeToRef(this._s.set(k, k, k), this._q, r.p, this._m); list.push(...this._m.m);

@@ -163,7 +163,7 @@ export function setupLobby(game, { quality, touch }) {
     const drill = e.target.closest("[data-try]")?.dataset.try;
     if (drill) { play(() => game.practice?.(drill)); return; }
     const stage = e.target.closest("[data-stage]")?.dataset.stage;
-    if (stage) { play(() => game.playStage?.(+stage)); return; }
+    if (stage) { play(() => { if (+stage === 2) game.story.again(); game.playStage?.(+stage); }); return; }
     const again = e.target.closest("[data-hints]");
     if (again) { game.learn?.reset(); again.textContent = "הרמזים יופיעו שוב"; return; }
     const b = e.target.closest(".seg button");

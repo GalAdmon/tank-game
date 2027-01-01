@@ -63,6 +63,8 @@ import { trained, setTrained } from "./progress.js";
 import { Story, LAST } from "./story.js";
 import { Cutscene } from "./cutscene.js";
 import { opening } from "./opening.js";
+import { RpgLesson } from "./rpglesson.js";
+import { pace } from "./pace.js";
 
 const canvas = document.getElementById("game");
 const engine = new Engine(canvas, true, { stencil: true, powerPreference: "high-performance" }, true);
@@ -163,7 +165,7 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
-const turnAim = (yaw, up) => { if (G.cut?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
+const turnAim = (yaw, up) => { if (G.cut?.on || G.rpgLesson?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
 const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
@@ -345,6 +347,7 @@ const aimMark = document.getElementById("aim"), gunStatus = document.getElementB
 const dust = new TrackDust(scene, tank);
 const exhaust = new Exhaust(scene, tank);
 const marks = new TrackMarks(scene, terrain);
+(window.__game = window.__game || {}).calmDust = () => { for (const { ps } of dust.systems) ps.reset(); };
 const spill = new PowderSpill(scene, tank);
 const driveMarks = new DriveMarks(scene, terrain); // green chevrons ahead of the tracks
 const bushes = new Bushes(scene, terrain); // on the low sand heaps, see mounds.js
@@ -397,6 +400,7 @@ trophy.addSource(() => squad.rockets, (r) => squad.remove(r));
 const soldierDrill = new SoldierDrill(soldiers);
 const kit = (G.kit = new Kit(G)), reward = (G.reward = new Reward(G)); // what the tank has been given so far, and how it is given
 const cut = (G.cut = new Cutscene()); // scenes played by the game itself
+const rpgLesson = (G.rpgLesson = new RpgLesson(scene, G)); // the first rocket fired at the tank, in slow motion
 let asleep = false, shiver = 0; // in the opening scene: the gun hangs until the tank has woken up; the powder that shakes off when the engine catches
 const openingFilm = opening({
   engine: () => G.sound?.engineStart?.(),
@@ -455,10 +459,11 @@ function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
 function approach(v, target, rate) { return v < target ? Math.min(target, v + rate) : Math.max(target, v - rate); }
 
 scene.onBeforeRenderObservable.add(() => {
-  const dt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
+  const real = G.realDt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
+  rpgLesson.update(real); const dt = real * pace.world;
 
   // throttle and steering
-  const still = hull.lost || G.story?.dark || intro.aiming; // (nor before the turret check is done: Gal 2027-01-01) nobody drives in the dark, while a stage is being set up
+  const still = hull.lost || G.story?.dark || intro.aiming || rpgLesson.on; // (nor before the turret check is done: Gal 2027-01-01) nobody drives in the dark, while a stage is being set up
   const throttle = still ? 0 : Scalar.Clamp((down("KeyW", "ArrowUp") ? 1 : 0) - (down("KeyS", "ArrowDown") ? 1 : 0) + touch.throttle, -1, 1);
   const drive = hull.drive, steer = still ? 0 : Scalar.Clamp((down("KeyA", "ArrowLeft") ? 1 : 0) - (down("KeyD", "ArrowRight") ? 1 : 0) + touch.steer + (touch.updateTilt?.(dt) ?? 0), -1, 1);
   const prevSpeed = state.speed;
@@ -517,10 +522,11 @@ scene.onBeforeRenderObservable.add(() => {
   spill.update(vL + shiver * 26, vR + shiver * 26, state.turn);
   tank.root.computeWorldMatrix(true);
   marks.update(tank, state.heading, state.turn, dt);
-  driveMarks.update(dt, state, sight.inside ? 0 : vL, sight.inside ? 0 : vR); // not on the gunner's screen
+  driveMarks.update(dt, state, sight.inside || rpgLesson.film ? 0 : vL, sight.inside || rpgLesson.film ? 0 : vR); // not on the gunner's screen
+  driveMarks.mesh.isVisible = !rpgLesson.film;
 
   if (slew.on) refreshGun(); // it measures from where the gun is now
-  slew.update(dt, state, view, hull.turretRate * (brood?.turretDrag ?? 1), mortar.aiming || spin.active);
+  if (!rpgLesson.holdsGun) slew.update(dt, state, view, hull.turretRate * (brood?.turretDrag ?? 1), mortar.aiming || spin.active);
   // turret follows where the camera looks, at a real turret's speed
   const wantYaw = wrapAngle(view.yaw - state.heading);
   const aimed = wrapAngle(state.turretYaw - spin.angle); // where it is aimed, leaving out a spin in progress: that is added on top
@@ -579,11 +585,11 @@ scene.onBeforeRenderObservable.add(() => {
   }
   sight.place(camera.position, ahead, target.set(state.pos.x, gunY, state.pos.z), view.yaw, elev);
   camera.fov = 2 * Math.atan(Math.tan(FOV / 2) / (focus.mag * sight.mag));
-  cut.update(dt); cut.place(camera, ahead, state);
+  cut.update(dt); cut.place(camera, ahead, state); rpgLesson.place(camera, ahead);
   camera.setTarget(ahead);
 
   hitFrom.update(dt, state, view.yaw, sight.inside, camera);
-  halo.update(dt, sight.inside || cut.on); // finds the tank for the player when smoke or dust hides it
+  halo.update(dt, sight.inside || cut.on || rpgLesson.film); // finds the tank for the player when smoke or dust hides it
 
   // keep the ground under the tank
   terrain.update(state.pos.x, state.pos.z); bushes.update(state.pos.x, state.pos.z);
@@ -606,7 +612,7 @@ scene.onBeforeRenderObservable.add(() => {
   G.story?.update(dt); reward.update(dt); intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
-  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt); soldiers.update(dt); site.update(dt);
+  supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt * pace.foe); soldiers.update(dt * pace.foe); site.update(dt);
   markers.update(state.pos);
   pointer.update(dt);
   // two reticles: where the gun points now, and where it is ordered to point (where you are looking)
@@ -615,7 +621,7 @@ scene.onBeforeRenderObservable.add(() => {
   tank.setAim(wantYaw, wantGun); refreshGun();
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, gunPose); refreshGun();
-  foe.update(dt, hit, mortar.aiming || spin.active || lobby);
+  foe.update(dt, hit, mortar.aiming || spin.active || lobby || rpgLesson.film);
   miniMap.update(dt, view.yaw, lobby || sight.on, !intro.armed); // not on the gunner's screen: only the sight and the fire buttons there (Gal 2026-12-27)
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
@@ -664,7 +670,7 @@ const park = ([x, z, yaw]) => {
 };
 // nothing left of whatever was going on, and the tank as it came
 const wipe = () => {
-  cut.stop(); asleep = false;
+  cut.stop(); rpgLesson.stop(); asleep = false;
   G.story.clear();
   slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
   weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;

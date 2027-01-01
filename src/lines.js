@@ -30,6 +30,11 @@ export const LINES = {
   kar_object: "יש חפץ חשוד ליד הדרך. סימנתי לך אותו במפה.",
   // 2. a fight, this one and all that come after
   kar_trophy: "מכוונים עלינו רקטה. תפעיל מעיל רוח.",
+  // the first rocket, in slow motion (rpglesson.js). Gal's own words (1.1.2027), so they go before the rules above
+  kar_rpg: "RPG!",
+  kar_press: "הפעל מעיל רוח!",
+  kar_slew: "צידוד אוטומטי.",
+  kar_shell: "פגז מהיר!",
   kar_marked: "סימנתי לך אויב במפה.",
   kar_flank: "האויב מאגף אותנו. כדאי לנסוע אחורה.",
   kar_behind: "יש אויב מאחורינו.",

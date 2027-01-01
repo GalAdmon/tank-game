@@ -1,5 +1,6 @@
 // Work saved on the processor in every frame, without a visible change. On a phone it is the processor that runs out first:
 // a slowed-down test phone needed about 27 ms a frame, when 60 pictures a second leave 16.
+import { pace } from "./pace.js";
 import { ParticleSystem, ThinParticleSystem } from "./babylon.js";
 
 // ---- smoke and dust move on in every second frame only, half of the clouds in each
@@ -13,7 +14,7 @@ export function calmParticles(scene) {
     if (warm || !this._scene) return animate.call(this, warm);
     if (!this._particles.length && !this.emitRate && this.manualEmitCount <= 0 && !this._stopped && !this.targetStopDuration) return; // nothing there and nothing coming
     const ratio = this._scene.getAnimationRatio(), slow = this.blendMode === ParticleSystem.BLENDMODE_STANDARD && ratio < 1.4; // at a low frame rate every frame counts
-    this._owed = Math.min(6, (this._owed || 0) + ratio); this._runs = (this._runs || 0) + 1;
+    this._owed = Math.min(6, (this._owed || 0) + ratio * pace.world); this._runs = (this._runs || 0) + 1;
     if (slow && this._runs > 3 && ((turn + this.uniqueId) & 1)) return;
     const speed = this.updateSpeed; this.updateSpeed = speed * this._owed / ratio; this._owed = 0;
     animate.call(this, warm);

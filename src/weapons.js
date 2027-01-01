@@ -1,5 +1,6 @@
 // The Merkava 4's weapons: the 120 mm main gun, the coaxial 7.62 mm machine gun and the smoke grenade launchers.
 // Shells fly on a real ballistic path, land on the sand and explode; everything kicks up the fine powder.
+import { pace } from "./pace.js";
 import { addCloud, ageClouds, ageGust, blowAway, gusty } from "./smokewind.js";
 import { Q } from "./quality.js";
 import { layOn } from "./firecontrol.js";
@@ -399,7 +400,7 @@ export class Weapons {
       r.lookAt(r.position.add(dir)); // face along the shot
       let t = -i * 0.03;
       const o = s.onBeforeRenderObservable.add(() => {
-        t += s.getEngine().getDeltaTime() / 1000;
+        t += s.getEngine().getDeltaTime() / 1000 * pace.world;
         const k = Math.max(0, t) / 0.32;
         r.scaling.setAll(1 + Math.pow(k, 0.5) * (i ? 9 : 14));
         r.material.alpha = Math.max(0, 1 - k) * (i ? 0.6 : 0.9);
@@ -416,7 +417,7 @@ export class Weapons {
     const s = this.scene;
     let t = 0;
     const o = s.onBeforeRenderObservable.add(() => {
-      t += s.getEngine().getDeltaTime() / 1000;
+      t += s.getEngine().getDeltaTime() / 1000 * pace.world;
       f.scaling.setAll(size + t * grow); f.visibility = Math.max(0, 1 - t / fade);
       if (t > fade + 0.03) { s.onBeforeRenderObservable.remove(o); f.isVisible = false; }
     });
@@ -482,7 +483,7 @@ export class Weapons {
     ps.start();
     let t = 0;
     const o = s.onBeforeRenderObservable.add(() => {
-      t += s.getEngine().getDeltaTime() / 1000;
+      t += s.getEngine().getDeltaTime() / 1000 * pace.world;
       at.copyFrom(this._gunWorld(this.muzzle)); // stays on the muzzle as the turret moves
       ps.emitRate = 18 * Q.particles * Math.max(0, 1 - t / 2.6);
       if (t > 2.7) s.onBeforeRenderObservable.remove(o);
@@ -537,7 +538,7 @@ export class Weapons {
       let t = 0;
       if (this._impactObs) s.onBeforeRenderObservable.remove(this._impactObs);
       this._impactObs = s.onBeforeRenderObservable.add(() => {
-        t += s.getEngine().getDeltaTime() / 1000;
+        t += s.getEngine().getDeltaTime() / 1000 * pace.world;
         l.intensity = Math.max(0, 25 * k * (1 - t / 0.3));
         if (t > 0.35) { l.intensity = 0; s.onBeforeRenderObservable.remove(this._impactObs); this._impactObs = null; }
       });

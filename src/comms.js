@@ -67,7 +67,7 @@ export class Comms {
     if (document.body.classList.contains("lobby")) return;
     for (const q of this.queue) q.age += dt; this.queue = this.queue.filter((q) => q.keep || q.then || q.age < STALE);
     const n = this.now; this.away = n?.id.startsWith("kod_") ? 0 : this.away + dt;
-    if (!n) { this.gap -= dt; this.since += dt; const q = this.queue[0]; if (this.gap > 0 || !q || (!q.now && this.last && this.last !== q.id.slice(0, 3) && this.since < TURN)) return; this.now = this.queue.shift(); this._show(this.now.id); return; }
+    if (!n) { this.gap -= dt; this.since += dt; const q = this.queue[0]; if (this.gap > 0 || !q || (!q.now && this.game.rpgLesson?.on) || (!q.now && this.last && this.last !== q.id.slice(0, 3) && this.since < TURN)) return; this.now = this.queue.shift(); this._show(this.now.id); return; }
     if (n.late > 0) { n.late -= dt; return; } n.left -= dt; n.up += dt; this._piece(n); if (n.left <= 0) this._done();
   }
 }

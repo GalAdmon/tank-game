@@ -20,6 +20,8 @@ export class Cutscene {
     // no key reaches the game while it runs; three of them skip it
     addEventListener("keydown", (e) => { if (!this.on || document.body.classList.contains("lobby")) return; e.stopImmediatePropagation(); if (KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat && this.t > 0.5) this.skip(); } }, true);
   }
+  // only the black bars, for a scene the player takes part in (rpglesson.js)
+  bars(on) { this.el.className = on ? "on plain" : ""; document.body.classList.toggle("filming", on); document.body.classList.toggle("plainFilm", on); }
   // wait: s before it starts, while the screen is still dark. done: the player takes over
   play(film, { wait = 0, done } = {}) {
     Object.assign(this, { film, done, t: -wait, on: true, left: film.events.slice(), shake: 0 });
