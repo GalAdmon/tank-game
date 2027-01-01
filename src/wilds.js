@@ -43,11 +43,11 @@ export class Wilds {
     if (this.lesson > 0 && ((this.lesson -= dt) <= 0 || (this.lesson < LESSON_MAX - 4 && !G.brood.alive.length))) this.lesson = 0;
     this.off = G.route.off(p.x, p.z); this.few -= dt; this.giant -= dt; if (this.after !== null) this.after -= dt;
     if (this.off < 0) { if (this.off < CALM) { this.few = Math.min(this.few, 0); this.after = null; } return; }
-    // the story comes first: nobody new while the next fight is about to begin
-    if (this.safe || G.noSpider || G.ambush.due !== null || G.squad.due) return;
+    // (a goal that is still due does not hold them back: it used to, and whoever drove straight on met nobody, Gal 1.1.2027)
+    if (this.safe || G.noSpider) return;
     if (!G.kit.has("spin")) { if (this.off > 0 && G.spider.mode === "wait" && this.giant <= 0 && !(this.prize > 0) && !G.reward.busy) { G.reward.ready("spin"); G.spider._spawn(p, 0, 0, { yaw: this._ahead(), burst: false }); this.giant = 20; } return; }
     if (this.due || this.lesson > 0) return;
-    const S = G.spider, B = G.brood, many = this.off > MANY, n = B.alive.length;
+    const S = G.spider, B = G.brood, many = this.off > MANY, n = B.alive.length; if (many) this.few = Math.min(this.few, REST.swarm);
     if (this.after !== null && this.after <= 0) { B.spawn(many ? SWARM : YOUNG, undefined, this._ahead() + rnd(-0.5, 0.5)); this.after = null; this.few = REST.few; }
     else if (this.few <= 0 && this.after === null && (many ? n < 5 : n === 0 && S.mode === "wait")) { if (B.spawn(many ? SWARM : FEW, undefined, this._ahead() + rnd(-0.5, 0.5))) this.few = many ? REST.swarm : REST.few; }
     if (this.off > GIANT && S.mode === "wait" && this.giant <= 0) S._spawn(p, 0, 0, { yaw: this._ahead(), burst: many });

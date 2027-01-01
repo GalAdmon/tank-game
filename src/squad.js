@@ -82,11 +82,11 @@ export class Squad {
   // ---------- arriving
   _start() {
     const st = this.game.state, S = this.game.soldiers; if (!S.lods) return false;
-    const dir = st.heading + (st.speed < -1 ? Math.PI : 0);
+    const back = this.game.route?.back() ?? null, dir = back ?? st.heading + (st.speed < -1 ? Math.PI : 0); // strayed from the story's way: back on it, never further out
     const place = groupsNear(st.pos.x, st.pos.z, FAR).map((g) => {
       const dx = g.x - st.pos.x, dz = g.z - st.pos.z, d = Math.hypot(dx, dz), off = Math.abs(wrap(Math.atan2(dx, dz) - dir));
       return { g, d, cost: off * 45 + Math.abs(d - WANT) - (g.worked ? 110 : 0) }; // ahead of the tank if possible
-    }).filter((o) => o.d > NEAR && !inCompound(o.g.x, o.g.z, 30)).sort((a, b) => a.cost - b.cost)[0];
+    }).filter((o) => o.d > NEAR && !inCompound(o.g.x, o.g.z, 30) && (back === null || this.game.route.off(o.g.x, o.g.z) < 0)).sort((a, b) => a.cost - b.cost)[0];
     if (!place) return false;
     for (const m of this.men) S.remove(m.u); this.men.length = 0; this.evac.clear();
     const { g } = place, [rpg, rifles] = TEAMS[Math.min(this.count, TEAMS.length - 1)];
@@ -320,7 +320,7 @@ export class Squad {
   update(dt, st, rock, view) {
     if (document.body.classList.contains("lobby")) { if (this.on || this.rockets.length) this.clear(); return; }
     this.time = (this.time || 0) + dt; const safe = inCompound(st.pos.x, st.pos.z), G = this.game;
-    if (this.due && !this.on && !this.evac.jobs.length && !safe && !G.ambush?.busy && G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length && !G.supply?.pending) {
+    if (this.due && !this.on && !this.evac.jobs.length && !safe && !G.ambush?.busy && (G.route?.back() != null || G.spider.mode === "wait" && G.brood.wait === null && !G.brood.alive.length) && !G.supply?.pending) {
       if ((this.wait -= dt) <= 0 && !this._start()) { this.wait = 1; this.tried++; } // no heaps near here: look again as the tank drives on
     }
     if (this.men.length) {

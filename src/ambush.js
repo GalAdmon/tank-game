@@ -114,7 +114,7 @@ export class Ambush {
 
   // ---------- choosing the ground, and taking up places
   _begin() {
-    const st = this.game.state, dir = this.game.view.yaw; if (!this.site.files || !this.game.soldiers.lods) return false;
+    const st = this.game.state, dir = this.game.route.back() ?? this.game.view.yaw; /* strayed from the story's way: back towards it, never further out */ if (!this.site.files || !this.game.soldiers.lods) return false;
     for (const near of AHEAD) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
       const d = near + (this.further || 0), yaw = dir + a, x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d, s = Math.sin(yaw), c = Math.cos(yaw);
       let ok = true; for (let v = -200; v <= 180 && ok; v += 38) for (const u of v < -112 ? [0] : [-98, 0, 98]) { const px = x + c * u + s * v, pz = z - s * u + c * v; if (px > -205 && px < 55 && pz > -75 && pz < (this.further ? 180 : 265)) { ok = false; break; } } // clear of the compound and the range
@@ -247,7 +247,7 @@ export class Ambush {
     const me = this.site.local(E.x, E.z), guns = men.filter((m) => m.role === "rpg"), rockets = guns.reduce((n, m) => n + m.rockets, 0), mood = men.reduce((n, m) => n + m.morale, 0) / men.length, share = men.length / this.force;
     if (this.level && this.eyeDown && this.clock - this.eyeDown > 20 && !this.men.some((m) => m.eye && !m.u.down && !m.gone)) { const n = men.filter((m) => m.role === "rifle" || m.role === "trigger").sort((a, b) => b.morale - a.morale)[0]; if (n) n.eye = true; this.eyeDown = 0; } // from the second ambush on, somebody takes his place
     // is it still worth it?
-    if (this.shot && (share <= 0.27 || !rockets || mood < 0.16 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.4) || this.t > 210)) return this._leave(!rockets ? "dry" : "broken");
+    if (this.shot && (share <= 0.27 || men.length < 2 || !rockets || mood < 0.16 || (!this.men.some((m) => m.role === "leader" && !m.u.down) && share < 0.4) || this.t > (men.length > 3 ? 210 : 90))) return this._leave(!rockets ? "dry" : "broken");
     if (this.shot) for (const m of this.men) if (m.u.down && !m.saved && this.clock - m.downAt > 2) this._rescue(m);
     this._plan(E, guns);
     const moved = this.last ? dist(E, this.last) : 9; this.still = moved < 2.5 ? this.still + TICK : 0; const back = this.last && me.v < this.site.local(this.last.x, this.last.z).v - 2; this.last = { x: E.x, z: E.z };
@@ -544,7 +544,7 @@ export class Ambush {
     const G = this.game, st = G.state; if (document.body.classList.contains("lobby") || G.hull.lost) { this._mortarStop?.(); return; }
     if (this.brief > 0 && (this.brief -= dt) <= 0 && this.phase === "set") G.learn?.say("אויב בגזרה. נוע לנקודה ב׳", 5, 3);
     // building the place takes one long frame: do it while the tank stands (it has just loaded ammunition), and only after a long wait while it drives
-    if (this.due !== null && !inCompound(st.pos.x, st.pos.z) && (this.due -= dt) <= 0 && (Math.abs(st.speed) < 0.6 || this.due < -25)) { if (!this._begin()) this.due = 2; else this.brief = 4.5; return; }
+    if (this.due !== null && !inCompound(st.pos.x, st.pos.z) && (this.due -= dt) <= 0 && (Math.abs(st.speed) < 0.6 || this.due < -25 || G.route.leaving)) { if (!this._begin()) this.due = 2; else this.brief = 4.5; return; }
     if (this.phase === "off") return; this.clock += dt; const me = this.site.on ? this.site.local(st.pos.x, st.pos.z) : { u: 0, v: 0 }, from = Math.hypot(me.u, me.v - 20);
     if (this.phase === "over") { if (from > 330 && this.site.on) this.clear(); return; }
     this._bullets(); this._noticed(dt); for (const m of this.men) if (m.u.down && !m.fell) this._fell(m);
