@@ -358,20 +358,8 @@ export class PowderSpill {
 // louvres that face backwards. No smoke comes out of it (Gal 2026-12-29); only the short cough is heard when the tank stops.
 export class Exhaust {
   constructor(scene, tank) {
-    // grille on the right side (-X), upper hull, just behind the front
-    const X = -1.80, Y = 1.62, Z0 = 1.85, Z1 = 2.5; // over the model's own grille (seen in Gal's screenshot)
-    const steel = new StandardMaterial("louvreSteel", scene);
-    steel.diffuseColor = new Color3(0.2, 0.2, 0.17); // painted steel, in the louvres' own shadow steel.specularColor = new Color3(0.08, 0.08, 0.08);
-    const slat = MeshBuilder.CreateBox("louvre", { width: 0.12, height: 0.24, depth: 0.016 }, scene);
-    slat.material = steel; slat.parent = tank.root; slat.isPickable = false;
-    const n = 6, inv = [];
-    for (let i = 0; i < n; i++) {
-      const z = Z0 + 0.06 + i * ((Z1 - Z0 - 0.12) / (n - 1));
-      // each slat sticks out from the hull and is angled to face backwards
-      inv.push(Matrix.Compose(Vector3.One(), Quaternion.RotationAxis(Vector3.Up(), -Math.PI / 4), new Vector3(X - 0.04, Y, z)));
-    }
-    const buf = new Float32Array(16 * n); inv.forEach((m, i) => m.copyToArray(buf, i * 16));
-    slat.thinInstanceSetBuffer("matrix", buf, 16, true);
+    // No extra louvre plates: the tank model already has its own exhaust grille with slats here. The old added plates
+    // doubled it and stuck out with a different finish (Gal 2027-01-01), so they were removed.
     this.moved = false;
   }
 
