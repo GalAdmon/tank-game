@@ -131,7 +131,7 @@ export class Site {
   }
   remove() {
     if (!this.on) return; this.on = false; clearLand(); this._changed();
-    this.stuck = null; this.dug?.dispose(false, false); this.dug = null; for (const k of ["road", "walls", "stuff", "wreck", "shade"]) { this[k]?.dispose(false, false); this[k] = null; } // (the pictures and materials stay for the next one)
+    this.stuck = null; this.dug?.dispose(false, false); this.dug = null; for (const m of this.marks || []) m.dispose(false, false); this.marks = []; for (const k of ["road", "walls", "stuff", "wreck", "shade"]) { this[k]?.dispose(false, false); this[k] = null; } // (the pictures and materials stay for the next one)
     this.panels.length = this.things.length = this.charges.length = this.spots.length = this.falling.length = 0;
   }
   _changed() { forgetMounds(); this.terrain.refresh(this.area); if (this.game.bushes) this.game.bushes.at = null; }
@@ -342,10 +342,29 @@ export class Site {
     o.up = false; this.stuffPose.pose(o.start, o.count, Matrix.Translation(-o.x, -o.g, -o.z).multiply(Matrix.Scaling(1.2, 0.22, 1.5)).multiply(Matrix.Translation(o.x, o.g, o.z))); this._reshade(1, this.stuffPose.livePos, o.start, o.count);
     this.game.weapons.sparks(new Vector3(o.x, o.g + 0.7, o.z), new Vector3(0, 1, 0), 0.6); this.game.sound?.wallFall?.(new Vector3(o.x, o.g, o.z), 0.7); this._net();
   }
+  // What a side charge leaves (Gal 1.1.2027: smoke came out of nothing, over a flat black disc): a shallow hole with a crumbled rim of
+  // dug-up sand, soot thrown over the ground the way it blew, and burnt pieces of its shell in the hole and around it
+  scorch(p, dir) {
+    const pos = [], col = [], idx = [], R = [0, 0.3, 0.55, 0.8, 1.05, 1.5, 2.3, 3.4], UP = [0.03, 0.035, 0.07, 0.17, 0.13, 0.05, 0.03, 0.03], N = 30, a0 = Math.atan2(dir.x, dir.z), sun = sunDirection().scale(-1), sa = Math.atan2(sun.x, sun.z), rnd = (a, b) => a + Math.random() * (b - a), rough = Array.from({ length: N }, () => rnd(0.82, 1.2)), high = Array.from({ length: N }, () => rnd(0.55, 1.3));
+    const put = (x, y, z, r, g, b, a) => { pos.push(x, y, z); col.push(r, g, b, a); return pos.length / 3 - 1; };
+    for (let j = 0; j < R.length; j++) for (let i = 0; i <= N; i++) {
+      const k = i % N, a = (k / N) * Math.PI * 2, way = Math.max(0, Math.cos(a - a0)), far = j > 4 ? 0.75 + 0.9 * way * way : 1, r = R[j] * (j > 1 ? rough[k] : 1) * far, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, lit = Math.cos(a - sa);
+      const sand = j < 3 ? 0.3 + 0.1 * j - 0.16 * lit : j < 5 ? 0.78 + (j === 3 ? -0.12 : 0.14) * lit : 0.42, soot = j < 3 ? 0.97 : j === 3 ? 0.9 : j === 4 ? 0.72 : j === 5 ? 0.2 + 0.38 * way : j === 6 ? 0.28 * way * rough[(k * 7) % N] : 0;
+      put(x, this.ground(x, z) + UP[j] * (j > 1 && j < 5 ? high[k] : 1), z, sand * 0.78, sand * 0.69, sand * 0.56, soot); if (j && i) { const q = pos.length / 3 - 1, w = N + 1; idx.push(q, q - 1, q - w, q - 1, q - w - 1, q - w); }
+    }
+    // curved pieces of the plaster shell, pale outside and burnt black inside
+    for (let n = 0; n < 17; n++) {
+      const inside = n < 6, a = inside ? n * 1.05 + rnd(-0.3, 0.3) : a0 + (Math.random() + Math.random() - 1) * 1.5, d = inside ? rnd(0.12, 0.5) : rnd(0.9, 3.6), x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, size = inside ? rnd(0.2, 0.34) : rnd(0.07, 0.17), y = this.ground(x, z) + (inside ? 0.04 : size * 0.2);
+      const turn = Quaternion.RotationYawPitchRoll(rnd(0, 6.3), inside ? rnd(-0.5, 0.5) : rnd(-1.5, 1.5), inside ? rnd(-0.5, 0.5) : rnd(-1.5, 1.5)).toRotationMatrix(new Matrix()), at = (u, v, w) => Vector3.TransformCoordinates(new Vector3(u * size, v * size, w * size), turn).addInPlaceFromFloats(x, y, z), first = pos.length / 3, tone = rnd(0.16, inside ? 0.3 : 0.5);
+      const edge = [[-0.8, 0, 0.1], [-0.55, 0.9, -0.1], [0.05, rnd(1, 1.5), -0.22], [0.5, 0.7, -0.1], [0.85, 0.05, 0.12]]; for (const back of [0, 1]) for (const [u, v, w] of edge) { const q = at(u, v, w - back * 0.2), t = back ? 0.09 : tone * (0.8 + 0.3 * v); put(q.x, q.y, q.z, t, t * 0.97, t * 0.92, 1); }
+      for (let i = 1; i < 4; i++) { idx.push(first, first + i, first + i + 1, first + 5, first + 5 + i + 1, first + 5 + i); } for (let i = 0; i < 4; i++) idx.push(first + i, first + i + 1, first + i + 5, first + i + 1, first + i + 6, first + i + 5);
+    }
+    if (!this.scorchMat) { const m = this.scorchMat = new StandardMaterial("scorch", this.scene); m.disableLighting = true; m.emissiveColor = new Color3(1, 1, 1); m.diffuseColor = m.specularColor = Color3.Black(); m.backFaceCulling = false; m.zOffset = -1; m.needDepthPrePass = true; }
+    const m = new Mesh("scorch", this.scene), v = new VertexData(); v.positions = pos; v.colors = col; v.indices = idx; v.applyToMesh(m); m.hasVertexAlpha = true; m.material = this.scorchMat; m.isPickable = false; (this.marks ||= []).push(m);
+  }
   hideCharge(c) {
-    if (c.rock) { // the shell bursts: a flat, burnt stub of it stays in the hole
-      const g = c.y - ROCK.size * 0.75, col = this.walls.getVerticesData("color"); for (let i = c.start * 4; i < (c.start + c.count) * 4; i += 4) { col[i] *= 0.16; col[i + 1] *= 0.14; col[i + 2] *= 0.12; } this.walls.updateVerticesData("color", col);
-      this.wallPose.pose(c.start, c.count, Matrix.Translation(-c.x, -g, -c.z).multiply(Matrix.Scaling(1.25, 0.24, 1.1)).multiply(Matrix.Translation(c.x, g, c.z))); this._reshade(0, this.wallPose.livePos, c.start, c.count); return;
+    if (c.rock) { // the shell bursts: what is left of it lies in the hole (scorch)
+      this.wallPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(0, this.wallPose.livePos, c.start, c.count); return;
     }
     this.stuffPose.pose(c.start, c.count, Matrix.Translation(0, -60, 0)); this._reshade(1, this.stuffPose.livePos, c.start, c.count); }
 

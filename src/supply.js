@@ -105,10 +105,23 @@ export class Supply {
   again(text = "תחמושת נוספת. נוע לסימון") {
     if (this.failed) return; this.follow = 0; this._call("drop", 80, text, 4);
   }
+  // A pile that waits beyond the ambush from the start (Gal 2027-01-01): it used to turn up when the fight was over, often behind the
+  // player. at: places to choose from, null: forget it. Nobody is told of it, and nothing is loaded, until reveal()
+  plan(at) { const s = this.site; if (s?.waiting) this._remove(); this.planned = at; }
+  _lay() { // once the last one is out of sight, and while the place itself still is
+    const o = this.site, p = this.game.state.pos, far = (q) => Math.hypot(q.x - p.x, q.z - p.z); if (this.failed || !this.files.drop || (o && !(o.taken && far(o) > 45 && !this._seen(o.x, o.z)))) return;
+    const h = (x, z) => this.terrain.heightAt(x, z), at = this.planned.find((q) => { for (let a = 0; a < 6.2; a += 0.785) if (extraHeight(q.x + Math.cos(a) * 8, q.z + Math.sin(a) * 8) > 0.05) return false; return Math.abs(h(q.x + 2, q.z) - h(q.x - 2, q.z)) < 0.6 && Math.abs(h(q.x, q.z + 2) - h(q.x, q.z - 2)) < 0.6; }) || this.planned[0];
+    if (far(at) < 190 && this._seen(at.x, at.z)) return; this.planned = null; this._send("drop", 0, at, null, true);
+  }
+  // the fight is over and the player is sent there. -> false: there is none, it has to be put down somewhere
+  reveal(text) {
+    if (this.planned) { const o = this.site; if (o?.taken && !this._seen(o.x, o.z)) this._remove(); this._lay(); this.planned = null; } const s = this.site; if (!s?.waiting) return false;
+    const p = this.game.state.pos; s.waiting = false; s.from = Math.hypot(s.x - p.x, s.z - p.z); this._tell(s); if (text) this.game.learn?.say(text, 5, 4); return true;
+  }
   // the next one, as soon as it can be put down without the player seeing it happen (update)
   _call(kind, dist, text, rank) { this.queued = { kind, dist, text, rank, t: 0 }; }
   // a practice scenario starts: nothing lying about from before
-  clear() { this._remove(); this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
+  clear() { this._remove(); this.planned = null; this.queued = this.next = null; this.follow = 0; this.pending = false; this.sent = 0; this.wasRobbed = false; this.quiet = 5; }
 
   // is this place inside the picture now?  (with room to spare, for the pile's size and its shadow)
   _seen(x, z) {
@@ -133,15 +146,18 @@ export class Supply {
     const a = open ? 0 : Math.PI; return { x: st.pos.x + Math.sin(yaw + a) * dist, z: st.pos.z + Math.cos(yaw + a) * dist };
   }
 
-  _send(kind, dist, at = this._spot(dist), patch = null) {
+  _send(kind, dist, at = this._spot(dist), patch = null, waiting = false) {
     const f = this.files[kind], T = this.terrain;
     this._remove();
     const y = T.heightAt(at.x, at.z), pitch = -Math.atan2(T.heightAt(at.x, at.z + 1) - T.heightAt(at.x, at.z - 1), 2), roll = Math.atan2(T.heightAt(at.x + 1, at.z) - T.heightAt(at.x - 1, at.z), 2);
     const mesh = f.mesh; mesh.setEnabled(true);
     mesh.rotation.set(pitch, Math.random() * 6.28, roll); mesh.position.set(at.x, y, at.z);
-    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: patch || new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false };
-    s.marker = this.game.markers?.add("", at.x, at.z, 18, "ammo");
-    this._shade(s);
+    const s = this.site = { kind, x: at.x, z: at.z, y, mesh, posed: f.posed, shade: f.shade, out: f.out, patch: patch || new Patch(T, at.x, at.z, 14), groups: f.groups, taken: false, gone: new Set(), step: -1, t: 0, got: 0, r: kind === "drop" ? 1.3 : 1.7, near: false, waiting, from: 0 };
+    this._shade(s); if (!waiting) this._tell(s);
+  }
+  // it is the player's goal from now on
+  _tell(s) {
+    const at = s; s.marker = this.game.markers?.add("", s.x, s.z, 18, "ammo");
     const R = this.game.route; s.first = this.pending && !this.wasRobbed; s.safe = this.pending && !!this.wasRobbed; if (this.pending || R && R.off(this.game.state.pos.x, this.game.state.pos.z) < 0) R?.to(at.x, at.z); for (const f of this.onSent) f(s);
   }
 
@@ -232,14 +248,16 @@ export class Supply {
     }
     if (this.next && this.files.drop) { const n = this.next; if (++n.t === 2 || (n.t > 2 && !n.open && this._seen(n.at.x, n.at.z))) { n.at = this._spot(FIRST_AT, n.open); n.t = 2; } else if (n.t === 3) n.patch = new Patch(this.terrain, n.at.x, n.at.z, 14); else if (n.t === 4) { this.next = null; this._send("drop", FIRST_AT, n.at, n.patch); } }
     if (this.failed) { this._free(); return; }
+    if (this.planned) this._lay();
     if (this.follow > 0 && (this.follow -= dt) <= 0) this.again();
     const s = this.site;
     if (s) {
       const d = Math.hypot(s.x - pos.x, s.z - pos.z);
+      if (s.waiting) { s.posed.commit(); this._shadeStep(s); return; }
       if (!s.taken) { if (d < REACH + (s.near ? 3 : 0)) { s.near = true; this._load(s, dt); } else if (s.near) { s.near = false; this._glow(null); } }
       s.posed.commit(); this._shadeStep(s);
-      if (this.pending && d > LEFT_BEHIND && !this.game.wilds?.on) this._free(); // (in the story it stays the goal, and whoever drives off meets the spiders)
-      if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > 420)) this._remove(); // out of sight in the dust
+      if (this.pending && d > Math.max(LEFT_BEHIND, s.from + 60) && !this.game.wilds?.on) this._free(); // (in the story it stays the goal, and whoever drives off meets the spiders)
+      if ((s.taken && d > LATER_AT && !this.follow) || (!this.pending && d > Math.max(420, s.from + 60))) this._remove(); // out of sight in the dust
       if (!s.taken) return;
     }
     if (this.queued || this.pending || this.game.ambush?.busy || this.game.hull?.lost || !this.sent || (this.quiet -= dt) > 0) return;

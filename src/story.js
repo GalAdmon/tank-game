@@ -6,13 +6,16 @@
 // remembers how far the player has come, and counts what the player chooses. The count is never shown.
 import { Comms } from "./comms.js";
 import { above } from "./pointer.js";
+import { ScanLesson } from "./scanlesson.js";
 import { FULL } from "./weapons.js";
 
 const KEY = "tankStory";
 export const TITLES = [null, "אימון", "הדרך לחי״ר", "תחמושת"], LAST = TITLES.length - 1; // the stages there are so far
 const WARN = 8, NEAR = 70;        // קרני speaks up this many s before the side charge, at the speed the tank has now, and never closer than this (m). Her line takes 4 s: whoever drives on flat out hears all of it and can still stop (Gal 1.1.2027). Not sooner: he has to see what she means
-const ROAD = 265;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
-const CALM = 4;                   // s between that and her first warning, at least
+const ROAD = 120;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
+const HUSH = 9;                   // s קודקוד speaks of the ammunition and who is after it: the pickup is not announced before that
+const SAFE = 14;                  // m: a side charge that goes off further away than this was shot by the player
+const CALM = 2;                   // s between that and her first warning, at least
 const BLACK = 0.7, OPEN = 1.4;    // s: the picture is dark, and comes back
 const LOW = 45, WELL = 65;        // strength of the tank: under the first קרני advises to take cover, and she may say it again once it has been over the second
 
@@ -26,12 +29,12 @@ const INSTEAD = { "אויב בגזרה. נוע לנקודה ב׳": "נוע לס�
 export class Story {
   // fresh: everything cleared away and the tank outside the range, ready to go (main.js)
   constructor(game, { fresh }) {
-    this.game = game; this.fresh = fresh; this.comms = game.comms = new Comms(game); this.stage = 0; this.on = false; this.times = []; this.cutting = null; this._zero();
+    this.game = game; this.fresh = fresh; this.comms = game.comms = new Comms(game); this.stage = 0; this.on = false; this.times = []; this.cutting = null; this.scan = new ScanLesson(game); this._zero();
     try { this.kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { this.kept = {}; } this.kept.choices ||= {};
     const el = this.black = document.createElement("div"); el.id = "storyBlack"; document.body.appendChild(el);
-    game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._suspect(null); });
+    game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._suspect(null); this.scan.stop(); });
   }
-  _zero() { this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
+  _zero() { this.scan.stop(); this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -91,7 +94,7 @@ export class Story {
     if (!this.on || this.stage !== 1) return false;
     const go = (then) => this._later(1.2, () => this.game.reward.give("thermal", () => this._later(1, then))); // first the prize for it (Gal 31.12.2026)
     if (this.saved > 1) { go(() => this.game.playStage(this.saved)); return true; } // only practising again: back to where the player had got to
-    go(() => { this.game.reward.ready("smoke"); this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(7); }); return true;
+    go(() => { this.game.reward.ready("smoke"); this._zero(); this._reach(2); this.comms.say("kod_go", { now: true }); this._road(4.5); }); return true;
   }
   fought() { // the ambush is over, one way or the other
     if (!this.on || this.stage !== 2) return false;
@@ -100,7 +103,7 @@ export class Story {
   supplied() { if (!this.on || this.stage !== 3) return false; this.full = true; return true; }
 
   // ---------- 3. the ammunition, and the pickup that wants it too
-  _ammo() { const S = this.game.supply; this.truck = "wait"; S.pending = true; S.wasRobbed = false; S.sent ||= 1; S._call("drop", 95, null, 4); this.comms.say("kod_ammo", { keep: true }); }
+  _ammo() { const S = this.game.supply; this.truck = "wait"; S.pending = true; S.wasRobbed = false; S.sent ||= 1; if (!S.reveal()) { if (this.cutting) S._send("drop", 120, S._spot(120, true)); else S._call("drop", 95, null, 4); } if (S.site) S.site.hush = HUSH; this.comms.say("kod_ammo", { keep: true }); }
   _watchTruck() {
     const T = this.game.thief, C = this.comms, say = (id) => C.say(id, { keep: true });
     if (this.truck === "wait" && T.alive && T.seen) { this.truck = "come"; say("kar_truck"); say("kar_unarmed"); }
@@ -118,7 +121,7 @@ export class Story {
     if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._suspect(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._suspect(null); return;
+      this.told = true; this._suspect(null); if (d > SAFE && A.phase === "set") this.scan.start(); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._suspect(null); return; } // driven past it
     if (this.warned || d > Math.max(NEAR, Math.abs(st.speed) * WARN) || A.phase !== "set" || (d > NEAR && !(this.clock - this.met > CALM))) return; this.warned = true;
@@ -137,6 +140,6 @@ export class Story {
     if (document.body.classList.contains("lobby")) return; this.clock += dt; this._cutting(dt); this.comms.update(this.game.realDt ?? dt);
     for (const t of this.times.slice()) if ((t.s -= dt) <= 0) { const i = this.times.indexOf(t); if (i >= 0) { this.times.splice(i, 1); t.f(); } }
     if (this.dark || this.game.hull.lost) return; if (this.stage > 1) this._watchFight(); if (!this.on) return;
-    if (this.stage === 2) this._watchRock(this.game.state); else if (this.stage === 3) this._watchTruck();
+    if (this.stage === 2) { this._watchRock(this.game.state); this.scan.update(dt); } else if (this.stage === 3) this._watchTruck();
   }
 }

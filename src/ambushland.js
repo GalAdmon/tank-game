@@ -7,7 +7,7 @@
 import { sunDirection } from "./lighting.js";
 
 export const BOX = { u: 98, v0: -112, v1: 178 };        // the site reaches this far
-export const ROAD = { v0: -270, v1: 215, half: 2.7 };          // the road goes on past it at both ends
+export const ROAD = { v0: -305, v1: 215, half: 2.7 };          // the road goes on past it at both ends
 export const roadU = (v) => 5 * Math.sin(v / 38);
 export const GATE = { u0: 14.5, u1: 25, v: 56 };        // the way left open: that is where they want the tank
 
