@@ -35,6 +35,7 @@ import { Route } from "./route.js";
 import { Wilds } from "./wilds.js";
 import { Bushes } from "./mounds.js";
 import { Mortar } from "./mortar.js";
+import { watchFingers } from "./fingers.js";
 import { Brood } from "./brood.js";
 import { Ram } from "./ram.js";
 import { Spin } from "./spin.js";
@@ -149,7 +150,7 @@ quality.onChange((q) => terrain.sharpness(q.sandSharp));
 const keys = new Set();
 addEventListener("keydown", (e) => { keys.add(e.code); if (e.code.startsWith("Arrow") || e.code === "Space") e.preventDefault(); });
 addEventListener("keyup", (e) => keys.delete(e.code));
-addEventListener("blur", () => keys.clear());
+addEventListener("blur", () => { keys.clear(); const m = window.__game?.mortar; if (m?.aiming) m.cancel(); }); // (the key that holds the mortar is let go too, without a word)
 const down = (...c) => c.some((k) => keys.has(k));
 
 // Where the player aims: heading and elevation in the world (0 = level, up = positive). The gun follows it one to one and
@@ -180,6 +181,7 @@ addEventListener("wheel", (e) => { view.dist = Scalar.Clamp(view.dist + e.deltaY
 
 // ---------- touch (phone): left thumb drives, right thumb looks ----------
 if (matchMedia("(pointer: coarse)").matches) document.body.classList.add("touch");
+watchFingers(); // before every other touch listener
 const touch = { throttle: 0, steer: 0, joyId: null, jx: 0, jy: 0, lookId: null, lx: 0, ly: 0 };
 const joyBase = document.getElementById("joy"), joyKnob = document.getElementById("joyKnob");
 const JOY_R = 55, JOY_DEAD = 0.15;
@@ -330,17 +332,19 @@ press(document.getElementById("btnSpin"), () => spin.start());
 { // mortar: hold, slide the finger anywhere to move the circle, let go to fire
   const el = document.getElementById("btnMortar"); let id = null, x = 0, y = 0, t0 = 0;
   el.addEventListener("pointerdown", (e) => {
-    e.preventDefault(); e.stopPropagation(); if (id !== null) return;
+    e.preventDefault(); e.stopPropagation(); mortar.cancel(); // a new press always starts afresh, whatever became of the one before
     id = e.pointerId; x = e.clientX; y = e.clientY; t0 = performance.now(); try { el.setPointerCapture(id); } catch { /* finger already gone */ } el.classList.add("on"); mortar.hold();
   });
-  el.addEventListener("pointermove", (e) => { if (e.pointerId !== id) return; mortar.drag(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; });
+  addEventListener("pointermove", (e) => { if (e.pointerId !== id) return; mortar.drag(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; });
   const end = (e) => {
     if (e.pointerId !== id) return; id = null; el.classList.remove("on");
     if (e.type === "pointercancel") mortar.cancel();
     else if (performance.now() - t0 < 180) { mortar.cancel(); learn.again("mortar"); } // a mere tap fires nothing: say how it works
     else mortar.release();
   };
-  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+  addEventListener("pointerup", end); addEventListener("pointercancel", end); // on the whole page: the release may land off the button
+  // the right thumb holds the mortar, so when it is on one of these it is no longer there
+  for (const o of [fireBtn, mgBtn, document.getElementById("btnSight")]) o.addEventListener("pointerdown", () => { if (id === null) return; id = null; el.classList.remove("on"); mortar.cancel(); }, true);
 }
 const aimMark = document.getElementById("aim"), gunStatus = document.getElementById("gunStatus");
 
@@ -673,7 +677,7 @@ const wipe = () => {
   cut.stop(); rpgLesson.stop(); asleep = false;
   G.story.clear();
   slew.stop(); sight.toggle(false); supply.clear(); thief.remove(); squad.clear(); ambush.clear(); hull.reset(); hitFrom.clear(); jam.clear(); miniMap.clear(); soldierDrill.stop();
-  weapons.rearm(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
+  weapons.rearm(); mortar.cancel(); mortar.reload = 0; mortar.bombs = START.mortar; brood.list.length = 0; brood.wait = null;
   for (const L of trophy.launchers) L.charges = 3;
   spider.setVisible(false); spider.mode = "wait"; spider.wait = 60; G.route.reset(); wilds.reset();
 };
