@@ -602,7 +602,7 @@ scene.onBeforeRenderObservable.add(() => {
   const want = weapons.predictImpact();
   tank.setAim(state.turretYaw, gunPose); refreshGun();
   foe.update(dt, hit, mortar.aiming || spin.active || lobby);
-  miniMap.update(dt, view.yaw, lobby || !intro.armed || sight.on); // not on the gunner's screen: only the sight and the fire buttons there (Gal 2026-12-27)
+  miniMap.update(dt, view.yaw, lobby || sight.on, !intro.armed); // not on the gunner's screen: only the sight and the fire buttons there (Gal 2026-12-27)
   mortar.update(dt, want, wantYaw, wantGun, toScreen);
   const w = weapons;
   hud.update({
@@ -678,7 +678,7 @@ G.train = () => {
     camp = G.camp = new Camp(scene, terrain, shadowGen); weapons.targets.push(camp);
   }
   newGame(); G.training = true; G.unlockAll = false; mortar.unlocked = false;
-  unmarkRange(); pointer.aim(null); intro.restart(); park([0, 0, 0]); story.begin(1);
+  unmarkRange(); pointer.aim(null); intro.restart(); miniMap.restart(); park([0, 0, 0]); story.begin(1);
 };
 // "המשך": carries on with a game already going, or from the stage the player has reached. Whoever only went back to the practice goes on from there too
 const stages = (n) => { if (n === 1) G.train(); else if (n > LAST) mission(); else story.begin(n); begun = true; };

@@ -20,6 +20,9 @@
 // While the mortar is aimed its circle is on the map too, the size of the tank there (Gal 2026-12-31): from behind cover or smoke
 // the arc over the sand is hard to judge, and the map shows the circle and the enemies who fired side by side. The mortar reaches
 // further than the map, so the map slides over as far as it takes to keep the circle on it.
+//
+// It comes up as the tank first drives off to leave its compound, like an old television finding a channel (Gal 2027-01-01): snow,
+// then the picture rolling past and torn sideways, then it locks. Clear well before the ramps, so the player sees the systems come up.
 import { ICONS } from "./icons.js";
 import { smokeBetween } from "./spider.js";
 import { extraHeight } from "./berms.js";
@@ -36,6 +39,7 @@ const JOIN = 9;         // px: the same kind closer together than this share one
 const KEEP = 5, FADE = 1.2; // s a mark stays after the last shot, and how much of that it spends fading
 const ON = 2.2, WIDE = 0.02; // the shot was meant for him: this close to the line of fire (m), and further off a little more (m for each m)
 const RING = 7, IN = 11, PAN = 0.12; // px, the mortar's circle; how near the edge it may come; s, how fast the map slides after it
+const SNOW = 1.3, ROLL = 3.6, TUNED = 4.8; // s from driving off: only snow until, the picture rolls by until, sharp from
 const GREEN = "#7dff9a", RED = "#f0200c", LINE = "#fffaf0", DARK = "#2a0a06"; // the red of the threat arrow
 
 const SIGNS = {
@@ -49,7 +53,7 @@ const PX = 1.5;         // points per metre of the picture of the ground
 
 export class MiniMap {
   constructor(game) {
-    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
+    this.game = game; this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.boot = null; /* s since it was switched on; null: not yet */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
     const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     this.ctx = c.getContext("2d"); this.ground = null;
     const b = this.button = document.createElement("button"); b.id = "btnMap"; b.setAttribute("aria-label", "מפה"); b.innerHTML = ICONS.map; document.body.appendChild(b);
@@ -59,6 +63,7 @@ export class MiniMap {
     addEventListener("resize", () => (this.size = 0));
   }
   clear() { this.known.clear(); }
+  restart() { this.boot = null; } // the tank is back in its compound, as at the start
   fold(on) { this.folded = on; this.due = 0; this._show(); this.game.sound?.menu?.(); }
   _show() { this.canvas.classList.toggle("on", this.shown && !this.folded); this.button.classList.toggle("on", this.shown && this.folded); }
   get box() { return this.shown ? (this.folded ? this.button : this.canvas) : null; } // what is on the screen now: markers keep off it
@@ -149,7 +154,7 @@ export class MiniMap {
   _draw(yaw) {
     if (!this.size && !this._fit()) return;
     const G = this.game, st = G.state, g = this.ctx, S = this.size, T = this.tall, k = S / 2 / REACH, px = st.pos.x, pz = st.pos.z;
-    const aim = G.mortar?.spot, f = 1 - Math.exp(-(this.t - (this.drawn ?? this.t)) / PAN); this.drawn = this.t;
+    const aim = G.mortar?.aiming ? G.mortar.spot : null, f = 1 - Math.exp(-(this.t - (this.drawn ?? this.t)) / PAN); this.drawn = this.t;
     let mx = S * (0.5 + BACK * this.bx), my = T * (0.5 + BACK * this.by); // mx, my: the tank's spot
     const over = (v, size) => Math.max(IN, Math.min(size - IN, v)) - v; // how far the circle is off the map
     this.sx += ((aim ? over(mx - (aim.at.x - px) * k, S) : 0) - this.sx) * f; this.sy += ((aim ? over(my - (aim.at.z - pz) * k, T) : 0) - this.sy) * f; mx += this.sx; my += this.sy;
@@ -176,19 +181,44 @@ export class MiniMap {
       if (o) { o.x += (x - o.x) / ++o.n; o.y += (y - o.y) / o.n; o.a = Math.max(o.a, a); } else list.push({ kind, x, y, out, a, n: 1 });
     });
     const w = this.icons.men.width / this.k; for (const o of list) { const z = o.out ? w * 0.72 : w; g.globalAlpha = o.a; g.drawImage(this.icons[o.kind], o.x - z / 2, o.y - z / 2, z, z); }
-    if (aim) { // the mortar's circle; once fired it closes in as the bomb comes down, like the one on the sand
-      const [x, y] = at(aim.at.x, aim.at.z), q = RING * aim.k; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
+    if (aim) { // the mortar's circle; only while it is aimed: left there until the bomb landed, it looked like a bug (Gal 2027-01-01)
+      const [x, y] = at(aim.at.x, aim.at.z), q = RING; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, q, 0, 7); g.moveTo(x + 0.9, y); g.arc(x, y, 0.9, 0, 7);
       for (const [c, w] of [["rgba(10,20,12,.6)", 2.8], [GREEN, 1.3]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
     }
   }
 
-  // yaw: where the camera looks. off: hidden now
-  update(dt, yaw, off) {
+  // an old television finding its channel, over the finished picture: the picture slides down past a dark bar (no vertical hold
+  // yet), its lines are pulled sideways (no horizontal hold yet), and snow lies over it, less and less
+  _tune() {
+    const t = this.boot, g = this.ctx, c = this.canvas, W = c.width, H = c.height, R = Math.random, c01 = (v) => Math.max(0, Math.min(1, v));
+    if (!this.snow) { // one sheet of snow, laid down somewhere else each time
+      const s = this.snow = Object.assign(document.createElement("canvas"), { width: 256, height: 256 }), q = s.getContext("2d"), I = q.createImageData(256, 256);
+      for (let i = 0; i < I.data.length; i += 4) { const v = R(); I.data[i] = I.data[i + 1] = I.data[i + 2] = 40 + 205 * v * v; I.data[i + 3] = 235; }
+      q.putImageData(I, 0, 0); this.copy = document.createElement("canvas");
+    }
+    const k = this.copy; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; } const q = k.getContext("2d"); q.clearRect(0, 0, W, H); q.drawImage(c, 0, 0);
+    const seen = c01((t - SNOW) / 0.9), left = c01((ROLL - t) / (ROLL - SNOW)), loose = c01((TUNED - t) / (TUNED - SNOW)) ** 1.5; // how much of the picture there is, how far it still has to roll, how loose its lines are
+    const roll = H * ((2.6 * left * left) % 1), bar = H * 0.07, step = Math.max(2, Math.round(H / 64)), wave = R() * 6.3;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); g.globalAlpha = seen;
+    for (let y = 0; y < H; y += step) {
+      const from = (y - roll + H) % H, h = Math.min(step, H - y, H - from), pull = W * loose * (0.16 * Math.sin(y / H * 5 + t * 3) + 0.05 * Math.sin(y / H * 31 + wave) + (R() < 0.12 ? 0.3 * (R() - 0.5) : 0));
+      if (h >= 1) g.drawImage(k, 0, from, W, h, pull, y, W, h);
+    }
+    if (left > 0) { g.fillStyle = "rgba(12,12,12,.7)"; g.fillRect(0, roll - bar / 2, W, bar); }
+    // snow: all of it at first, then thinning out, with a last gust as the picture locks
+    g.globalAlpha = c01(0.8 - 0.62 * seen * (1 - 0.4 * loose) - 0.35 * c01((t - ROLL) / (TUNED - ROLL)) + (Math.abs(t - ROLL) < 0.12 ? 0.25 : 0)); const z = this.k * 1.1, n = 256 * z;
+    g.imageSmoothingEnabled = false; for (let y = -R() * n; y < H; y += n) for (let x = -R() * n; x < W; x += n) g.drawImage(this.snow, x, y, n, n); g.imageSmoothingEnabled = true; g.globalAlpha = 1;
+  }
+
+  // yaw: where the camera looks. off: hidden now. early: the tank is still in its compound, where the map comes up only once it drives
+  update(dt, yaw, off, early) {
     this.t += dt; this._refresh();
+    if (this.boot === null && !off) { if (!early) this.boot = TUNED; else if (Math.abs(this.game.state.speed) > 0.4) this.boot = 0; } // (straight into the field, or from a saved stage: it has been on for long)
+    if (this.boot === null) off = true; else if (!off && this.boot < TUNED) this.boot += dt;
     const h = this.game.state.heading, f = this.bx === undefined ? 1 : 1 - Math.exp(-dt / GLIDE), sx = Math.sin(h), sy = Math.cos(h); this.bx = (this.bx ?? 0) + (sx - (this.bx ?? 0)) * f; this.by = (this.by ?? 0) + (sy - (this.by ?? 0)) * f;
     this._shot(); if (off === this.shown) { this.shown = !off; this._show(); }
     if ((this.due -= dt) > 0 && !this.game.mortar?.aiming) return; // (every frame while the mortar is aimed: the circle must keep up with the finger)
-    this.due = Math.max(0, this.due + 1 / RATE);
-    this._look(); if (!off && !this.folded) this._draw(yaw);
+    this.due = Math.min(1 / RATE, Math.max(0, this.due + 1 / RATE)); // (never more than one turn ahead: drawing every frame used to pile up, and the map then froze for as long as the mortar had been aimed)
+    this._look(); if (!off && !this.folded) { this._draw(yaw); if (this.boot < TUNED && this.size) this._tune(); }
   }
 }

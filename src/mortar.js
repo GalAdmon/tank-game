@@ -59,7 +59,7 @@ export class Mortar {
     this.queue = { at: this.target.clone() }; // goes off as soon as the tube is up and loaded
     return true;
   }
-  // where the circle is now, and how much of its size is left as the bomb comes down (also drawn on the map, src/minimap.js)
+  // where the circle is now, and how much of its size is left as the bomb comes down (while aiming, the map shows it too: src/minimap.js)
   get spot() {
     if (this.aiming) return this.start ? null : { at: this.target, k: 1 }; if (this.queue) return { at: this.queue.at, k: 1 };
     const s = this.shots[this.shots.length - 1]; return s ? { at: s.at, k: Math.max(0.15, 1 - s.t / s.T) } : null;
