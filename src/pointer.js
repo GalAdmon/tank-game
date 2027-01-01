@@ -8,8 +8,8 @@ export class Pointer {
   constructor(camera, toScreen) {
     this.camera = camera; this.toScreen = toScreen; this.at = null; this.t = 0; this.lift = 0;
     const el = this.el = document.createElement("div"); el.id = "pointer";
-    // green only, no dark outline (Gal 2026-12-26)
-    el.innerHTML = `<svg viewBox="0 0 40 48"><path d="M13 3H27V25H37L20 45L3 25H13Z"/></svg>`;
+    // a solid triangle pointing down, no outline (Gal 2027-01-01; green only, never dark, since 2026-12-26)
+    el.innerHTML = `<svg viewBox="0 0 30 24"><path d="M1 1H29L15 23Z"/></svg>`;
     document.body.appendChild(el);
   }
   // at: a function giving the point (Vector3) the tip should touch, or null to put the arrow away

@@ -28,6 +28,28 @@ export function smokeSize(c) {
   return { r: (c.k || 1) * (a < CLOSED ? R * a / CLOSED : R * (1 - step(HOLD + 3, GONE - 2, a))), x: c.p.x + WIND.x * c.moved, z: c.p.z + WIND.z * c.moved };
 }
 
+// A gust right after a shell on the range (Gal 2027-01-01): testers took long to find the next target behind the dust of their own
+// shot. It rises a moment after the hit and carries the dust off sideways, thinning it out; only the range asks for it.
+const WAIT = 0.9, UP = 0.7, CLEAR = 3.2, SPEED = 15; // s after the shot that it rises, s to its height, s when all is clear; m/s
+export const squall = { t: Infinity, v: 0, moved: 0 };
+export function blow() { squall.t = 0; }
+export function ageGust(dt) {
+  if (squall.t > CLEAR + 1) { squall.v = 0; return; }
+  squall.t += dt; squall.v = SPEED * step(WAIT, WAIT + UP, squall.t) * (1 - step(CLEAR - 0.4, CLEAR + 1, squall.t)); squall.moved += squall.v * dt;
+}
+// one kind of dust in that gust: each puff goes in its own time, so it tears open instead of fading all at once
+export function gusty(ps) {
+  const update = ps.updateFunction; let last = squall.moved;
+  ps.updateFunction = (list) => {
+    update(list); const k = squall.moved - last; last = squall.moved; if (!(squall.t > WAIT && squall.t <= CLEAR + 1)) return;
+    if (ps.emitRate > 0 && ps.targetStopDuration > 3) ps.stop(); // a column still rising would hide it all again
+    for (const q of list) {
+      const own = (q.id * 0.618) % 1, far = k * (0.7 + 0.6 * own), p = q.position; p.x += WIND.x * far; p.z += WIND.z * far; p.y += far * 0.08;
+      const left = 1 - step(WAIT + 0.3 + own * 0.8, CLEAR - 0.8 + own * 0.8, squall.t); q.color.a *= left; if (left <= 0) q.age = q.lifeTime;
+    }
+  };
+}
+
 // the puffs of a cloud: carried off by the wind, the side it blows from first, each in its own time, so gaps open instead of
 // the whole cloud fading at once. A puff that is gone is taken away, so nothing unseen is drawn.
 export function blowAway(ps, c) {

@@ -5,12 +5,13 @@
 // (all a good fifth closer since 2026-12-25: Gal found them far off and hard to see)
 // A green arrow (pointer.js) leads to the first ramp, and once the tank is up on a ramp, to the one target to shoot at.
 // The player meets one weapon at a time (Gal 2026-12-25): one short line, the arrow on its target, a green glow
-// round its button and the other buttons a little dimmer. Nothing is blocked, and one hit is enough to go on to the next
+// round its button. First the target is found; then only that button works, until it has been used (Gal 2027-01-01). One hit is enough to go on to the next
 // weapon; the rest of the targets are there for whoever likes to shoot. Nothing hunts the tank until this is over (_over).
 // Everything here is removed for good once that is done and the tank has driven far enough that the dust hides it.
-import { cue } from "./cue.js";
+import { blow } from "./smokewind.js";
+import { cue, lock } from "./cue.js";
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "./babylon.js";
-import { rampHeight, RAMP_BOUNDS, RAMPS, RAMP, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
+import { rampHeight, RAMP_BOUNDS, RAMPS, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
 import { drape } from "./magnan.js";
 import { sunDirection } from "./lighting.js";
 import { Breakables } from "./breakable.js";
@@ -44,7 +45,11 @@ const SHELL = {
   aim: { btn: null, text: "כוון למרכז הנגמ״ש" },
   fire: { btn: "btnFire", text: "על המטרה. אש!", keys: "על המטרה. לחץ: אש!" },
 };
-const DARK = 12; // s the dark round a lesson lasts at most: whoever is still looking for the target gets the light back
+const FIND = { btnMg: "כוון למכונית", btnMortar: "כוון לעמדה" }; // the later weapons: first the target (Gal 2027-01-01)
+const FACING = 0.2;  // rad off the dugout at which the mortar's target counts as found
+const START = 9;     // m up the ramps from which a lesson may start, on any of them or between them
+const NOSE_UP = 0.04; // rad the hull may still lean back there: more, and the gun can't come down to the targets
+const SPOT = 15;     // m up the first ramp where the arrow stands: whoever stops with only the nose under it is far enough
 const TIPS = {
   mgArmor: "מקלע לא חודר. החלף לתותח",
   ricochet: "ריקושט. כוון למרכז הדופן",
@@ -189,17 +194,25 @@ export class FiringRange {
   _watch(w) {
     if (!w) return;
     if (this.lastShot === undefined) this.lastShot = w.lastShot || null;
+    if (w.lastShot !== this.seenShot) { this.seenShot = w.lastShot; if (w.lastShot && this.stage?.btn === "btnFire") blow(); } // a gust takes the dust off, so the next target can be found
     if (w.lastShot && w.lastShot !== this.lastShot && this.t - (this.shotT ??= this.t) > 1) this.fired.add("btnFire"); // the shell has landed by now
     if (w.mgHeat > 0) this.fired.add("btnMg");
   }
-  end() { if (this.done) return; this.done = true; this._cue(null); this.stage = null; this._point(null); this.game.rangeDone?.(); }
+  end() { if (this.done) return; this.done = true; this._cue(null); lock(null); this.stage = null; this._point(null); this.game.rangeDone?.(); }
   _point(at) { this.game.pointer?.aim(at); }
   // the point just over a target (it may have been knocked about)
   _tip(t) { return t.men ? above(t.x, t.y + 3.4, t.z) : () => { const p = t.pos.clone(); p.y += t.h.y + 0.9; return p; }; }
-  _up(tank) { return (rampHeight(tank.x, tank.z) > 0.8 && tank.z > FIRST_RAMP.z + RAMP.park - 2) || (tank.z > RAMP_BOUNDS.z1 && inside(AREA, tank)); } // up on the level part of a ramp, where the gun reaches the targets, or already past them
+  // Far enough up to shoot: anywhere along the row of ramps, or already past it, once the gun can come down to the targets (Gal
+  // 2027-01-01: it used to take one exact spot). On the way up the hull leans back, and from there the gun can't reach them
+  _up(tank) {
+    if (!inside(AREA, tank)) return false;
+    if (tank.z > RAMP_BOUNDS.z1) return true;
+    const s = this.game.state, turn = -s.heading; // the targets lie toward +Z
+    return tank.x > RAMP_BOUNDS.x0 && tank.x < RAMP_BOUNDS.x1 && tank.z > FIRST_RAMP.z + START && s.pitch * Math.cos(turn) - s.roll * Math.sin(turn) > -NOSE_UP;
+  }
   _guide(dt, tank) {
     const G = this.game;
-    if (!this.hulks.length || !G.armed()) return; // still in the compound: that is the opening's business (intro.js)
+    if (!this.hulks.length || !G.armed()) { lock(null); return; } // still in the compound: that is the opening's business (intro.js)
     this._watch(G.weapons);
     const over = this._over(tank);
     if (over) { this.end(); return; } // main.js sends an ammunition drop
@@ -207,10 +220,13 @@ export class FiringRange {
     if (!here) { // not up on a ramp yet: the arrow stands over the first one
       if (this.here || !this.led) {
         this.here = false; this._cue(null);
-        this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + RAMP.park) + 1.6, FIRST_RAMP.z + RAMP.park));
+        this._point(above(FIRST_RAMP.x, this.terrain.heightAt(FIRST_RAMP.x, FIRST_RAMP.z + SPOT) + 1.6, FIRST_RAMP.z + SPOT));
         if (!this.led) { this.led = true; G.story?.ramp(); }
       }
-      return;
+      // stopped on the way up, with the gun still pointing at the sky: say so
+      this.shortT = rampHeight(tank.x, tank.z) > 0.3 && Math.abs(G.state.speed) < 0.5 ? (this.shortT || 0) + dt : 0;
+      if (this.shortT > 1.2) { this.shortT = -8; G.learn?.say("התקדם מעט", 3, 2); }
+      lock(null); return;
     }
     // a target brought down with another weapon is fine, but its own weapon still gets its turn
     const st = STAGES.find((s) => !this._out(s) && (!this._down(s) || !this.fired.has(s.btn))) || STAGES[STAGES.length - 1];
@@ -223,22 +239,22 @@ export class FiringRange {
     if (this.stage !== st || !this.here) {
       const all = this._of(st), still = all.filter((t) => !t.hit), next = (still.length ? still : all).sort((a, b) => Math.abs(a.x - tank.x) - Math.abs(b.x - tank.x))[0];
       this._point(this._tip(next));
-      this._cue(st.btn); this.step = null;
+      this._cue(null); this.step = null; this.used = false;
       if (st.btn === "btnMortar") this.game.sight?.toggle(false); // its button is not in the gunner's view
       this.sayT = this.stage && this.stage !== st ? 0.05 : 0.6; this.again = 25; // the line and the glow come together
       this.stage = st; this.next = next; this.here = true;
     }
-    if (st.btn === "btnFire") this._shell();
-    this._light(dt);
+    if (st.btn === "btnFire") this._shell(); else this._find(st, tank);
+    this._lock(st);
     if (this.sayT > 0 && (this.sayT -= dt) <= 0) G.learn?.say(this._line(st), 6, 2);
-    if ((this.again -= dt) <= 0) { this.again = 30; this.darkT = DARK; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
+    if ((this.again -= dt) <= 0) { this.again = 30; G.learn?.say(this._line(st), 5, 1); } // stuck for a while: once more
   }
   // what the aiming help (focus.js) may close in on: targets still standing, and one just hit, watched for a moment
   watched() { return this._all().filter((t) => !t.hit || t === this.next || this.t - (t.hitT ??= this.t) < 3.2); }
   // Which step of the first shell it is. Skipping ahead is fine: a shot that hits ends the lesson from any step, and whoever
   // has been in the gunner's view once is not sent back into it
   _shell() {
-    const G = this.game, s = G.sight; if (s.want) this.sighted = true;
+    const G = this.game, s = G.sight; if (s.want || G.hull?.sightGone) this.sighted = true;
     const on = G.foe?.target === this && (!s.want || s.k > 0.95); // the outline is up, and the camera has arrived
     if (this._down(this.stage)) { this._cue(null); this._point(null); this.sayT = 0; return; } // it is hit: the next weapon comes in a moment
     const step = !this.sighted ? "sight" : on ? "fire" : "aim";
@@ -248,22 +264,29 @@ export class FiringRange {
     this._point(step === "fire" ? null : this._tip(this.next)); // the red outline marks it now
     if (!back && !(step === "fire" && this.t < (this.fireT || 0))) { this.sayT = 0.05; this.again = 14; if (step === "fire") this.fireT = this.t + 8; } // slipping on and off the target does not repeat the lines
   }
+  // the machine gun and the mortar: no button marked until the player has the target in front of him
+  _find(st, tank) {
+    const G = this.game, t = this.next; if (this.step === "use") return;
+    const off = Math.atan2(t.x - tank.x, t.z - tank.z) - G.view.yaw;
+    const found = st.btn === "btnMg" ? G.foe?.target === this || G.weapons.mgHeat > 0 : G.mortar.aiming || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < FACING;
+    if (!found) { this.step = "find"; return; }
+    if (this.step === "find") { G.learn?.hush(FIND[st.btn]); this.sayT = 0.05; this.again = 25; }
+    this.step = "use"; this._cue(st.btn);
+  }
   // the vehicle being taught gets the red outline an enemy gets while the gun is on it
   marks(h) { return !this.done && !h.hit && !!this.stage && h.kind === this.stage.kind; }
-  _line(st) { const l = (st.btn === "btnFire" && SHELL[this.step]) || st; return document.body.classList.contains("touch") ? l.text : l.keys || l.text; }
-  // the weapon being taught: its button (on a computer, its row in the list of keys) glows, the others dim a little
+  _line(st) { if (this.step === "find") return FIND[st.btn]; const l = (st.btn === "btnFire" && SHELL[this.step]) || st; return document.body.classList.contains("touch") ? l.text : l.keys || l.text; }
+  // the weapon being taught: its button (on a computer, its row in the list of keys) glows and hops, the others are off (_lock)
   _cue(id, now = false) {
     if (this.cued === id) return; this.cued = id; cue(id, now);
-    if (!id) this.game.spotlight?.show(null);
-    else if (id !== this.lit) { this.lit = id; this.used = false; this.darkT = DARK; this.shot0 = this.game.weapons?.lastShot; } // a new one: dark again
+    if (id && id !== this.lit) { this.lit = id; this.used = false; this.shot0 = this.game.weapons?.lastShot; }
   }
-  // everything dark but the button being taught and its target, until the player puts a hand to it (Gal 2027-01-01, like the drive ring in intro.js)
-  _light(dt) {
-    const G = this.game, id = this.cued, t = this.next; if (!id || !t) return;
-    const w = G.weapons, m = G.mortar;
-    if (id === "btnFire" ? w.charge || w.lastShot !== this.shot0 : id === "btnMg" ? w.mgHeat > 0 : id === "btnMortar" ? m.aiming || m.queue || m.shots.length : G.sight.want) this.used = true;
-    this.darkT -= dt;
-    G.spotlight?.show(this.used || this.darkT <= 0 ? null : t.men ? above(t.x, t.y + 1.2, t.z) : () => t.pos, t.men ? 4 : t.R);
+  // One button at a time (Gal 2027-01-01): only the one being taught works, until it has been used. In between, its weapon and the
+  // way in and out of the gunner's view
+  _lock(st) {
+    const G = this.game, id = this.cued, w = G.weapons, m = G.mortar;
+    if (id && (id === "btnFire" ? w.charge || w.lastShot !== this.shot0 : id === "btnMg" ? w.mgHeat > 0 : id === "btnMortar" ? m.aiming || m.queue || m.shots.length : G.sight.want)) this.used = true;
+    lock(id && !this.used ? [id] : st.btn === "btnMortar" ? [st.btn] : [st.btn, "btnSight"]);
   }
 
   update(dt, tankPos) {
@@ -286,7 +309,7 @@ export class FiringRange {
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null);
+    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null);
     this._point(null);
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
