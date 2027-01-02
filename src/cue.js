@@ -17,8 +17,9 @@ export function lock(allow) {
   if (String(allow) === String(only)) return; only = allow;
   for (const el of document.querySelectorAll("#btns button, #btnSight, #hud [data-btn]")) el.classList.toggle("off", !!only && !only.includes(el.dataset.btn || el.id));
 }
-export function cue(id, now = false) {
-  for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id);
+// light: only a suggestion, the others stay as bright as ever
+export function cue(id, now = false, light = false) {
+  for (const box of ["btns", "hud"]) document.getElementById(box)?.classList.toggle("teach", !!id && !light);
   for (const el of document.querySelectorAll("#btns button, #btnSight, #btnThermal, #hud [data-btn]")) {
     const on = !!id && (el.dataset.btn || el.id) === id;
     el.classList.toggle("cue", on); el.classList.toggle("now", on && now);
