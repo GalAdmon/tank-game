@@ -1,8 +1,16 @@
 // Loads the Merkava model and wires up its moving parts:
 // 20 spinning wheels, two scrolling tracks, a turning turret and a gun that tilts.
 // Coordinates are the model's own (scene is right-handed): front = +Z, left = +X, up = +Y.
-import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer } from "@babylonjs/core";
-import "@babylonjs/loaders/glTF";
+import { SceneLoader, TransformNode, Vector3, Quaternion, Axis, VertexBuffer, DracoDecoder, Mesh } from "./babylon.js";
+
+// unpack the compressed model with our own copy of the decoder (no internet needed)
+const base = new URL("draco/", document.baseURI).href;
+// some hosted pages don't allow WebAssembly; then use the plain-JavaScript decoder instead
+let wasmOk = false;
+try { new WebAssembly.Module(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0])); wasmOk = true; } catch {}
+DracoDecoder.DefaultConfiguration = wasmOk
+  ? { wasmUrl: base + "draco_wasm_wrapper_gltf.js", wasmBinaryUrl: base + "draco_decoder_gltf.wasm", fallbackUrl: base + "draco_decoder_gltf.js" }
+  : { fallbackUrl: base + "draco_decoder_gltf.js" };
 
 const TURRET_MIN_Y = 1.7;                        // parts that start above this height ride on the turret
 const TURRET_PIVOT = new Vector3(0, 1.75, -0.9);  // centre of the turret ring
@@ -10,6 +18,25 @@ const GUN_PIVOT = new Vector3(0, 2.3, 1.0);       // where the gun tilts
 const GUN_PARTS = ["barrel", "barrel_2", "barrel_tip", "Object_4", "Object_5", "Object_11"];
 const SPLIT_PARTS = ["Object_20"];               // mixed hull+turret pieces, split by height
 const TRACK_UV_PER_M = 1.55;
+
+// Phones get a lighter copy of the same tank: what it leaves out is smaller than one point of their screen (model-tools/tank-lite.mjs)
+export const LITE = matchMedia("(pointer: coarse)").matches;
+const MODEL = LITE ? "tank-lite.glb" : "tank-web.glb";
+
+// index.html has already asked for it, before this script arrived: here it is only read, reporting progress
+async function fetchModel(onProgress) {
+  for (let left = 4; ; left--) {
+    try {
+      const r = await (left === 4 && window.tankFile || fetch(MODEL)); if (!r.ok) throw new Error(r.status);
+      const total = +r.headers.get("content-length") || (LITE ? 2.1e6 : 4.5e6), reader = r.body.getReader(), parts = [];
+      for (let got = 0; ;) {
+        const { done, value } = await reader.read(); if (done) break;
+        parts.push(value); got += value.length; onProgress?.(Math.min(1, got / total));
+      }
+      return new Uint8Array(await new Blob(parts).arrayBuffer());
+    } catch (e) { if (!left) throw e; await new Promise((k) => setTimeout(k, (5 - left) * 1500)); } // the connection dropped: again
+  }
+}
 
 export class Tank {
   static async load(scene, onProgress) {
@@ -20,9 +47,7 @@ export class Tank {
 
   async _load(scene, onProgress) {
     this.root = new TransformNode("tank", scene);
-    const res = await SceneLoader.ImportMeshAsync("", "/", "tank-web.glb", scene, (e) => {
-      if (e.lengthComputable && onProgress) onProgress(e.loaded / e.total);
-    });
+    const res = await SceneLoader.ImportMeshAsync("", "", await fetchModel(onProgress), scene, null, ".glb");
     const modelRoot = res.meshes[0];
     modelRoot.parent = this.root;
     modelRoot.position.y = 0.03; // track bottoms sit on the ground
@@ -57,10 +82,10 @@ export class Tank {
       const texProps = ["albedoTexture", "bumpTexture", "metallicTexture", "ambientTexture", "emissiveTexture", "diffuseTexture", "reflectivityTexture"];
       const texs = [];
       for (const p of texProps) {
-        if (mat[p]) { mat[p] = mat[p].clone(); texs.push(mat[p]); }
+        if (mat[p]) { mat[p] = mat[p].clone(); mat[p].vOffset = 1e-4; texs.push(mat[p]); } // not quite 0: the engine draws a picture that moves in another way, and changing over at the first metre froze the game for a moment
       }
       mesh.material = mat;
-      this.tracks.push({ left: side === "track_left", texs, offset: 0 });
+      this.tracks.push({ left: side === "track_left", texs, offset: 1e-4 });
     }
 
     // ----- turret and gun -----
@@ -90,6 +115,28 @@ export class Tank {
     this.turretYaw = 0;  // relative to hull
     this.gunPitch = 0;   // up = positive
     this.barrelTip = byName("barrel_tip");
+  }
+
+  // Parts that never move against each other and share a paint become one: every separate part costs the processor time
+  // in every frame, twice (picture and shadow). Call it once whoever looks for a part by its name has done so.
+  join() {
+    const moving = new Set(this.wheels.flatMap((w) => [w.node, ...w.node.getDescendants()])), groups = new Map();
+    for (const m of this.root.getChildMeshes(false)) {
+      if (!/^Object_|^barrel$/.test(m.name) || moving.has(m) || !m.isEnabled() || !m.isVisible || !m.getTotalVertices() || m.isAnInstance || m.hasThinInstances) continue;
+      let pivot = m.parent; while (pivot && pivot !== this.gun && pivot !== this.turret && pivot !== this.root && !/^trophy/.test(pivot.name)) pivot = pivot.parent;
+      const key = `${pivot.uniqueId}|${m.material.uniqueId}|${m.getVerticesDataKinds().sort()}`;
+      if (!groups.has(key)) groups.set(key, { pivot, list: [] });
+      groups.get(key).list.push(m);
+    }
+    const gone = new Map();
+    for (const { pivot, list } of groups.values()) {
+      if (list.length < 2) continue;
+      list.forEach((m) => m.computeWorldMatrix(true));
+      const { material, receiveShadows } = list[0], one = Mesh.MergeMeshes(list, false, true);
+      one.name = "tank_joined"; one.material = material; one.receiveShadows = receiveShadows; one.isPickable = false; one.setParent(pivot);
+      list.forEach((m) => { gone.set(m, one); m.dispose(); });
+    }
+    this.allMeshes = this.root.getChildMeshes(false); this.meshes = null;
   }
 
   // distance each track moved this frame (metres, forward positive)

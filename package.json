@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "perf": "node perf/perf-test.mjs",
+    "test:touch": "node perf/touch-test.mjs",
+    "test:governor": "node perf/governor-test.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^9.40.0",
