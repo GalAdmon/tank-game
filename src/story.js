@@ -11,12 +11,11 @@ import { FULL } from "./weapons.js";
 
 const KEY = "tankStory";
 export const TITLES = [null, "אימון", "הדרך לחי״ר", "תחמושת"], LAST = TITLES.length - 1; // the stages there are so far
-const WARN = 8, NEAR = 110;        // קרני speaks up this many s before the side charge, at the speed the tank has now, and never closer than this (m): as the tank comes out of the slalom (slalom.js), still slow. Her line takes 4 s: whoever drives on flat out hears all of it and can still stop (Gal 1.1.2027). Not sooner: he has to see what she means
+const NEAR = 105;                 // m before the side charge קרני speaks of it: just as the tank comes into the slalom (slalom.js), which slows it down, so that the player can look for it with the sights before getting there (Gal 2.1.2027)
 const AMBUSH = { x: -475, z: 51, yaw: -Math.PI / 2 }; // further along the track that passes beside the firing ramps (Gal 2.1.2027), not behind the targets. Any nearer and קרני is still speaking of the charge when a tank straight off the ramps reaches it
 const ROAD = 120;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
 const HUSH = 9;                   // s קודקוד speaks of the ammunition and who is after it: the pickup is not announced before that
 const SAFE = 14;                  // m: a side charge that goes off further away than this was shot by the player
-const CALM = 2;                   // s between that and her first warning, at least
 const BLACK = 0.7, OPEN = 1.4;    // s: the picture is dark, and comes back
 const LOW = 45, WELL = 65;        // strength of the tank: under the first קרני advises to take cover, and she may say it again once it has been over the second
 
@@ -35,7 +34,7 @@ export class Story {
     const el = this.black = document.createElement("div"); el.id = "storyBlack"; document.body.appendChild(el);
     game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._suspect(null); this.scan.stop(); });
   }
-  _zero() { this.scan.stop(); this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
+  _zero() { this.scan.stop(); this.hold = false; this.rock = null; this.warned = this.told = false; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -61,7 +60,7 @@ export class Story {
     this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n; this.game.kit.from(n);
     if (n === 1 && film) { this.hold = true; this.game.opening(BLACK, () => { this.hold = false; }); }
     else if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
-    if (n === 2) this._road(BLACK + 2.5); if (n === 3) this.cutting.after = () => this._ammo();
+    if (n === 2) this._road(BLACK + 1); if (n === 3) this.cutting.after = () => this._ammo();
   }
   _cutting(dt) {
     const c = this.cutting; if (!c) return; c.t += dt;
@@ -73,7 +72,7 @@ export class Story {
     const G = this.game, W = G.weapons; G.training = false;
     G.supply.sent ||= 1; // the desert beside the road has its spiders (wilds.js)
     W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0, ROAD, AMBUSH);
-    this._later(hello, () => this.comms.say("kar_hello", { keep: true, then: () => { this.met = this.clock; } }));
+    this._later(hello, () => this.comms.say("kar_hello", { keep: true }));
   }
   _later(s, f) { this.times.push({ s, f }); }
   _point(at) { if (at || this.pointing) this.game.pointer?.aim(at, true); this.pointing = !!at; document.body.classList.toggle("suspect", this.pointing); } // (meanwhile the goal's own marker is away: two green signs on top of each other say nothing)
@@ -122,18 +121,18 @@ export class Story {
     if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._suspect(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._suspect(null); if (d > SAFE && A.phase === "set") this.scan.start(); return;
+      this.told = true; this._suspect(null); C.drop("kar_object"); if (d > SAFE && A.phase === "set") this.scan.start(); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._suspect(null); return; } // driven past it
-    if (this.warned || d > Math.max(NEAR, Math.abs(st.speed) * WARN) || A.phase !== "set" || (d > NEAR && !(this.clock - this.met > CALM))) return; this.warned = true;
-    this._suspect(r); C.say("kar_object", { keep: true });
+    if (this.warned || d > NEAR || A.phase !== "set") return; this.warned = true;
+    this._suspect(r); this.scan.look(r); C.say("kar_object", { keep: true });
   }
   _suspect(r) { this._point(r && above(r.x, r.y + 1.1, r.z)); this.game.miniMap.suspect = r; }
   // ---------- any fight, from the first ambush on: what קרני sees on her map and on the tank
   _watchFight() {
     const G = this.game, C = this.comms, H = G.hull; if (G.rpgLesson?.on) return; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
     if (G.trophy.lock && this.stage === 2 && G.ambush.fighting && !this.spoken.has("kar_trophy")) this._once("kar_trophy", { now: true });
-    if (!this.marked && !C.busy && G.miniMap.box && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
+    if (!this.marked && !C.busy && (G.miniMap.box || G.miniMap.found.size) && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
     if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered && !(G.spider?.visible && G.spider.aggro) && !G.brood?.alive.length) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need. No wall keeps spiders out
   }
 
