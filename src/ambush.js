@@ -51,6 +51,7 @@ const SHOT = [5, 7.5];                 // s between the sniper's shots
 const REACHED = -75;                 // along the road: before this the tank is out of their reach
 const LEFT = 2;                       // launchers there are at least when the fight begins, however many men were hit from afar before it (Gal 2027-01-01)
 const PILE = [[9, 232], [-10, 236], [14, 246], [-16, 226], [20, 256]]; // the ammunition a little further on, beside the road: there from the start, so that the game only ever leads forward (Gal 2027-01-01)
+const NEAREST = 290;                 // m before the middle: closer than this the place would come up before the player's eyes
 const LEAVE = 190;                   // m from the middle: the tank has got away
 const LAME = 2;                      // s of driving freely again before they take the tank for a sound one
 const HALT = 4;                      // s the tank stands still near them before they take their chance
@@ -107,7 +108,7 @@ export class Ambush {
   get fighting() { return this.phase === "fight" || this.phase === "leave"; }
   up(f) { return this.men.filter((m) => !m.u.down && !m.gone && (!f || f(m))); }
   // the next ambush, after `wait` seconds
-  next(wait = 3, further = 0) { this.due = wait; this.tries = 0; this.further = further; } // further: m added to the way there, for the story
+  next(wait = 3, further = 0, at = null) { this.due = wait; this.tries = 0; this.further = further; this.at = at; } // for the story: at { x, z, yaw }, its own fixed place. further: m added to the way there, if the tank has already driven too near to that
   clear(keep = false) { this.game.supply?.plan(null); for (const s of this.burns || []) s.stop(); this.burns = null; for (const m of this.men) { this.game.trophy.unlock(m); this.game.soldiers.remove(m.u); } this.men.length = this.bombs.length = this.later.length = 0; this.evac.clear(); this.phase = "off"; this.due = null; this._mark(null); this.bombMesh.setEnabled(false); this.tube.setEnabled(false); if (!keep) this.site.remove(); }
   _mark(p) { const M = this.game.markers; if (this.mark) { M?.remove(this.mark); this.mark = null; } if (p) this.mark = M?.add("ב", p.x, p.z, 30); }
   say(text, secs = 3, level = 2) { if (level < 3 && this.clock - (this.said ?? -9) < 4) return; this.said = this.clock; this.game.learn?.say(text, secs, level); }
@@ -115,6 +116,7 @@ export class Ambush {
   // ---------- choosing the ground, and taking up places
   _begin() {
     const st = this.game.state, dir = this.game.route.back() ?? this.game.view.yaw; /* strayed from the story's way: back towards it, never further out */ if (!this.site.files || !this.game.soldiers.lods) return false;
+    { const q = this.at; if (q && (st.pos.x - q.x) * Math.sin(q.yaw) + (st.pos.z - q.z) * Math.cos(q.yaw) < -NEAREST) return this.begin(q.x, q.z, q.yaw, 1); }
     for (const near of AHEAD) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, 3.1]) {
       const d = near + (this.further || 0), yaw = dir + a, x = st.pos.x + Math.sin(yaw) * d, z = st.pos.z + Math.cos(yaw) * d, s = Math.sin(yaw), c = Math.cos(yaw);
       let ok = true; for (let v = -200; v <= 180 && ok; v += 38) for (const u of v < -112 ? [0] : [-98, 0, 98]) { const px = x + c * u + s * v, pz = z - s * u + c * v; if (px > -205 && px < 55 && pz > -75 && pz < (this.further ? 180 : 265)) { ok = false; break; } } // clear of the compound and the range

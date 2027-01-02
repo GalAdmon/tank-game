@@ -12,6 +12,7 @@ import { FULL } from "./weapons.js";
 const KEY = "tankStory";
 export const TITLES = [null, "אימון", "הדרך לחי״ר", "תחמושת"], LAST = TITLES.length - 1; // the stages there are so far
 const WARN = 8, NEAR = 70;        // קרני speaks up this many s before the side charge, at the speed the tank has now, and never closer than this (m). Her line takes 4 s: whoever drives on flat out hears all of it and can still stop (Gal 1.1.2027). Not sooner: he has to see what she means
+const AMBUSH = { x: -475, z: 51, yaw: -Math.PI / 2 }; // further along the track that passes beside the firing ramps (Gal 2.1.2027), not behind the targets. Any nearer and קרני is still speaking of the charge when a tank straight off the ramps reaches it
 const ROAD = 120;                 // m more than usual to the first ambush: קרני introduces herself on the way, and the player has time to take it in
 const HUSH = 9;                   // s קודקוד speaks of the ammunition and who is after it: the pickup is not announced before that
 const SAFE = 14;                  // m: a side charge that goes off further away than this was shot by the player
@@ -71,7 +72,7 @@ export class Story {
   _road(hello) {
     const G = this.game, W = G.weapons; G.training = false;
     G.supply.sent ||= 1; // the desert beside the road has its spiders (wilds.js)
-    W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0, ROAD);
+    W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0, ROAD, AMBUSH);
     this._later(hello, () => this.comms.say("kar_hello", { keep: true, then: () => { this.met = this.clock; } }));
   }
   _later(s, f) { this.times.push({ s, f }); }
