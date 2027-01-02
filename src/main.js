@@ -166,7 +166,7 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
-const turnAim = (yaw, up) => { if (G.cut?.on || G.reward?.on || G.rpgLesson?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
+const turnAim = (yaw, up) => { if ((G.cut?.on && !G.cut.leaving) || G.reward?.on || G.rpgLesson?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); G.intro?.swept(yaw, up); }; // the hand aims, unless the gun is turning to a shooter by itself
 const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
