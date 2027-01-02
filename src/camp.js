@@ -9,6 +9,7 @@ import { YARD, HALF_BASE, extraHeight } from "./berms.js";
 import { Magnan } from "./magnan.js";
 import { buildTower, TOWER_BREAK, TOWER_FOOT, TOWER_TOP, TOWER_H } from "./tower.js";
 import { Breakables } from "./breakable.js";
+import { TapeLine } from "./tape.js";
 
 const HIDE_AT = 300; // m from the tank: past this the haze has hidden them completely
 
@@ -16,7 +17,7 @@ export class Camp {
   constructor(scene, terrain, shadowGen) {
     this.scene = scene; this.terrain = terrain;
     // tent, flags and tower can be wrecked by the tank or a shell (Gal 2026-12-22); shadows are re-cast as they fall
-    this.breakables = new Breakables(() => this._shadows(), terrain);
+    this.breakables = new Breakables((it) => { if (it.name !== "picket") this._shadows(); }, terrain);
     this.root = new TransformNode("camp", scene);
     this.parts = [];
     this.t = 0;
@@ -102,6 +103,7 @@ export class Camp {
     for (const m of finals) { m.receiveShadows = true; this.parts.push(m); }
     this._shadows();
     this.magnan = new Magnan(scene, terrain); // the berms, old tracks out and the sand blowing off the tops
+    this.tape = new TapeLine(scene, terrain, this.breakables, this.root, shadeMat, this.sun); // pickets and marking tape along the arm outside the exit
     this.gone = false;
   }
 
@@ -260,7 +262,8 @@ export class Camp {
     if (tankPos.length() > HIDE_AT) { this.dispose(); return; } // swallowed by the dust: take them away for good
     this.magnan.update(dt);
     this.breakables.update(dt);
-    if (this.breakables.items.some((it) => it.state === "falling")) { // shadows follow a falling thing, a few times a second
+    this.tape.update(dt, window.__game.state);
+    if (this.breakables.items.some((it) => it.state === "falling" && it.name !== "picket")) { // shadows follow a falling thing, a few times a second
       this.shadeT = (this.shadeT || 0) + dt;
       if (this.shadeT > 0.2) { this.shadeT = 0; this._shadows(true); }
     }
