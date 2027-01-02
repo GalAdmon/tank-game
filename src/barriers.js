@@ -1,7 +1,7 @@
 // Concrete barriers (Gal 2027-01-02), for any place that needs them: give a list of spots, get a row that stops the tank.
 //
 //   const row = new Barriers(scene, terrain, game, [{ x, z, yaw }, ...]);   // yaw: 0 = it lies along X. One is 2.75 m long, 0.8 m high
-//                                       a fifth argument, "block": square blocks with a lifting loop, 1.25 m each way. "wall": tall walls, 1.83 m long and 3.66 m high
+//                                       a fifth argument, "block": square blocks with a lifting loop, 1.25 m each way. "wall": tall walls, 1.83 m long and 3.66 m high. "hedgehog": steel beams welded into a star, 1.35 m high
 //                                       a sixth, rails [{ x, z, yaw, half }]: what the tank feels instead, so it slides along a row that stands apart and is not caught on every piece
 //   row.ready      a promise: the model has arrived and the row is drawn (row.mesh)
 //   row.stop(st)   pushes the tank back out of them, as if it had driven into something that does not move
@@ -12,7 +12,7 @@ import { Mesh, VertexData, StandardMaterial, Color3, Vector3, Matrix } from "./b
 import { open } from "./vehicles.js";
 
 // m. half: half its length; foot, neck: half as thick at the foot and above; step: where it gets thin; high: the concrete itself, without the loop
-const KINDS = { barrier: { half: 1.375, foot: 0.3, neck: 0.12, step: 0.36, high: 0.82 }, block: { half: 0.625, foot: 0.625, neck: 0.625, step: 0.6, high: 1.25 }, wall: { half: 0.915, foot: 0.57, neck: 0.2, step: 0.75, high: 3.66, bow: 0.04 } };
+const KINDS = { barrier: { half: 1.375, foot: 0.3, neck: 0.12, step: 0.36, high: 0.82 }, block: { half: 0.625, foot: 0.625, neck: 0.625, step: 0.6, high: 1.25 }, hedgehog: { half: 0.8, foot: 0.8, neck: 0.3, step: 0.5, high: 1.2 }, wall: { half: 0.915, foot: 0.57, neck: 0.2, step: 0.75, high: 3.66, bow: 0.04 } };
 const TANK = { w: 1.9, l: 4 };       // m, half the hull (as in site.js)
 const SINK = 0.05;                   // m into the sand
 
