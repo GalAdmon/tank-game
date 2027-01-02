@@ -119,7 +119,7 @@ export const SOUNDS = [
 ];
 
 // methods of game.sound that are not sounds
-const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "lobbySong", "engineStart", "pickupDrive"]);
+const NOT_SOUNDS = new Set(["setMuted", "setVolume", "unlock", "catalog", "stopPreview", "previewLeft", "simulate", "startDemo", "lobbySong", "hush", "engineStart", "pickupDrive"]);
 
 // the list, plus whatever the game can play that nobody has described yet
 export function allSounds(sound) {

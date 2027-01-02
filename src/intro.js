@@ -1,6 +1,6 @@
 // The first minute (Gal 2026-12-25), one thing at a time, while the tank still stands in its compound:
 //  1. aim:  the picture dims a little and a hand slides right, then left, leaving a white streak that shows which way.
-//           Gone as soon as the player has moved the gun anywhere
+//           Gone once the player has swept the sight clearly to one side
 //  2. drive: the ramps are marked, then everything but the drive ring goes dark. Gone as soon as the tank moves
 //  3. go:   nothing on the screen but the mark. No weapon buttons at all until the tank is out of the compound (armed)
 // On a computer the same with a mouse in place of the hand, and the list of keys in place of the ring.
@@ -8,21 +8,23 @@
 import { inCompound } from "./berms.js";
 import { ICONS } from "./icons.js";
 
-const AIMED = 0.14;           // rad the player has to move the aim (about 8 deg): a nudge by mistake is not enough
+// The turret check is done after one clear sideways sweep (Gal 2027-01-02: a touch by mistake used to end it)
+const SWEEP = 0.48;           // rad to one side without stopping, about 80 px of a finger
+const LEVEL = 4.5;            // how much more sideways than up or down (in rad; a finger turns three times as fast as it tilts)
+const BREAK = 0.35;           // s without movement: a new sweep starts
 const REACH = 118;            // px the hand slides to each side
 const STREAK = 0.34;          // s of movement the streak keeps
 const RING = 15;              // px from the fingertip to the ring round it
 const LOOP = 4.3;             // s for one round of the hand
 const MARK_FIRST = 1.3;       // s the mark on the ramps is seen before the rest goes dark
 const ease = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // where the hand is, -1..1 (left..right): from the middle to the right, a rest, all the way to the left, a rest
-const slide = (t) => (t < 1.5 ? ease((t - 0.5) / 0.85) : 1 - 2 * ease((t - 1.65) / 1.35));
+const slide = (t) => (t < 1.5 ? ease((t - 0.3) / 0.95) : 1 - 2 * ease((t - 1.65) / 1.35));
 
 export class Intro {
   // onDrive: time to mark the ramps; onArmed: out of the compound, the weapons are the player's
   constructor(game, { onDrive, onArmed }) {
-    Object.assign(this, { game, onDrive, onArmed }); this.step = "aim"; this.t = 0; this.turned = 0; this.armed = false;
+    Object.assign(this, { game, onDrive, onArmed }); this.step = "aim"; this.t = 0; this.side = this.tilt = this.rest = 0; this.armed = false;
     document.body.classList.add("turnOnly");
     this.touch = document.body.classList.contains("touch");
     document.body.classList.add("unarmed");
@@ -50,31 +52,35 @@ export class Intro {
   _clear() { this._shade(""); document.body.classList.remove("showAim"); this.hand.classList.remove("on"); this._hush(); }
   // from the top, with the tank back in its place in the compound (the "אימון" button)
   restart() {
-    this._clear(); Object.assign(this, { step: "aim", t: 0, turned: 0, armed: false, last: null, shown: undefined, dark: false }); document.body.classList.add("turnOnly");
+    this._clear(); Object.assign(this, { step: "aim", t: 0, side: 0, tilt: 0, rest: 0, done: false, armed: false, shown: undefined, dark: false }); document.body.classList.add("turnOnly");
     document.body.classList.add("unarmed");
   }
   // a practice scenario, or everything unlocked: straight to the weapons
   skip() { this._clear(); this.step = "done"; document.body.classList.remove("turnOnly"); this._arm(); }
   _arm() { if (this.armed) return; this.armed = true; document.body.classList.remove("unarmed"); this.onArmed?.(); }
 
-  update(dt, st, view) {
+  update(dt, st) {
     if (this.armed) return;
-    if (document.body.classList.contains("lobby")) { this.last = null; return; }
+    if (document.body.classList.contains("lobby")) return;
     if (this.game.unlockAll || !inCompound(st.pos.x, st.pos.z, -4)) { this.skip(); return; }
-    if (this.game.story?.hold) return; // קודקוד is on the radio: first things first
+    if (this.game.story?.hold && !this.game.cut?.leaving) return; // the opening scene, until its bars begin to leave
     this.t += dt;
     const moving = Math.abs(st.speed) > 0.4 || Math.abs(st.turn) > 0.08;
-    // the hull carries the view round with it: only what the player's own hand adds counts as aiming
-    const yaw = view.yaw - st.heading;
-    if (this.last) this.turned += Math.abs(wrap(yaw - this.last.yaw)) + Math.abs(view.elev - this.last.elev) * 1.2;
-    this.last = { yaw, elev: view.elev };
+    if ((this.rest += dt) > BREAK) this.side = this.tilt = 0;
     if (this.step === "aim") this._aim(moving);
     else if (this.step === "drive") this._drive(moving);
   }
 
+  // what the player's own hand does to the aim (main.js)
+  swept(yaw, up) {
+    if (!this.aiming || !this.shown) return;
+    this.side += yaw; this.tilt += Math.abs(up); this.rest = 0;
+    if (Math.abs(this.side) > SWEEP && Math.abs(this.side) > this.tilt * LEVEL) this.done = true;
+  }
+
   _aim(moving) {
-    if (this.turned > AIMED) { this._clear(); this.step = "drive"; document.body.classList.remove("turnOnly"); this.t = 0; this.onDrive?.(); return; }
-    const on = !moving && this.t > 0.7; // already driving: nothing in the way until the tank stands again
+    if (this.done) { this._clear(); this.step = "drive"; document.body.classList.remove("turnOnly"); this.t = 0; this.onDrive?.(); return; }
+    const on = !moving; // already driving: nothing in the way until the tank stands again
     if (on !== this.shown) {
       this.shown = on;
       if (!on) { this._clear(); return; }
@@ -82,8 +88,8 @@ export class Intro {
       if (!this.touch) this._say("לחץ והזז עכבר"); // on a phone the hand says it all
     }
     if (!on) return;
-    const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.5, t - STREAK)) * REACH, len = Math.abs(x - from);
-    const seen = Math.min(1, t / 0.3) * (1 - ease((t - 3.55) / 0.4)), press = ease((t - 0.2) / 0.25) * (1 - ease((t - 3.2) / 0.3));
+    const t = (this.t - this.t0) % LOOP, x = slide(t) * REACH, from = slide(Math.max(0.3, t - STREAK)) * REACH, len = Math.abs(x - from);
+    const seen = Math.min(1, t / 0.15) * (1 - ease((t - 3.55) / 0.4)), press = ease((t - 0.05) / 0.25) * (1 - ease((t - 3.2) / 0.3));
     this.hand.style.setProperty("--seen", seen.toFixed(2));
     this.icon.style.transform = `translate(${x.toFixed(1)}px, 0) scale(${(1.12 - 0.12 * press).toFixed(3)})`;
     // at rest both arrows show; on the move the one behind gives way to the streak

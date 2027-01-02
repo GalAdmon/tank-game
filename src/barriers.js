@@ -28,8 +28,9 @@ export class Barriers {
   constructor(scene, terrain, game, spots) {
     Object.assign(this, { scene, terrain, game });
     this.list = spots.map(({ x, z, yaw = 0 }) => { // it leans with the ground along its length
-      const c = Math.cos(yaw), s = Math.sin(yaw), h = (k) => terrain.heightAt(x + c * k, z - s * k), lean = Math.max(-0.12, Math.min(0.12, Math.atan2(h(HALF * 0.8) - h(-HALF * 0.8), HALF * 1.6)));
-      const M = Matrix.RotationYawPitchRoll(yaw, 0, lean).multiply(Matrix.Translation(x, h(0) - SINK, z)); return { x, z, c, s, M, back: Matrix.Invert(M) };
+      const c = Math.cos(yaw), s = Math.sin(yaw), h = (k, w = 0) => terrain.heightAt(x + c * k + s * w, z - s * k + c * w), lean = Math.max(-0.3, Math.min(0.3, Math.atan2(h(HALF * 0.8) - h(-HALF * 0.8), HALF * 1.6)));
+      let y = Infinity; for (const k of [-HALF, -HALF / 2, 0, HALF / 2, HALF]) for (const w of [-FOOT, 0, FOOT]) y = Math.min(y, h(k, w) - k * Math.tan(lean)); // down until no part of the foot hangs in the air
+      const M = Matrix.RotationYawPitchRoll(yaw, 0, lean).multiply(Matrix.Translation(x, y - SINK, z)); return { x, z, c, s, M, back: Matrix.Invert(M) };
     });
     const xs = this.list.map((o) => o.x), zs = this.list.map((o) => o.z); this.box = [Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2];
     game.weapons?.targets.push(this);
@@ -62,21 +63,29 @@ export class Barriers {
   onHit(p, big) { if (!big) { this.game.weapons.dustPuff(p, 0.35); this.game.sound?.impact?.(p, false); } } // (a shell bursts on it: weapons.js)
 
   // ---------- the tank: two rectangles on the ground, pushed apart the shortest way
-  stop(st) {
-    const B = this.box, r = 4.5; if (this.gone || st.pos.x < B[0] - r || st.pos.x > B[1] + r || st.pos.z < B[2] - r || st.pos.z > B[3] + r) return false;
-    const s = Math.sin(st.heading), c = Math.cos(st.heading); let hit = false;
-    for (let round = 0; round < 2; round++) for (const o of this.list) {
-      const dx = st.pos.x - o.x, dz = st.pos.z - o.z; if (dx * dx + dz * dz > 42) continue;
-      let least = Infinity, nx = 0, nz = 0; // the hull's length is (s, c) and its width (c, -s); the barrier's length is (o.c, -o.s) and its thickness (o.s, o.c)
-      for (const [ax, az] of [[s, c], [c, -s], [o.c, -o.s], [o.s, o.c]]) {
-        const d = dx * ax + dz * az, reach = TANK.l * Math.abs(s * ax + c * az) + TANK.w * Math.abs(c * ax - s * az) + HALF * Math.abs(o.c * ax - o.s * az) + FOOT * Math.abs(o.s * ax + o.c * az), deep = reach - Math.abs(d);
-        if (deep <= 0) { least = 0; break; } if (deep < least) { least = deep; const k = d < 0 ? -1 : 1; nx = ax * k; nz = az * k; }
-      }
-      if (!least) continue; st.pos.x += nx * least; st.pos.z += nz * least; hit = true;
-      const into = -(s * nx + c * nz) * st.speed; if (into <= 0) continue; // already on its way out
-      if (into > 2.5) { this.game.sound?.ram?.(Math.min(0.8, into * 0.07)); this.game.weapons.shake = Math.max(this.game.weapons.shake, Math.min(0.6, into * 0.05)); this.game.haptic?.(0.5); }
-      st.speed *= 1 - Math.min(1, into / Math.abs(st.speed)); // what is left is the part along it
+  _touch(st, o) { // how deep the hull is in this one, and which way is out. null: clear of it
+    const s = Math.sin(st.heading), c = Math.cos(st.heading), dx = st.pos.x - o.x, dz = st.pos.z - o.z; if (dx * dx + dz * dz > 42) return null;
+    let least = Infinity, nx = 0, nz = 0; // the hull's length is (s, c) and its width (c, -s); the barrier's length is (o.c, -o.s) and its thickness (o.s, o.c)
+    for (const [ax, az] of [[s, c], [c, -s], [o.c, -o.s], [o.s, o.c]]) {
+      const d = dx * ax + dz * az, reach = TANK.l * Math.abs(s * ax + c * az) + TANK.w * Math.abs(c * ax - s * az) + HALF * Math.abs(o.c * ax - o.s * az) + FOOT * Math.abs(o.s * ax + o.c * az), deep = reach - Math.abs(d);
+      if (deep <= 0) return null; if (deep < least) { least = deep; const k = d < 0 ? -1 : 1; nx = ax * k; nz = az * k; }
     }
+    return { least, nx, nz };
+  }
+  stop(st) {
+    const B = this.box, r = 4.5; if (this.gone || st.pos.x < B[0] - r || st.pos.x > B[1] + r || st.pos.z < B[2] - r || st.pos.z > B[3] + r) { this.free = null; return false; }
+    const s = Math.sin(st.heading), c = Math.cos(st.heading), from = st.speed; let hit = false;
+    for (let round = 0; round < 2; round++) for (const o of this.list) {
+      const t = this._touch(st, o); if (!t) continue; const { least, nx, nz } = t;
+      st.pos.x += nx * least; st.pos.z += nz * least; hit = true;
+      const into = -(s * nx + c * nz) * st.speed; if (into > 0) st.speed *= 1 - Math.min(1, into / Math.abs(st.speed)); // what is left is the part along it
+    }
+    // in a gap too narrow for it two barriers push it opposite ways, and it would work its way through: back to where it last stood clear of both
+    if (hit && this.list.some((o) => (this._touch(st, o)?.least || 0) > 0.01)) {
+      const f = this.free; if (f && Math.hypot(f.x - st.pos.x, f.z - st.pos.z) < 3) { st.pos.x = f.x; st.pos.z = f.z; if (this.game.view) this.game.view.yaw += f.heading - st.heading; st.heading = f.heading; st.turn = 0; st.speed = 0; }
+    } else this.free = { x: st.pos.x, z: st.pos.z, heading: st.heading };
+    const lost = Math.abs(from) - Math.abs(st.speed);
+    if (hit && lost > 2.5) { this.game.sound?.ram?.(Math.min(0.8, lost * 0.07)); this.game.weapons.shake = Math.max(this.game.weapons.shake, Math.min(0.6, lost * 0.05)); this.game.haptic?.(0.5); }
     return hit;
   }
 

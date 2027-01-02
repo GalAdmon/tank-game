@@ -312,7 +312,7 @@
     body.filming #trophyAlert { z-index: 8; bottom: calc(10vh + 14px) !important; margin-bottom: 0 !important; } body.filming #trophyAlert b { font-size: 16px; } body.filming #trophyAlert i { font-size: 24px; opacity: 1; order: -1; } body.filming #trophyAlert.armed { opacity: 0; } body.plainFilm { --subs: calc(90vh - 54px) !important; } /* what is said stands at the top there: the rocket and the button are below */ body.filming .objMark { visibility: hidden; }
     #filmDip { position: fixed; inset: 0; z-index: 30; background: #0b0906; opacity: 0; pointer-events: none; } #filmDip.on { opacity: 1; } #filmDip.open { transition: opacity .5s; }
     body.filming { --subs: calc(10vh + 12px); } body.filming #radioBar { top: calc(10vh + 12px); }
-    body.filming :is(#btns, #btnSight, #btnThermal, #aimRing, #gunMark, #hitMark, #dial, #tankBar, #menuBtn, #miniMap, #btnMap, #perfChip, #hud, #hint, #hintLine, #joy, #touchHelp, #gunStatus, #pointer, #introShade, #introHand) { visibility: hidden !important; }
+    body.filming :is(#btns, #btnSight, #btnThermal, #aimRing, #gunMark, #hitMark, #dial, #tankBar, #menuBtn, #miniMap, #btnMap, #perfChip, #hud, #hint, #hintLine, #joy, #touchHelp, #gunStatus, #pointer) { visibility: hidden !important; } body.filming:not(.filmOut) :is(#introShade, #introHand) { visibility: hidden !important; } body.filming.filmOut #hintLine { visibility: visible !important; }
     body.lobby #film, body.lobby #filmDip { display: none; }
     #hintLine { position: fixed; left: 50%; bottom: 96px; transform: translate(-50%, 6px); z-index: 4; pointer-events: none; opacity: 0; transition: opacity .3s, transform .3s;
       font: 600 20px "Handjet", system-ui, sans-serif; color: #fffaf0; background: rgba(30,26,20,.42); padding: 6px 16px; border-radius: 0; white-space: nowrap; }
@@ -345,6 +345,9 @@
     #reward p { position: absolute; left: 0; right: 0; top: min(58vh, calc(4vh + 464px)); margin: 0; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .25s; } #reward.named p { opacity: 1; transform: none; }
     #reward small, #reward b, #reward span { display: block; line-height: 1.05; } #reward small { font-size: 19px; font-weight: 600; color: #7dff9a; letter-spacing: .06em; } #reward b { font-size: min(44px, 11vh); font-weight: 700; } #reward span { font-size: 21px; font-weight: 500; margin-top: 3px; }
     body.rewarding #hintLine, body.rewarding #aimRing, body.rewarding #gunMark, body.rewarding #pointer { visibility: hidden; }
+    /* nothing works meanwhile, and looks it; only the place the new one goes to stays bright */
+    body.rewarding :is(#btns button, #btnSight, #btnThermal, #trophyAlert) { pointer-events: none; }
+    body.rewarding :is(#joy, #btns button:not(.fresh, .coming)) { opacity: .3 !important; transition: opacity .25s; }
     #rewardSlot { display: none; position: fixed; width: 58px; height: 58px; margin: -29px 0 0 -29px; box-sizing: border-box; border-radius: 50%; border: 1px solid #7dff9a; background: rgba(30,26,20,.3); color: #7dff9a; z-index: 3; pointer-events: none; align-items: center; justify-content: center; }
     #rewardSlot.on { display: flex; } #rewardSlot svg { width: 52%; height: 52%; }
     #rewardSlot.on, body.touch.started #btnSight.fresh, body.touch.started.sight #btnThermal.fresh, body.touch #btns button.fresh { animation: cueBtn .7s ease-in-out infinite alternate; border-color: #7dff9a; color: #7dff9a; }

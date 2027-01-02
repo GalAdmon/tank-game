@@ -166,7 +166,7 @@ const tiltAim = (d) => {
   view.held += view.elev - from; // the picture carries on from where it is
   view.elev = Scalar.Clamp(from + d, view.lo, view.hi);
 };
-const turnAim = (yaw, up) => { if (G.cut?.on || G.rpgLesson?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); }; // the hand aims, unless the gun is turning to a shooter by itself
+const turnAim = (yaw, up) => { if ((G.cut?.on && !G.cut.leaving) || G.reward?.on || G.rpgLesson?.on || G.slew?.steer(yaw, up)) return; view.yaw += yaw; tiltAim(up); G.intro?.swept(yaw, up); }; // the hand aims, unless the gun is turning to a shooter by itself
 const fineness = () => (G.focus?.steady(view.yaw) ?? 1) * (G.sight?.hand ?? 1);
 const hint = document.getElementById("hint");
 canvas.addEventListener("click", () => canvas.requestPointerLock?.());
@@ -464,7 +464,7 @@ function approach(v, target, rate) { return v < target ? Math.min(target, v + ra
 
 scene.onBeforeRenderObservable.add(() => {
   const real = G.realDt = window.__game?.fixedDt || Math.max(1e-3, Math.min(engine.getDeltaTime() / 1000, 1 / 20));
-  rpgLesson.update(real); const dt = real * pace.world;
+  rpgLesson.update(real); reward.update(real); const dt = real * pace.world;
 
   // throttle and steering
   const still = hull.lost || G.story?.dark || intro.aiming || rpgLesson.on; // (nor before the turret check is done: Gal 2027-01-01) nobody drives in the dark, while a stage is being set up
@@ -560,7 +560,7 @@ scene.onBeforeRenderObservable.add(() => {
   // the gunner's view: steps outside by itself for what cannot be seen from in there
   const lobby = document.body.classList.contains("lobby");
   if (lobby && sight.on) sight.toggle(false);
-  sight.update(dt, lobby || mortar.aiming || spin.active || spider.mode === "grab");
+  sight.update(reward.on ? real : dt, lobby || mortar.aiming || spin.active || spider.mode === "grab");
 
   // follow camera
   const target = new Vector3(state.pos.x, state.y + 2.6, state.pos.z);
@@ -614,7 +614,7 @@ scene.onBeforeRenderObservable.add(() => {
   spin.update(dt); ram.update(dt); brood?.update(dt); learn.update(dt);
   kit.update();
   spinLesson.update(dt);
-  G.story?.update(dt); reward.update(dt); intro.update(dt, state, view);
+  G.story?.update(dt); intro.update(dt, state, view);
   camp.update(dt, state.pos);
   range.update(dt, state.pos);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt * pace.foe); soldiers.update(dt * pace.foe); site.update(dt);
