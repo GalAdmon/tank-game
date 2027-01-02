@@ -31,7 +31,7 @@ export const LINES = {
   kar_hello: "קרני, מערכת הסיוע של הטנק. כל המערכות תקינות.", // like an operating system that has started, some time before there is anything to warn of
   kar_object: "יש חפץ חשוד ליד הדרך. סימנתי לך אותו במפה.",
   // 2. a fight, this one and all that come after
-  kar_scan: "זה היה מטען צד. אולי יש עוד משהו בהמשך. כדאי לסרוק את הדרך בטרמי.", // now it has blown up, and she knows what it was
+  kar_scan: "זה היה מטען צד. כדאי לסרוק בטרמי.", // now it has blown up, and she knows what it was
   kar_trophy: "מכוונים עלינו רקטה. תפעיל מעיל רוח.",
   // the first rocket, in slow motion (rpglesson.js). Gal's own words (1.1.2027), so they go before the rules above
   kar_rpg: "RPG!",
