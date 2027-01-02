@@ -494,7 +494,7 @@ scene.onBeforeRenderObservable.add(() => {
       state.pos.subtractInPlace(step);
       if (solid()) state.pos.addInPlace(step); else state.speed = 0;
     } // runs things down (Gal 2026-12-22)
-    range.barriers.stop(state); range.gate.stop(state); slalom.row.stop(state); // the concrete: between the ramps and the targets, and on the way to the ambush
+    range.barriers.stop(state); range.gate.stop(state); slalom.stop(state, dt); // the concrete: between the ramps and the targets, and on the way to the ambush
   }
 
   const slip = site.trap(state, dt, throttle, drive); if (slip) state.turn *= Math.exp(-dt * 12); // nose down in an anti-tank ditch: the tracks turn and it stays where it is
