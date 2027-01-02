@@ -26,7 +26,7 @@ export function calmParticles(scene) {
 // Before every draw the engine checks whether the material has changed and sends all of its numbers again. For whatever is
 // painted once and for all, that is skipped. When the graphics level changes, the shadows are drawn another way, so everything
 // is checked again for a moment.
-const FIXED = /^(sandMat|skyMat|tank|tankCut|tank_.*|chainSteel|ballSteel|flapMat|flapFront|numberMat|signSteel|chevronMat|chainMat|hookMat|whipMat|ropeMat|pennantMat|louvreSteel|tentCloth|tentInside|campMetal|campRope|flagMat|towerSteel|towerPanel|campShadow|bermsMat|rampsMat|rangeProps|rangeShadow|wreck-.*|dugoutMat|holes|scars|heapShadowMat|fireDrumMat|oldTreadMat|bushes)$/;
+const FIXED = /^(sandMat|skyMat|tank|tankCut|tank_.*|chainSteel|ballSteel|flapMat|flapFront|numberMat|signSteel|chevronMat|chainMat|hookMat|whipMat|ropeMat|pennantMat|louvreSteel|tentCloth|tentInside|campMetal|campRope|flagMat|towerSteel|towerPanel|campShadow|bermsMat|rampsMat|rangeProps|rangeShadow|wreck-.*|dugoutMat|holes|scars|heapShadowMat|fireDrumMat|oldTreadMat|barrierMat|bushes)$/;
 export function settleMaterials(scene, quality) {
   let wait = 0;
   const wake = () => { wait = 40; for (const m of scene.materials) if (m.isFrozen && FIXED.test(m.name)) m.unfreeze(); };

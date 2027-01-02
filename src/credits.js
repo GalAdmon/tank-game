@@ -70,6 +70,14 @@ export const CREDITS = [
     changes: "Compressed; wheels, tracks and turret split so they move; repainted Sinai grey with dust; added chains, mud flaps with markings, chevron, tow cables and tied antennas.",
   },
   {
+    what: "The concrete barriers at the firing range (Concrete Road Barrier, Dirty Concrete)",
+    by: "Poly Haven",
+    source: "https://polyhaven.com/a/concrete_road_barrier",
+    license: "CC0 1.0 (public domain)", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
+    why: "CC0 doesn't require credit, but we give it anyway (good practice).",
+    changes: "Simplified and made longer, its paint replaced by the concrete picture, with streaks and sand added.",
+  },
+  {
     what: "The ambush site: concrete barriers, boulders, stones, tyres, barrels and the wall texture (Concrete Road Barrier, Namaqualand Boulder 02, 03 and 05, Namaqualand Rocks 01, Old Tyre, Barrel 03, Plaster Stone Wall 01)",
     by: "Poly Haven",
     source: "https://polyhaven.com",

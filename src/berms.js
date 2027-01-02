@@ -136,5 +136,21 @@ export function dugoutHeight(x, z) {
   }
   return 0;
 }
+
+// ---------- the backstop (Gal 2027-01-02): a high bank of earth across the far end of the range, its ends bent a little toward the ramps,
+// that stops whatever flies past the targets. Higher than the line from the gun to the targets, low enough to leave the horizon
+// and the haze over it in the picture.
+export const STOP = [[-145, 173], [-134, 184], [-106, 190], [-78, 192], [-50, 190], [-24, 184], [-13, 173]], STOP_H = 6.8, STOP_HALF = 12; // crest line; m high; m from the crest to the foot
+export const STOP_BOUNDS = { x0: -158, x1: 0, z0: 160, z1: 205 };
+export function stopHeight(x, z) {
+  if (!rampsOn || x < STOP_BOUNDS.x0 || x > STOP_BOUNDS.x1 || z < STOP_BOUNDS.z0 || z > STOP_BOUNDS.z1) return 0;
+  let near = Infinity, u = 0, run = 0;
+  for (let i = 1; i < STOP.length; i++) {
+    const [ax, az] = STOP[i - 1], dx = STOP[i][0] - ax, dz = STOP[i][1] - az, L = Math.hypot(dx, dz), t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L))), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d < near) { near = d; u = run + t * L; } run += L;
+  }
+  const d = near / (STOP_HALF * (1 + 0.03 * lump(u + 23)));
+  return d >= 1 ? 0 : STOP_H * (0.72 + 0.28 * sstep(Math.min(u, run - u) / 22)) * (1 + 0.09 * lump(u * 1.3 + 70)) * pile(1 - d); // lower toward its ends
+}
 // everything added to the bare desert (the ground height uses this)
-export function extraHeight(x, z) { return Math.max(bermHeight(x, z), rampHeight(x, z), dugoutHeight(x, z)); }
+export function extraHeight(x, z) { return Math.max(bermHeight(x, z), rampHeight(x, z), dugoutHeight(x, z), stopHeight(x, z)); }
