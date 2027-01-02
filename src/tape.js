@@ -5,7 +5,7 @@
 import { MeshBuilder, Mesh, VertexData, VertexBuffer, StandardMaterial, DynamicTexture, Color3, Vector3, TransformNode } from "./babylon.js";
 import { ARM, extraHeight } from "./berms.js";
 
-const OFF = 3.75;            // m from the crest line toward the exit: low on the slope
+const OFF = 2.85;            // m from the crest line toward the exit: low on the slope
 const FROM = 15, STEP = 4.4; // m along the arm where the line begins; about how far apart the pickets are
 const TALL = 1.45;           // m of a picket above the sand
 const WIDE = 0.13;           // m, the tape (really 7 to 8 cm: a little more, so that it is still there on a phone)
