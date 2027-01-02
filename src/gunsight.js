@@ -24,6 +24,9 @@ const EYE = 1.2;             // m ahead of the turret's middle
 const BEND = 0.16;           // how strongly the picture is bent
 const COARSE = 1;            // and in thermal, where the world is only the grey ground behind the heat (which has a picture of its own)
 const FINE = 1.5;            // points drawn for each point of the page are enough in here: the screen's own grid and bend soften the picture anyway
+// Dry dust hardly bothers a heat sensor (FM 3-50, see thermal.js), so thermal leaves it out. It is also by far the heaviest thing to draw in here:
+// after the cannon, the cloud round the tank covers the whole enlarged picture dozens of times over, for seconds. Smoke and fire stay.
+const DUST = /^(blastDust|dustL|dustR|blast|windWisps|crestVeil)$/;
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 Effect.ShadersStore.gunScreenFragmentShader = `
@@ -149,12 +152,19 @@ export class GunSight {
     if (want !== this.want) { this.want = want; document.body.classList.toggle("sight", want); if (want && this.show) this.heatButton.classList.add("fresh"); } // show: it has just been given, and not yet tried
     this.heat.update(dt, this.thermal && this.level > 0);
     if (this.shown) this._fine();
+    this._dust(this.shown && this.thermal && this.level > 0.5);
     this._show(this.level > 0 || (this.warm = (this.warm || 0) + 1) < 8); this._hide(this.k >= GONE);
     const e = this.scene.getEngine(); this.aspect = e.getRenderWidth() / e.getRenderHeight(); this.bend = BEND * this.level;
   }
 
   // on a phone the world behind the screen is drawn a little coarser than outside; the screen itself stays as sharp as ever
   _fine() { const k = this.touch ? Math.min(1, (this.thermal ? COARSE : FINE) / Math.min(window.devicePixelRatio || 1, Q.renderScale)) : 1; if (this.pp._options !== k) this.pp._options = k; }
+
+  // every frame, as the cloud of a new shot is a new one; once more after the last, to bring the dust back
+  _dust(off) {
+    if (!off && !this.noDust) return;
+    this.noDust = off; for (const p of this.scene.particleSystems) if (DUST.test(p.name)) p.layerMask = off ? 0 : 0x0fffffff;
+  }
 
   _show(on) {
     if (on === this.shown) return;
