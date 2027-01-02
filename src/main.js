@@ -10,6 +10,7 @@ import { may } from "./cue.js";
 import { RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Slalom } from "./slalom.js";
+import { Funnel } from "./funnel.js";
 import { Markers } from "./markers.js";
 import { Tank } from "./tank.js";
 import { TrackDust, TrackMarks, PowderSpill, windWisps, makeBlobShadow, Exhaust } from "./effects.js";
@@ -372,6 +373,7 @@ const markRange = () => markers.add("א", (RAMPS[0].x + RAMPS[3].x) / 2, RAMPS[0
 let rangeMark = null; // set when the opening gets to driving (intro.js)
 let range = window.__game.range = new FiringRange(scene, terrain, window.__game);
 let slalom = window.__game.slalom = new Slalom(scene, terrain, window.__game); // on the way to the first ambush
+const funnel = window.__game.funnel = new Funnel(scene, terrain, window.__game); // and out on the sand on both sides of it
 weapons.targets.push(range, camp);
 weapons.targets.push(spider);
 // ---------- the tank's other abilities, and the enemies that call for them ----------
@@ -494,7 +496,7 @@ scene.onBeforeRenderObservable.add(() => {
       state.pos.subtractInPlace(step);
       if (solid()) state.pos.addInPlace(step); else state.speed = 0;
     } // runs things down (Gal 2026-12-22)
-    range.barriers.stop(state); range.gate.stop(state); slalom.stop(state, dt); // the concrete: between the ramps and the targets, and on the way to the ambush
+    range.barriers.stop(state); range.gate.stop(state); slalom.stop(state, dt); funnel.stop(state, dt); // the concrete: between the ramps and the targets, and on the way to the ambush
   }
 
   const slip = site.trap(state, dt, throttle, drive); if (slip) state.turn *= Math.exp(-dt * 12); // nose down in an anti-tank ditch: the tracks turn and it stays where it is
@@ -618,7 +620,7 @@ scene.onBeforeRenderObservable.add(() => {
   spinLesson.update(dt);
   G.story?.update(dt); intro.update(dt, state, view);
   camp.update(dt, state.pos);
-  range.update(dt, state.pos); slalom.update();
+  range.update(dt, state.pos); slalom.update(); funnel.update(state);
   supply.update(dt, state.pos); thief.update(dt, state.pos); soldierDrill.update(dt); ambush.update(dt * pace.foe); soldiers.update(dt * pace.foe); site.update(dt);
   markers.update(state.pos);
   pointer.update(dt);

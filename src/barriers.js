@@ -12,7 +12,7 @@ import { Mesh, VertexData, StandardMaterial, Color3, Vector3, Matrix } from "./b
 import { open } from "./vehicles.js";
 
 // m. half: half its length; foot, neck: half as thick at the foot and above; step: where it gets thin; high: the concrete itself, without the loop
-const KINDS = { barrier: { half: 1.375, foot: 0.3, neck: 0.12, step: 0.36, high: 0.82 }, block: { half: 0.625, foot: 0.625, neck: 0.625, step: 0.6, high: 1.25 }, wall: { half: 0.915, foot: 0.57, neck: 0.2, step: 0.75, high: 3.66, bow: 0.04 } };
+const KINDS = { barrier: { half: 1.375, foot: 0.3, neck: 0.12, step: 0.36, high: 0.82 }, block: { half: 0.625, foot: 0.625, neck: 0.625, step: 0.6, high: 1.25 }, hedgehog: { half: 0.8, foot: 0.8, neck: 0.3, step: 0.5, high: 1.2 }, wall: { half: 0.915, foot: 0.57, neck: 0.2, step: 0.75, high: 3.66, bow: 0.04 } };
 const TANK = { w: 1.9, l: 4 };       // m, half the hull (as in site.js)
 const SINK = 0.05;                   // m into the sand
 
