@@ -20,6 +20,7 @@ export class Cutscene {
     // no key reaches the game while it runs; three of them skip it
     addEventListener("keydown", (e) => { if (!this.on || document.body.classList.contains("lobby")) return; e.stopImmediatePropagation(); if (KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat && this.t > 0.5) this.skip(); } }, true);
   }
+  get leaving() { return this.on && this.t > this.film.end - BARS_OUT; } // the camera is nearly home: the player may already aim, and the first hint comes up
   // only the black bars, for a scene the player takes part in (rpglesson.js)
   bars(on) { this.el.className = on ? "on plain" : ""; document.body.classList.toggle("filming", on); document.body.classList.toggle("plainFilm", on); }
   // wait: s before it starts, while the screen is still dark. done: the player takes over
@@ -30,13 +31,13 @@ export class Cutscene {
   skip() { if (!this.on) return; this.dip.className = "on"; requestAnimationFrame(() => requestAnimationFrame(() => (this.dip.className = "open"))); this._end(); }
   stop() { this.left = []; this.done = null; this._end(); } // dropped: nothing more of it happens
   _end() {
-    if (!this.on) return; this.on = false; this.el.className = ""; document.body.classList.remove("filming");
+    if (!this.on) return; this.on = false; this.el.className = ""; document.body.classList.remove("filming", "filmOut");
     const left = this.left, done = this.done; this.left = []; for (const [, f] of left) f(); done?.();
   }
   update(dt) {
     if (!this.on) return; this.t += dt; this.shake *= Math.exp(-dt * 2.6);
     while (this.left.length && this.left[0][0] <= this.t) this.left.shift()[1]();
-    if (this.t > this.film.end - BARS_OUT) { this.el.className = "on leaving"; } if (this.t >= this.film.end) this._end();
+    if (this.leaving) { this.el.className = "on leaving"; document.body.classList.add("filmOut"); } if (this.t >= this.film.end) this._end();
   }
   // moves the camera, which already stands where the player's own would be and looks at `ahead`: the last key of every scene
   place(camera, ahead, st) {
