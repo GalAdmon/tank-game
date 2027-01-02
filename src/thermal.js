@@ -50,6 +50,11 @@ export class Thermal {
     rtt.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1); // without it men far away turn into blocks
     rtt.renderList = []; rtt.activeCamera = camera; rtt.clearColor = new Color4(0, 0, 0, 1); rtt.renderParticles = rtt.renderSprites = false;
     rtt.wrapU = rtt.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE;
+    // the engine draws everything in such a list, also what is behind the camera: from the ambush it drew all the wrecks of the range in every picture
+    const inView = []; rtt.getCustomRenderList = (pass, list, n) => {
+      inView.length = 0; for (let i = 0; i < n; i++) { const m = list[i]; if (m.alwaysSelectAsActiveMesh || m.hasThinInstances || m.skeleton || m.isInFrustum(scene.frustumPlanes)) inView.push(m); }
+      return inView;
+    };
     this.clouds = MeshBuilder.CreateSphere("heatSmoke", { diameter: 2, segments: 8 }, scene); // smoke hides the heat behind it, and whoever is inside
     this.clouds.isPickable = false; this.clouds.layerMask = 0; this.clouds.alwaysSelectAsActiveMesh = true;
     this.buf = new Float32Array(16 * CLOUDS); this.clouds.thinInstanceSetBuffer("matrix", this.buf, 16, false); this.clouds.thinInstanceCount = 0;
