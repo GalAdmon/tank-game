@@ -43,7 +43,7 @@ const THINGS = [
   ["barrel", 6.2, 50.4, 0, 1, 0.05], ["barrel", 8.4, 52.6, 1, 1, 0.05], ["barrel", -33.6, 9.2, 2, 1, 0.02], ["barrel", -43.4, 34.8, 0.6, 1, 0.04],
 ];
 const CAR = { u: -3.4, v: 46.5, yaw: 1.15 };
-export const ROCK = { v: [-130, -122], size: 0.36, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m. Well before the ambush (Gal 1.1.2027): the blast and the first rockets must never come together
+export const ROCK = { v: [-193, -122], size: 0.36, along: 3, side: 8 }; // the charge in a false rock at the very edge of the road, on the way in: a lone one, as big as a road wheel. It goes off by itself as the tank passes within `side` m. Well before the ambush (Gal 1.1.2027): the blast and the first rockets must never come together. The first one lies just past the way out of the tall walls (slalom.js; Gal 2.1.2027), so that it is in sight while the tank is slow in between them
 export const CHARGES = [{ u: 11, v: 46.5, reach: 9 }, { u: 26.8, v: 64, reach: 11 }]; // the first where the road is blocked and the tank has to turn, the second past the way round
 const RADIUS = { barrier: 0, boulder2: 1.05, boulder3: 1.25, boulder5: 0.55, tyre: 0.35, barrel: 0.33 }, TOP = { boulder2: 0.8, boulder3: 1.4, boulder5: 0.5, tyre: 0.2, barrel: 0.93 };
 

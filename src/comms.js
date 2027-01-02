@@ -37,6 +37,7 @@ export class Comms {
     if (this.now?.id === id || this.queue.some((q) => q.id === id)) return;
     const q = { id, age: 0, ...o }; if (o.now) { this.queue = this.queue.filter((x) => x.keep || x.then); this.queue.unshift(q); if (this.now) this._done(); this.gap = 0; } else this.queue.push(q);
   }
+  drop(id) { this.queue = this.queue.filter((q) => q.id !== id); if (this.now?.id === id) this._done(); } // no longer true
   get busy() { return !!this.now || this.queue.length > 0; }
   clear() { this.queue.length = 0; this.now = null; this.gap = 0; this._stop(); this._hide(); }
   _hide() { this.el.classList.remove("on"); document.body.classList.remove("saying"); }
