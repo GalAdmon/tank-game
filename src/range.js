@@ -50,6 +50,9 @@ function blocks() {
   for (let i = 1; i < 4; i++) put(RAMPS[0].x - i * 5.8, 0.4 * i * i, 0.13 * i); // bending off toward the targets
   return list;
 }
+// Two square blocks, one on each side of the track to the ambush (magnan.js draws it along z 51), where it leaves the ramps for open ground:
+// they mark the way out of the compound and the training area (Gal 2027-01-02). 9.75 m clear between them, and the tank is 3.8 m wide.
+const GATE = [{ x: -118, z: 45.5, yaw: 0.16 }, { x: -118.5, z: 56.5, yaw: -0.24 }];
 const FRESH = (x, z) => { const h = Math.min(1, stopHeight(x, z) / STOP_H); return 1 - 0.27 * Math.min(1, h * 5) * (1 - 0.3 * h); }; // dug earth is darker than sand the sun and wind have bleached: in the same tone it could not be told from the desert behind it
 const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
 const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
@@ -97,8 +100,8 @@ export class FiringRange {
     this.dug = new Dugouts(scene, terrain, game);
     this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => this.dug.posts.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a)).patch.at(x, z));
     this._holes(scene);
-    this.barriers = new Barriers(scene, terrain, game, blocks());
-    const laid = this.barriers.ready.then(() => { const m = this.barriers.mesh; if (!m || this.gone) return; const p = m.getVerticesData("position"); this.shade.add(m, () => p, (x, z) => terrain.heightAt(x, z)); });
+    this.barriers = new Barriers(scene, terrain, game, blocks()); this.gate = new Barriers(scene, terrain, game, GATE, "block");
+    const laid = Promise.all([this.barriers, this.gate].map((row) => row.ready.then(() => { const m = row.mesh; if (!m || this.gone) return; const p = m.getVerticesData("position"); this.shade.add(m, () => p, (x, z) => terrain.heightAt(x, z)); })));
     const vehicles = loadVehicles(scene, terrain, SPOTS).then((list) => {
       if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
       this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i], v); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
@@ -338,7 +341,7 @@ export class FiringRange {
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.barriers.dispose(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
+    this.gone = true; removeRamps(); this.barriers.dispose(); this.gate.dispose(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
     if (!this.done) this._point(null); // (once it is over the arrow belongs to others: the range vanishes in the haze behind the tank and took the arrow off the side charge with it)
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them

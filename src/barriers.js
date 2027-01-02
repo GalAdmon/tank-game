@@ -1,16 +1,17 @@
 // Concrete barriers (Gal 2027-01-02), for any place that needs them: give a list of spots, get a row that stops the tank.
 //
 //   const row = new Barriers(scene, terrain, game, [{ x, z, yaw }, ...]);   // yaw: 0 = it lies along X. One is 2.75 m long, 0.8 m high
+//                                       a fifth argument, "block": square blocks with a lifting loop, 1.25 m each way
 //   row.ready      a promise: the model has arrived and the row is drawn (row.mesh)
 //   row.stop(st)   pushes the tank back out of them, as if it had driven into something that does not move
 //   row.dispose()
 //
-// All of a row is one mesh. The model: a scan, see model-tools/barrier. Shells and bullets stop at it, and nothing breaks it.
+// All of a row is one mesh. The models: see model-tools/barrier. Shells and bullets stop at it, and nothing breaks it.
 import { Mesh, VertexData, StandardMaterial, Color3, Vector3, Matrix } from "./babylon.js";
 import { open } from "./vehicles.js";
 
-export const LONG = 2.75, HIGH = 0.82;
-const HALF = LONG / 2, FOOT = 0.3, NECK = 0.12, STEP = 0.36; // m: half its length; half as thick at the foot and above; where it gets thin
+// m. half: half its length; foot, neck: half as thick at the foot and above; step: where it gets thin; high: the concrete itself, without the loop
+const KINDS = { barrier: { half: 1.375, foot: 0.3, neck: 0.12, step: 0.36, high: 0.82 }, block: { half: 0.625, foot: 0.625, neck: 0.625, step: 0.6, high: 1.25 } };
 const TANK = { w: 1.9, l: 4 };       // m, half the hull (as in site.js)
 const SINK = 0.05;                   // m into the sand
 
@@ -25,8 +26,8 @@ function enter(a, d, hx, y0, y1, hz) {
 }
 
 export class Barriers {
-  constructor(scene, terrain, game, spots) {
-    Object.assign(this, { scene, terrain, game });
+  constructor(scene, terrain, game, spots, kind = "barrier") {
+    Object.assign(this, { scene, terrain, game, kind: KINDS[kind] }); const { half: HALF, foot: FOOT } = this.kind;
     this.list = spots.map(({ x, z, yaw = 0 }) => { // it leans with the ground along its length
       const c = Math.cos(yaw), s = Math.sin(yaw), h = (k, w = 0) => terrain.heightAt(x + c * k + s * w, z - s * k + c * w), lean = Math.max(-0.3, Math.min(0.3, Math.atan2(h(HALF * 0.8) - h(-HALF * 0.8), HALF * 1.6)));
       let y = Infinity; for (const k of [-HALF, -HALF / 2, 0, HALF / 2, HALF]) for (const w of [-FOOT, 0, FOOT]) y = Math.min(y, h(k, w) - k * Math.tan(lean)); // down until no part of the foot hangs in the air
@@ -34,7 +35,7 @@ export class Barriers {
     });
     const xs = this.list.map((o) => o.x), zs = this.list.map((o) => o.z); this.box = [Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2];
     game.weapons?.targets.push(this);
-    this.ready = open(scene, "barrier").then((f) => { if (this.gone) f.texture.dispose(); else this._build(f.parts[0], f.texture); }).catch((e) => console.error("the barriers did not load", e));
+    this.ready = open(scene, kind).then((f) => { if (this.gone) f.texture.dispose(); else this._build(f.parts[0], f.texture); }).catch((e) => console.error("the barriers did not load", e));
   }
   _build(p, texture) {
     const pos = [], nor = [], uv = [], col = [], idx = [], v = new Vector3();
@@ -54,7 +55,7 @@ export class Barriers {
   // ---------- rounds
   hitTest(a, b) {
     const B = this.box; if (Math.max(a.x, b.x) < B[0] || Math.min(a.x, b.x) > B[1] || Math.max(a.z, b.z) < B[2] || Math.min(a.z, b.z) > B[3]) return null;
-    let best = null; for (const o of this.list) {
+    const { half: HALF, foot: FOOT, neck: NECK, step: STEP, high: HIGH } = this.kind; let best = null; for (const o of this.list) {
       const p = Vector3.TransformCoordinates(a, o.back), d = Vector3.TransformCoordinates(b, o.back).subtractInPlace(p);
       for (const [y, hz] of [[STEP, FOOT], [HIGH, NECK]]) { const t = enter(p, d, HALF, 0, y, hz); if (t !== null && (best === null || t < best)) best = t; }
     }
@@ -65,7 +66,7 @@ export class Barriers {
   // ---------- the tank: two rectangles on the ground, pushed apart the shortest way
   _touch(st, o) { // how deep the hull is in this one, and which way is out. null: clear of it
     const s = Math.sin(st.heading), c = Math.cos(st.heading), dx = st.pos.x - o.x, dz = st.pos.z - o.z; if (dx * dx + dz * dz > 42) return null;
-    let least = Infinity, nx = 0, nz = 0; // the hull's length is (s, c) and its width (c, -s); the barrier's length is (o.c, -o.s) and its thickness (o.s, o.c)
+    const { half: HALF, foot: FOOT } = this.kind; let least = Infinity, nx = 0, nz = 0; // the hull's length is (s, c) and its width (c, -s); the barrier's length is (o.c, -o.s) and its thickness (o.s, o.c)
     for (const [ax, az] of [[s, c], [c, -s], [o.c, -o.s], [o.s, o.c]]) {
       const d = dx * ax + dz * az, reach = TANK.l * Math.abs(s * ax + c * az) + TANK.w * Math.abs(c * ax - s * az) + HALF * Math.abs(o.c * ax - o.s * az) + FOOT * Math.abs(o.s * ax + o.c * az), deep = reach - Math.abs(d);
       if (deep <= 0) return null; if (deep < least) { least = deep; const k = d < 0 ? -1 : 1; nx = ax * k; nz = az * k; }
