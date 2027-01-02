@@ -700,6 +700,8 @@ export function initSound(game) {
     S.duck.gain.cancelScheduledValues(t); S.duck.gain.setTargetAtTime(on ? 0.16 : 1, t, on ? 0.08 : 0.5);
     if (on && S.rpgRush) play(S.rpgRush, { at: t, dest: S.weapons, gain: 0.45, rate: 0.28, send: 0.5, lowpass: 1500 });
   };
+  // the world goes quiet behind a reward, whose own sounds are not touched by it
+  api.hush = (on) => { if (!S) return; const t = ctx.currentTime; S.duck.gain.cancelScheduledValues(t); S.duck.gain.setTargetAtTime(on ? 0.12 : 1, t, on ? 0.08 : 0.3); };
   // a hard double bang: the charge on the roof, the burst a few metres out (in slow motion they come apart)
   api.trophy = (side) => {
     if (!S) return;
