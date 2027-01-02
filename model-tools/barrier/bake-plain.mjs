@@ -25,7 +25,7 @@ for (let o = 0; o < S * S; o++) { const k0 = o * 3, rust = !steel && pic[k0] > p
   for (let k = 0; k < 3; k++) { const c = Math.min(235, (rust ? pic[k0 + k] : steel ? 14 + pic[k0 + k] * 2.1 : LIT + (pic[k0 + k] * 1.5 - LIT) * KEEP) * dent); pic[k0 + k] = Math.min(255, c * (1 - dust) + SAND[k] * dust); } }
 if (steel) { // the small rivets go first
   await Simple.ready; const at = new Float32Array(P.length / 3 * 5); for (let i = 0; i < P.length / 3; i++) at.set([N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1]], i * 5);
-  const J = Simple.simplifyWithAttributes(I, P, 3, at, 5, [0.1, 0.1, 0.1, 0.4, 0.4], null, 1100 * 3, 0.05, ['Prune'])[0], map = new Map(), p = [], n = [], u = [];
+  const J = Simple.simplifyWithAttributes(I, P, 3, at, 5, [0.1, 0.1, 0.1, 0.4, 0.4], null, 1000 * 3, 0.012, ['Prune'])[0], map = new Map(), p = [], n = [], u = [];
   const K = Array.from(J, (i) => { let w = map.get(i); if (w === undefined) { w = map.size; map.set(i, w); p.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); n.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); u.push(U[i * 2], U[i * 2 + 1]); } return w; });
   I = new Uint32Array(K); P = new Float32Array(p); N = new Float32Array(n); U = new Float32Array(u);
 }
