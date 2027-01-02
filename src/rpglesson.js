@@ -14,6 +14,7 @@ import { lock, cue } from "./cue.js";
 
 const ROCKET = 80;            // m/s (squad.js)
 const AHEAD = 5;              // m in front of the tube when the picture starts: the man is behind the camera
+const FAR = 95;               // m from the tank: fired from further off, the picture starts here, or it would fly for ever
 const ALERT = 1.7;            // s until the button comes up: קרני's first word, and a look at what is coming
 const WAIT = 23;              // m from the tank: here it hangs until the button is pressed
 const NEAR = 27;              // m: this close, and with the button pressed, the picture goes over to the side
@@ -48,7 +49,7 @@ export class RpgLesson {
     if (!W.shellsLeft) W.addShells(1); if (!W.ready) { W.ready = 1; W.stowed--; W.refill = 0; } W.reload = 0; // a shell in the barrel, whatever went on before
     A.holdFire(); G.squad.rockets = G.squad.rockets.filter((r) => r === rocket); G.learn.clear(); G.learn.knows("trophy");
     G.calmDust(); G.state.speed *= 0.3; // the cut to the rocket hides it: a fast tank stands in a cloud of its own dust, and nothing would be seen of what this is all about
-    rocket.film = true; const d = this._way(rocket.p); rocket.p.addInPlace(d.scale(AHEAD)); rocket.last.copyFrom(rocket.p);
+    rocket.film = true; const d = this._way(rocket.p); rocket.p.addInPlace(d.scale(Math.max(AHEAD, Vector3.Distance(rocket.p, this._centre()) - FAR))); rocket.last.copyFrom(rocket.p);
     this.side = this._clearer(rocket.p, d); lock([]); G.cut.bars(true); G.sound?.slow?.(true); G.story.comms.say("kar_rpg", { now: true });
   }
   _centre() { const st = this.game.state; return new Vector3(st.pos.x, st.y + 1.7, st.pos.z); }
