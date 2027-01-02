@@ -6,7 +6,7 @@
 //   G.route.off(x, z)   m outside the corridor; negative: inside it
 const FREE = 220; // m to each side of the way. The men of an ambush lie up to 100 m from their road and reach 125 m: there is room to go round them
 const EDGE = -100; // m: a goal that is due is put down before the tank gets this close to the edge, so there is always one to drive to
-const START = [[0, 0], [-77, 70], [-78, 142], [8, 104]]; // compound, ramps, range, and the way out of it
+const START = [[0, 0], [-77, 70], [-78, 142], [-77, 70], [-105, 51]]; // compound, ramps, range, and the track on past the ramps
 
 export class Route {
   constructor(game) { this.game = game; this.reset(); }

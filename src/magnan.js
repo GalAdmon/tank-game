@@ -45,6 +45,9 @@ export class Magnan {
       for (let z = ramp.z; z < ramp.z + 11; z += 1) pts.push(new Vector3(ramp.x, 0, z)); // up the ramp
       return pts;
     });
+    { // and one that went on past the ramps: the way to the ambush (story.js), whose own road takes over from it
+      const pts = []; for (let i = 0; i <= 70; i++) { const t = i / 70; pts.push(new Vector3(bez(0, 0, -28, -62, t), 0, bez(40, 51, 51, 51, t))); } for (let x = -63; x > -185; x -= 1) pts.push(new Vector3(x, 0, 51 + 0.5 * Math.sin(x / 17))); paths.push(pts);
+    }
     const mat = treadMaterial(scene, "oldTreadMat");
     const strip = MeshBuilder.CreateGround("oldTreads", { width: 0.62, height: 0.62 }, scene);
     strip.material = mat; strip.isPickable = false; strip.alwaysSelectAsActiveMesh = true;
