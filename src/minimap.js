@@ -14,9 +14,10 @@
 //
 // It is a projection on the view and not a thing in the world: whites and greys, see-through like the rest of the display (Gal).
 //
-// An enemy is marked only when he fires, or when the player has the sight on him and fires, hit or miss (Gal): sweeping the
-// sight over the ground marks nobody. One exception: whoever the player finds through the thermal camera before the ambush has
-// opened is marked too, and stays marked into the fight. That is what scanning ahead is good for (see SPOT). The mark follows him where he really is, and is gone a few seconds after the last shot.
+// An enemy is marked when he fires, when the player fires at him on purpose, hit or miss, or when the player has kept the sight on
+// him for two seconds, in any view (Gal 2027-01-02): sweeping the sight over the ground, or a burst that happens to pass by, marks nobody.
+// The mark follows him where he really is and stays long enough to be of use. Whoever the player has found before the ambush opens
+// stays marked until it does: that is what scanning ahead is good for.
 //
 // While the mortar is aimed its circle is on the map too, the size of the tank there (Gal 2026-12-31): from behind cover or smoke
 // the arc over the sand is hard to judge, and the map shows the circle and the enemies who fired side by side. The mortar reaches
@@ -38,8 +39,10 @@ const GLIDE = 0.7;      // s: how slowly that spot moves over when the tank turn
 const RATE = 15;        // times a second it is drawn
 const ICON = 8.2;       // px, half a symbol
 const JOIN = 9;         // px: the same kind closer together than this share one symbol
-const KEEP = 5, FADE = 1.2; // s a mark stays after the last shot, and how much of that it spends fading
-const SPOT = 1.7, SPOT_FAR = 340, HOLD = 15; // degrees from the middle of the thermal sight, m: this close he has been found. s into the fight his mark still stays
+const KEEP = 15, FADE = 1.5; // s a mark stays after the last shot or look (5 was gone before it could be used: Gal 2027-01-02), and how much of that it spends fading
+const LOOK = 2, NEAR = 1.5, NEARER = 0.01, EYES = 340; // s the sight has to rest on him; m beside him that still count, and for each m further off; m, no further than this
+const DUCK = 4, LOSE = 6; // s his hiding place still counts after he was last seen: they only put their heads up for a moment. s without the sight on him until the count starts again
+const MEANT = 0.3;      // s the sight was on him before machine-gun rounds count as meant for him
 const ON = 2.2, WIDE = 0.02; // the shot was meant for him: this close to the line of fire (m), and further off a little more (m for each m)
 const RING = 7, IN = 11, PAN = 0.12; // px, the mortar's circle; how near the edge it may come; s, how fast the map slides after it
 const SNOW = 1.3, ROLL = 3.6, TUNED = 4.8; // s from driving off: only snow until, the picture rolls by until, sharp from
@@ -56,7 +59,7 @@ const PX = 1.5;         // points per metre of the picture of the ground
 
 export class MiniMap {
   constructor(game) {
-    this.game = game; this.found = new Set(); /* seen in the thermal sight, before the fight */ this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.suspect = null; /* {x, z}: something suspicious קרני has marked (story.js) */ this.boot = null; /* s since it was switched on; null: not yet */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
+    this.game = game; this.found = new Set(); /* found by the player before the ambush has opened */ this.looks = new Map(); /* enemy -> { s: how long the sight has been on him, at: when last, seen: when he last showed himself } */ this.known = new Map(); /* enemy -> when he, or the player at him, last fired */ this.suspect = null; /* {x, z}: something suspicious קרני has marked (story.js) */ this.boot = null; /* s since it was switched on; null: not yet */ this.due = this.t = this.mg = this.sx = this.sy = 0; this.shown = this.folded = false;
     const c = this.canvas = document.createElement("canvas"); c.id = "miniMap"; c.setAttribute("aria-hidden", "true"); document.body.appendChild(c);
     this.ctx = c.getContext("2d"); this.ground = null;
     const b = this.button = document.createElement("button"); b.id = "btnMap"; b.setAttribute("aria-label", "מפה"); b.innerHTML = ICONS.map; document.body.appendChild(b);
@@ -65,7 +68,7 @@ export class MiniMap {
     this.icons = {}; for (const k in SIGNS) this.icons[k] = null;
     addEventListener("resize", () => (this.size = 0));
   }
-  clear() { this.known.clear(); this.found.clear(); }
+  clear() { this.known.clear(); this.found.clear(); this.looks.clear(); }
   get marks() { for (const u of this.known.keys()) if (this.game.soldiers?.list.includes(u)) return true; return false; } // is there a soldier on it?
   restart() { this.boot = null; } // the tank is back in its compound, as at the start
   fold(on) { this.folded = on; this.due = 0; this._show(); this.game.sound?.menu?.(); }
@@ -123,15 +126,17 @@ export class MiniMap {
   // is there a clear line from the tank to him?
   _sees(x, y, z) {
     const G = this.game, st = G.state, d = Math.hypot(x - st.pos.x, z - st.pos.z), eye = st.y + 2.6; if (smokeBetween(G.weapons, st.pos, { x, y, z })) return false;
+    if (G.slalom?.rows.some((r) => r.hitTest(new Vector3(st.pos.x, eye, st.pos.z), new Vector3(x, y, z)))) return false;
     if (G.site?.on) return G.site.los(st.pos.x, eye, st.pos.z, x, y, z);
     for (let m = 6; m < d - 3; m += 4) { const f = m / d; if (G.terrain.heightAt(st.pos.x + (x - st.pos.x) * f, st.pos.z + (z - st.pos.z) * f) > eye + (y - eye) * f) return false; }
     return true;
   }
   // every frame: has the player just fired the cannon or the machine gun? Then whoever was in plain sight under the gun is marked
   _shot() {
-    const W = this.game.weapons, fired = (this.charging && !W.charge) || W.mgCount > this.mg; this.charging = !!W.charge; this.mg = W.mgCount; if (!fired) return;
+    const W = this.game.weapons, shell = this.charging && !W.charge, fired = shell || W.mgCount > this.mg; this.charging = !!W.charge; this.mg = W.mgCount; if (!fired) return;
     const o = W._gunWorld(W.coax), d = W._gunDir(), L = Math.hypot(d.x, d.z) || 1;
     this._each((who, kind, x, y, z) => {
+      if (!shell && !((this.looks.get(who)?.s || 0) >= MEANT)) return;
       const dx = x - o.x, dz = z - o.z, t = (dx * d.x + dz * d.z) / L, wide = ON + WIDE * t + (kind === "beast" ? 3 : 0);
       if (t > 2 && Math.abs(dx * d.z - dz * d.x) / L < wide && Math.abs(o.y + (d.y / L) * t - y) < wide + 0.5 && this._sees(x, y + 0.5, z)) this.known.set(who, this.t);
     });
@@ -139,20 +144,22 @@ export class MiniMap {
   _look() { // the ones who are firing
     const G = this.game; for (const u of G.soldiers?.list || []) if (!u.down && u.clip === "shoot") this.known.set(u, this.t);
     for (const m of G.ambush?.men || []) if (m.serve > 0 && !m.u.down) this.known.set(m.u, this.t); // the mortar crew
-    this._scan(); for (const [k, t] of this.known) if (this.t - t > KEEP) this.known.delete(k);
+    this._rest(); for (const [k, t] of this.known) if (this.t - t > KEEP) this.known.delete(k);
   }
 
-  // looking down the road through the thermal camera before they have opened fire
-  _scan() {
-    const G = this.game, A = G.ambush, S = G.sight, F = this.found; if (!A || (A.phase !== "set" && !(A.phase === "fight" && A.t < HOLD))) { F.clear(); return; }
-    if (A.phase === "set" && S?.on && S.thermal) {
-      const o = G.weapons._gunWorld(G.weapons.coax), d = G.weapons._gunDir(), at = Math.atan2(d.x, d.z);
-      for (const { u } of A.men) {
-        if (u.down || F.has(u) || G.soldiers.low(u)) continue; const dx = u.x - o.x, dz = u.z - o.z, far = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - at;
-        if (far < SPOT_FAR && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < SPOT * Math.PI / 180 && this._sees(u.x, u.y + 1.5, u.z) && !G.slalom?.rows.some((r) => r.hitTest(o, new Vector3(u.x, u.y + 1.5, u.z)))) F.add(u);
-      }
-    }
-    for (const u of F) if (u.down) F.delete(u); else this.known.set(u, this.t);
+  // the ones the player keeps the sight on
+  _rest() {
+    const G = this.game, A = G.ambush, F = this.found, W = G.weapons, now = this.t, dt = Math.min(0.2, now - (this.rested ?? now)); this.rested = now;
+    const o = W._gunWorld(W.coax).clone(), d = W._gunDir(), L = Math.hypot(d.x, d.z) || 1, before = A?.phase === "set", there = new Set();
+    this._each((who, kind, x, y, z) => {
+      there.add(who); const dx = x - o.x, dz = z - o.z, t = (dx * d.x + dz * d.z) / L, wide = NEAR + NEARER * t + (kind === "beast" ? 2 : 0);
+      if (t < 2 || t > EYES || Math.abs(dx * d.z - dz * d.x) / L > wide || Math.abs(o.y + (d.y / L) * t - y) > wide + 1) return;
+      const k = this.looks.get(who) || { s: 0, at: now, seen: -99 }; if (!(kind === "men" && G.soldiers.low(who)) && this._sees(x, y + 0.5, z)) k.seen = now;
+      if (now - k.seen > DUCK) return; if (now - k.at > LOSE) k.s = 0; k.s += dt; k.at = now; this.looks.set(who, k);
+      if (k.s >= LOOK) { this.known.set(who, now); if (before && A.men.some((m) => m.u === who)) F.add(who); }
+    });
+    for (const k of this.looks.keys()) if (!there.has(k) || now - this.looks.get(k).at > LOSE) this.looks.delete(k);
+    if (!before) F.clear(); for (const u of F) if (u.down) F.delete(u); else this.known.set(u, now);
   }
 
   // ---------- drawing
