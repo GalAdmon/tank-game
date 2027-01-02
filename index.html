@@ -347,7 +347,7 @@
     body.rewarding #hintLine, body.rewarding #aimRing, body.rewarding #gunMark, body.rewarding #pointer { visibility: hidden; }
     /* nothing works meanwhile, and looks it; only the place the new one goes to stays bright */
     body.rewarding :is(#btns button, #btnSight, #btnThermal, #trophyAlert) { pointer-events: none; }
-    body.rewarding :is(#joy, #btns button:not(.fresh)) { opacity: .3; transition: opacity .25s; }
+    body.rewarding :is(#joy, #btns button:not(.fresh, .coming)) { opacity: .3 !important; transition: opacity .25s; }
     #rewardSlot { display: none; position: fixed; width: 58px; height: 58px; margin: -29px 0 0 -29px; box-sizing: border-box; border-radius: 50%; border: 1px solid #7dff9a; background: rgba(30,26,20,.3); color: #7dff9a; z-index: 3; pointer-events: none; align-items: center; justify-content: center; }
     #rewardSlot.on { display: flex; } #rewardSlot svg { width: 52%; height: 52%; }
     #rewardSlot.on, body.touch.started #btnSight.fresh, body.touch.started.sight #btnThermal.fresh, body.touch #btns button.fresh { animation: cueBtn .7s ease-in-out infinite alternate; border-color: #7dff9a; color: #7dff9a; }
