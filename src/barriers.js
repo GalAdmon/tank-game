@@ -28,10 +28,10 @@ function enter(a, d, hx, y0, y1, hz) {
 export class Barriers {
   constructor(scene, terrain, game, spots, kind = "barrier") {
     Object.assign(this, { scene, terrain, game, kind: KINDS[kind] }); const { half: HALF, foot: FOOT } = this.kind;
-    this.list = spots.map(({ x, z, yaw = 0 }) => { // it leans with the ground along its length
+    this.list = spots.map(({ x, z, yaw = 0, sink = 0 }) => { // it leans with the ground along its length
       const c = Math.cos(yaw), s = Math.sin(yaw), h = (k, w = 0) => terrain.heightAt(x + c * k + s * w, z - s * k + c * w), lean = Math.max(-0.3, Math.min(0.3, Math.atan2(h(HALF * 0.8) - h(-HALF * 0.8), HALF * 1.6)));
       let y = Infinity; for (const k of [-HALF, -HALF / 2, 0, HALF / 2, HALF]) for (const w of [-FOOT, 0, FOOT]) y = Math.min(y, h(k, w) - k * Math.tan(lean)); // down until no part of the foot hangs in the air
-      const M = Matrix.RotationYawPitchRoll(yaw, 0, lean).multiply(Matrix.Translation(x, y - SINK, z)); return { x, z, c, s, M, back: Matrix.Invert(M) };
+      const M = Matrix.RotationYawPitchRoll(yaw, 0, lean).multiply(Matrix.Translation(x, y - SINK - sink, z)); return { x, z, c, s, M, back: Matrix.Invert(M) };
     });
     const xs = this.list.map((o) => o.x), zs = this.list.map((o) => o.z); this.box = [Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...zs) - 2, Math.max(...zs) + 2];
     game.weapons?.targets.push(this);
