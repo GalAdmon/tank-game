@@ -19,8 +19,10 @@ import barrierUrl from "./assets/barrier.glb?url";
 import barrierPic from "./assets/barrier.webp?url";
 import blockUrl from "./assets/block.glb?url";
 import blockPic from "./assets/block.webp?url";
+import wallUrl from "./assets/wall.glb?url";
+import wallPic from "./assets/wall.webp?url";
 
-const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic], ambush: [ambushUrl, ambushPic], barrier: [barrierUrl, barrierPic], block: [blockUrl, blockPic] };
+const MODELS = { m113: [m113Url, m113Pic], sedan: [sedanUrl, sedanPic], uno: [unoUrl, unoPic], pickup: [pickupUrl, pickupPic], ambush: [ambushUrl, ambushPic], barrier: [barrierUrl, barrierPic], block: [blockUrl, blockPic], wall: [wallUrl, wallPic] };
 
 export async function open(scene, name) { // -> { parts: [{ name, pos, nor, uv, idx }]}
   const res = await openModel(MODELS[name][0], scene);
