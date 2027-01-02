@@ -1,7 +1,7 @@
 // Concrete barriers (Gal 2027-01-02), for any place that needs them: give a list of spots, get a row that stops the tank.
 //
 //   const row = new Barriers(scene, terrain, game, [{ x, z, yaw }, ...]);   // yaw: 0 = it lies along X. One is 2.75 m long, 0.8 m high
-//                                       a fifth argument, "block": square blocks with a lifting loop, 1.25 m each way. "wall": tall walls, 1.83 m long and 3.66 m high
+//                                       a fifth argument, "block": square blocks with a lifting loop, 1.25 m each way. "wall": tall walls, 1.83 m long and 3.66 m high. "hedgehog": steel beams welded into a star, 1.35 m high
 //                                       a sixth, rails [{ x, z, yaw, half }]: what the tank feels instead, so it slides along a row that stands apart and is not caught on every piece
 //   row.ready      a promise: the model has arrived and the row is drawn (row.mesh)
 //   row.stop(st)   pushes the tank back out of them, as if it had driven into something that does not move
