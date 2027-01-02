@@ -136,7 +136,7 @@ export class Trophy {
       p.addColorGradient(0, c0); p.addColorGradient(1, new Color4(1.05, 1, 0.92, 0)); p.addSizeGradient(0, s0); p.addSizeGradient(1, s1);
       p.minLifeTime = life * 0.6; p.maxLifeTime = life; p.addDragGradient(0, 0.7); p.addDragGradient(1, 0.98);
       p.gravity = new Vector3(0.8, 0.3, 0.3); p.manualEmitCount = Math.round(n * Math.max(0.5, Q.particles)); p.targetStopDuration = 0.1; p.disposeOnStop = true;
-      p.blendMode = ParticleSystem.BLENDMODE_STANDARD; p.start();
+      p.blendMode = ParticleSystem.BLENDMODE_STANDARD; p.start(); if (slow) (this.smoke ||= []).push(p);
     };
     puff("trophyJet", mz, 14, to.scale(5).add(new Vector3(-1, -0.5, -1)), to.scale(13).add(new Vector3(1, 1, 1)), 0.4, 2.4, 1.3, new Color4(0.95, 0.92, 0.86, 0.6));
     const shot = { g, src, from: mz, to, left: WAY, hit: () => {
@@ -152,6 +152,7 @@ export class Trophy {
     this.game.learn?.on("trophy");
   }
 
+  clearSmoke() { for (const p of this.smoke || []) if (this.scene.particleSystems.includes(p)) p.dispose(); this.smoke = null; } // out of the way for the next picture
   // the front of the swarm, as it is drawn, is at the rocket. Going by the clock alone, the rocket burst before it was hit (Gal 1.1.2027)
   _reached({ g, from, to }) { const way = Vector3.Dot(g.p.subtract(from), to) - 0.3; return this.sparks.particles.some((q) => Vector3.Dot(q.position.subtract(from), to) >= way); }
 

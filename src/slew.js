@@ -18,6 +18,7 @@ const ON = 0.25;             // m beside him that counts as there
 const LONGEST = 5;           // s: a slowed turret may take longer, but by then the player has the aim back
 const HOLD = 8;              // s on the target at most: longer than loading a shell
 const GRIP = 0.02;           // rad the hand must move before it counts as aiming, so a resting finger does not let go
+const LIFT = 0.17;           // rad the gun is raised on its way in the slow motion of the first rocket (rpglesson.js), so that it is seen being laid
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export class Slew {
@@ -43,7 +44,7 @@ export class Slew {
 
   _begin(u) {
     this.next = null; if (u === this.unit) return;
-    this.unit = u; this.there = false; this.t = this.held = this.hand = 0; this._where(this.tank.gun.getAbsolutePosition()); this._glow(false); this.game.sound?.latch?.(0.6);
+    this.unit = u; this.there = this.lowered = false; this.t = this.held = this.hand = 0; this._where(this.tank.gun.getAbsolutePosition()); this._glow(false); this.game.sound?.latch?.(0.6);
   }
   // the lowest part of him that a shell reaches over the sand in front of him, from the belt up
   _where(from) {
@@ -84,7 +85,8 @@ export class Slew {
       if ((Math.abs(offYaw) < on && Math.abs(offElev) < on) || this.t > LONGEST) { this.there = true; this.held = 0; if (this.shoot) { this.shoot = false; W.fire(); } }
     } else { view.yaw += clamp(left, -top * dt, top * dt); if ((this.held += dt) > HOLD && !W.charge) { this.stop(); return; } }
     this.lastYaw = yaw; this.lastView = view.yaw;
-    view.elev = clamp(view.elev + (elev + this.fixElev - view.elev) * (1 - Math.exp(-dt * 8)), view.lo, view.hi);
+    const show = G.rpgLesson?.phase === "turn" && !this.lowered ? LIFT : 0; if (Math.abs(offYaw) < 0.12) this.lowered = true; // where it is shown: first round, with the gun raised, then down onto him
+    view.elev = clamp(view.elev + (elev + show + this.fixElev - view.elev) * (1 - Math.exp(-dt * 8)), view.lo, view.hi);
     this._glow(this.there && W.canFire() && !W.charge);
   }
 }

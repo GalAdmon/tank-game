@@ -58,7 +58,7 @@ export class HitFrom {
 
   // x, z: from the tank towards where it came from. lost: strength it cost the tank; a heavier hit makes a slightly bigger mark
   show(x, z, lost = 0) {
-    if (!x && !z) return;
+    if (!x && !z || this.off) return;
     const a = Math.atan2(x, z), size = 0.85 + 0.3 * Math.min(1, lost / 25);
     const near = this.marks.find((m) => m.t < HOLD + FADE && Math.abs(wrap(m.a - a)) < SAME), m = near || this.marks.reduce((p, q) => (q.t > p.t ? q : p));
     m.a = a; m.t = near ? Math.min(m.t, POP) : 0; m.size = near ? Math.max(size, near.size) : size; // one already up stays up, without a blink
@@ -66,6 +66,7 @@ export class HitFrom {
   // rifle fire (Gal 2026-12-29): the same mark, smaller. Round after round keeps it up, and it never takes the place of a
   // heavier hit still showing
   graze(x, z) {
+    if (this.off) return;
     const a = Math.atan2(x, z), up = (m) => m.t < HOLD + FADE, near = this.marks.find((m) => up(m) && Math.abs(wrap(m.a - a)) < SAME);
     if (near) {
       if (near.size > LIGHT) { if (near.t < HOLD) return; near.size = LIGHT; }
@@ -74,6 +75,7 @@ export class HitFrom {
     const m = this.marks.reduce((p, q) => (q.t > p.t ? q : p)); if (up(m) && m.size > LIGHT) return;
     m.a = a; m.t = 0; m.size = LIGHT;
   }
+  get off() { return !!window.__game?.rpgLesson?.on; } // none in a picture that is not the player's own (Gal 2.1.2027)
   clear() { for (const m of this.marks) m.t = 99; }
 
   // yaw: where the camera looks. inside: the gunner's view
