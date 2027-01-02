@@ -27,6 +27,10 @@ const KEEP = "tankGraphicsStep";
 const remembered = () => { try { const v = localStorage.getItem(KEEP); return v !== null && steps[+v] ? +v : null; } catch { return null; } };
 
 // shared settings other parts of the game read every frame
+// A phone keeps one kind of shadow edge at every level: another kind means building the ground's, the rocks' and the soldiers' shaders anew,
+// and that froze the picture just when the game was already too slow and stepped down, in the middle of a fight.
+if (isTouch) LEVELS.high.shadowSoft = false;
+
 export const Q = { ...LEVELS[isTouch ? "medium" : "high"], frame: 0 };
 
 export class Quality {
@@ -152,6 +156,6 @@ export function applyShadowQuality(sg) {
     if (map && map.getSize().width !== q.shadowSize) map.resize(q.shadowSize);
     sg.useContactHardeningShadow = q.shadowSoft;
     sg.usePercentageCloserFiltering = !q.shadowSoft;
-    sg.filteringQuality = q.shadowSoft ? ShadowGenerator.QUALITY_HIGH : q.shadowSize >= 1024 ? ShadowGenerator.QUALITY_MEDIUM : ShadowGenerator.QUALITY_LOW;
+    sg.filteringQuality = q.shadowSoft ? ShadowGenerator.QUALITY_HIGH : ShadowGenerator.QUALITY_MEDIUM; // the same for low and medium: no shaders to build on the way down
   };
 }

@@ -39,4 +39,7 @@ const mid = r.log.filter((l) => l.t > 64e3 && l.t < 75e3), fps = 1000 / (mid.red
 console.log("  during the smoke:", fps.toFixed(0), "fps"); assert(fps > 45); assert(r.step <= 3);
 r = play({ cpu: 9, gpu: (t) => 15 + (t / 300e3) * 20 }, 300); show("phone that slowly heats up", r);
 assert(r.fps > 52); assert(r.changes < 25, "no constant switching");
+r = play({ cpu: 9, gpu: (t) => (t > 20e3 ? 420 : 15) }, 60); show("suddenly stuck: 3 pictures a second", r);
+assert(r.step >= 7, "a stuck game must get help");
+{ const g = new Governor(STEPS.length, 2); for (let i = 0; i < 200; i++) g.feed(i % 40 === 39 ? 900 : 16.7); assert(g.step <= 2, "a single long pause says nothing"); }
 console.log("ok");

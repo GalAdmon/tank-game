@@ -22,6 +22,7 @@ const IN = 0.75, OUT = 0.5;  // s to fly in, and back out
 const GONE = 0.78;           // from this point of the way the tank is no longer drawn
 const EYE = 1.2;             // m ahead of the turret's middle
 const BEND = 0.16;           // how strongly the picture is bent
+const COARSE = 1;            // and in thermal, where the world is only the grey ground behind the heat (which has a picture of its own)
 const FINE = 1.5;            // points drawn for each point of the page are enough in here: the screen's own grid and bend soften the picture anyway
 const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -153,7 +154,7 @@ export class GunSight {
   }
 
   // on a phone the world behind the screen is drawn a little coarser than outside; the screen itself stays as sharp as ever
-  _fine() { const k = this.touch ? Math.min(1, FINE / Math.min(window.devicePixelRatio || 1, Q.renderScale)) : 1; if (this.pp._options !== k) this.pp._options = k; }
+  _fine() { const k = this.touch ? Math.min(1, (this.thermal ? COARSE : FINE) / Math.min(window.devicePixelRatio || 1, Q.renderScale)) : 1; if (this.pp._options !== k) this.pp._options = k; }
 
   _show(on) {
     if (on === this.shown) return;

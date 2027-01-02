@@ -129,7 +129,7 @@
     body.touch.tilt #tiltBar { bottom: 80px; }
     /* buttons: dark glass, white icon, count underneath, reload ring */
     body.touch #btns button { border: 1.5px solid rgba(255,250,235,.55); background: rgba(30,26,20,.38); color: #fffaf0; padding: 0;
-      display: flex; align-items: center; justify-content: center; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+      display: flex; align-items: center; justify-content: center; } /* no backdrop-filter: blurring what is behind them means reading the whole moving picture back, every frame */
     #btns button > svg:not(.rl) { width: 46%; height: 46%; fill: currentColor; }
     body.touch #btns #btnMg { width: 58px; height: 58px; right: 104px; bottom: 6px; }
     body.touch #btns #btnSmoke { width: 58px; height: 58px; right: 16px; bottom: 106px; }
@@ -401,8 +401,8 @@
     body.sight #hintLine { bottom: 14px; } body.sight.alert #hintLine { bottom: 112px; }
     /* only the cannon and the machine gun in there: the mortar and the spin would throw the player out of the view (Gal 2026-12-27) */
     body.sight #btns #btnMortar, body.sight #btns #btnSmoke, body.sight #btns #btnSpin { display: none !important; }
-    /* the weapon buttons keep their place under the thumb, over the ends of the sight's lines: those blur away behind them */
-    body.sight #btns { z-index: 4; } body.touch.sight #btns button { backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
+    /* the weapon buttons keep their place under the thumb, over the ends of the sight's lines: dark enough to hide them (a blur costs too much over a moving picture) */
+    body.sight #btns { z-index: 4; } body.touch.sight #btns button, body.touch.sight #btns #btnFire, body.touch.sight #btns #btnFire.wait { background-color: rgba(66,60,51,.82); }
     /* sound catalog (src/catalog.js) */
     #lobby .sounds { width: min(560px, 86vw); height: 88vh; }
     #lobby .sounds .bar { display: flex; gap: 10px; align-items: center; width: 100%; margin-bottom: 8px; }
