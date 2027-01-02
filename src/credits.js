@@ -70,6 +70,14 @@ export const CREDITS = [
     changes: "Compressed; wheels, tracks and turret split so they move; repainted Sinai grey with dust; added chains, mud flaps with markings, chevron, tow cables and tied antennas.",
   },
   {
+    what: "The concrete barriers at the firing range: \"concrete road barrier photoscanned\"",
+    by: "widthRider",
+    source: "https://sketchfab.com/3d-models/concrete-road-barrier-photoscanned-a09622c043724a1b92e7920b22edb6bf",
+    license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    why: "CC BY: the author must be named, with links to the model and the licence, and changes must be stated.",
+    changes: "Modified: graffiti and stamps removed from the picture, made longer and simpler, colours toned down and sand added.",
+  },
+  {
     what: "The ambush site: concrete barriers, boulders, stones, tyres, barrels and the wall texture (Concrete Road Barrier, Namaqualand Boulder 02, 03 and 05, Namaqualand Rocks 01, Old Tyre, Barrel 03, Plaster Stone Wall 01)",
     by: "Poly Haven",
     source: "https://polyhaven.com",

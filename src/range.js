@@ -12,7 +12,7 @@
 import { blow } from "./smokewind.js";
 import { cue, keepBack, lock } from "./cue.js";
 import { MeshBuilder, Mesh, VertexData, Vector3, Matrix, Quaternion, StandardMaterial, DynamicTexture, Color3, Constants } from "./babylon.js";
-import { rampHeight, RAMP_BOUNDS, RAMPS, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound } from "./berms.js";
+import { rampHeight, RAMP_BOUNDS, RAMPS, FIRST_RAMP, removeRamps, dugoutHeight, DUGOUTS, dugBounds, DUG, inCompound, stopHeight, STOP_BOUNDS, STOP_H, ARM, RAMP } from "./berms.js";
 import { drape } from "./magnan.js";
 import { sunDirection } from "./lighting.js";
 import { Breakables } from "./breakable.js";
@@ -22,6 +22,7 @@ import { Hulk } from "./hulk.js";
 import { Patch } from "./debris.js";
 import { loadVehicles } from "./vehicles.js";
 import { FireDrum } from "./firedrum.js";
+import { Barriers, LONG } from "./barriers.js";
 
 const BEHIND = 215; // the same when the player is looking the other way: gone before the ambush begins
 const HIDE_AT = 320; // m from the nearest part of the range
@@ -34,6 +35,21 @@ const SPOTS = [
   { kind: "armor", x: -85, z: 150, yaw: 1.42, model: "m113" }, { kind: "armor", x: -67, z: 155, yaw: -1.05, model: "m113" },
   { kind: "soft", x: -36, z: 119, yaw: 2.2, model: "sedan" }, { kind: "soft", x: -112, z: 117, yaw: -0.9, model: "uno" }, { kind: "armor", x: -104, z: 152, yaw: 1.85, model: "m113" },
 ];
+// Concrete barriers that keep the tank out of the range (Gal 2027-01-02): two across the end of every ramp, one in every dip between the
+// ramps, and on to both sides along the same line: as far as the sand bank (ARM) on the left, and a good way past the last ramp on the right.
+// The barrel reaches over them, and standing against them it still comes down to every target.
+const BLOCK = RAMP.len - 0.55; // m up the ramp: on the level part, just short of where it drops away
+function blocks() {
+  const list = [], z = RAMPS[0].z + BLOCK, askew = (n) => 0.05 * Math.sin(n * 2.7 + 1); // set down by a crane, not with a ruler
+  const put = (x, dz = 0, yaw = 0) => list.push({ x, z: z + dz + 0.12 * Math.sin(list.length * 1.9), yaw: yaw + askew(list.length) });
+  for (const r of RAMPS) { put(r.x - LONG / 2 - 0.04); put(r.x + LONG / 2 + 0.04); }
+  for (let i = 1; i < RAMPS.length; i++) put((RAMPS[i - 1].x + RAMPS[i].x) / 2);
+  const [ex, ez] = ARM[ARM.length - 1], x0 = RAMPS[3].x + 6, n = Math.ceil((ex - 2 - x0) / 3.05); // gaps nobody gets a tank through
+  for (let i = 0; i <= n; i++) put(x0 + ((ex - 2 - x0) * i) / n, (ez - z) * (i / n));
+  for (let i = 0; i < 8; i++) put(RAMPS[0].x - 6 - i * 3, 0.13 * i * i, 0.1 * i); // bending off toward the targets
+  return list;
+}
+const FRESH = (x, z) => { const h = Math.min(1, stopHeight(x, z) / STOP_H); return 1 - 0.27 * Math.min(1, h * 5) * (1 - 0.3 * h); }; // dug earth is darker than sand the sun and wind have bleached: in the same tone it could not be told from the desert behind it
 const PRAISE = 2; // s between one weapon and the next, to see the hit before the eye is sent to another button
 const STAGES = [ // the main gun first, the mortar (the one that has to be learned) last. keys: the same line for mouse and keyboard
   { kind: "armor", icon: "shell", btn: "btnFire", text: "תותח על הנגמ״ש. אש!" },
@@ -67,8 +83,8 @@ export class FiringRange {
     this.scene = scene; this.terrain = terrain; this.game = game; this.parts = []; this.t = 0; this.done = false; this.hulks = []; this.stage = null; this.tipAt = {}; this.fired = new Set();
     // the tank can run the flags down (Gal 2026-12-22)
     this.breakables = new Breakables(() => this.shade.update(this.flagShade), terrain);
-    { // the ramps and the sand heaped round the dug-in infantry: all of it one mesh, and all its shade another
-      const heaps = [drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55), ...DUGOUTS.map((d) => drape(scene, terrain, dugoutHeight, dugBounds(d), "heap", DUG.h, 0.35))];
+    { // the ramps, the sand heaped round the dug-in infantry and the backstop: all of it one mesh, and all its shade another
+      const heaps = [drape(scene, terrain, rampHeight, RAMP_BOUNDS, "ramps", 1.55), ...DUGOUTS.map((d) => drape(scene, terrain, dugoutHeight, dugBounds(d), "heap", DUG.h, 0.35)), drape(scene, terrain, stopHeight, STOP_BOUNDS, "stop", STOP_H, 0.8, FRESH)];
       for (const k of [0, 1]) { const list = heaps.map((h) => h[k]).filter(Boolean); if (list.length) this.parts.push(list.length > 1 ? Mesh.MergeMeshes(list, true, true) : list[0]); }
     }
     this.centre = new Vector3((RAMPS[0].x + RAMPS[3].x) / 2, 0, RAMPS[0].z + 8);
@@ -80,10 +96,13 @@ export class FiringRange {
     this.dug = new Dugouts(scene, terrain, game);
     this.dugShade = this.shade.add(this.dug.mesh, () => this.dug.posed.livePos, (x, z) => this.dug.posts.reduce((a, b) => (Math.abs(x - b.x) < Math.abs(x - a.x) ? b : a)).patch.at(x, z));
     this._holes(scene);
-    this.ready = loadVehicles(scene, terrain, SPOTS).then((list) => {
+    this.barriers = new Barriers(scene, terrain, game, blocks());
+    const laid = this.barriers.ready.then(() => { const m = this.barriers.mesh; if (!m || this.gone) return; const p = m.getVerticesData("position"); this.shade.add(m, () => p, (x, z) => terrain.heightAt(x, z)); });
+    const vehicles = loadVehicles(scene, terrain, SPOTS).then((list) => {
       if (this.gone) { for (const v of list) v.mesh.dispose(false, true); return; }
       this.hulks = list.map((v, i) => { const h = new Hulk(game, terrain, v.mesh, v.parts, SPOTS[i], v); h.shade = this.shade.add(v.mesh, () => h.posed.livePos, h.patch.at); return h; });
     }).catch((e) => { this.failed = true; console.error("range vehicles did not load", e); });
+    this.ready = Promise.all([vehicles, laid]);
   }
 
   // a red range flag at each firing position (red = live firing), so the row stands out from the compound exit
@@ -303,7 +322,7 @@ export class FiringRange {
     if (document.body.classList.contains("lobby")) return;
     const dRamps = Math.hypot(tankPos.x - this.centre.x, tankPos.z - this.centre.z);
     const dTargets = Math.hypot(tankPos.x + 78, tankPos.z - 142);
-    const far = Math.min(dRamps, dTargets); if (this.done && (far > HIDE_AT || far > BEHIND && this.game.supply && [[-135, 130], [-20, 130], [-78, 60]].every((p) => !this.game.supply._seen(...p)))) { this.dispose(); return; }
+    const far = Math.min(dRamps, dTargets); if (this.done && (far > HIDE_AT || far > BEHIND && this.game.supply && [[-135, 130], [-20, 130], [-78, 60], [-145, 180], [-78, 192], [-13, 180]].every((p) => !this.game.supply._seen(...p)))) { this.dispose(); return; }
     this.t += dt;
     this.breakables.update(dt); this.drum.update(this.t);
     let holes = false, moved = [];
@@ -318,7 +337,7 @@ export class FiringRange {
   }
 
   dispose() {
-    this.gone = true; removeRamps(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
+    this.gone = true; removeRamps(); this.barriers.dispose(); this.shade.dispose(); this.dug.dispose(); this.drum.dispose(); for (const h of this.hulks) h.dispose(); this._cue(null); lock(null); keepBack([]);
     if (!this.done) this._point(null); // (once it is over the arrow belongs to others: the range vanishes in the haze behind the tank and took the arrow off the side charge with it)
     const i = this.game.weapons?.targets.indexOf(this); if (i >= 0) this.game.weapons.targets.splice(i, 1);
     // the ramps wear the desert's own sand texture: let go of it first, or the whole desert turns black with them
