@@ -531,7 +531,7 @@ export function initSound(game) {
     const t = ctx.currentTime;
     if (S.cannonRec) {
       // Gal's recording: the real bang, recoil and echo. A little low thump under it for weight on small speakers.
-      play(S.cannonRec, { dest: S.weapons, gain: 1.0, send: 0.35 });
+      play(S.cannonRec, { dest: S.weapons, gain: 1.0, send: 0.35, rate: slowed ? 0.6 : 1 });
       play(S.cannonBuf, { dest: S.weapons, gain: 0.25, rate: 0.6, lowpass: 300 });
     } else { // recording not loaded yet: the sound made in code
       play(S.cannonBuf, { dest: S.weapons, gain: 1.0, send: 0.9 });

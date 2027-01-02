@@ -291,7 +291,7 @@ export class Weapons {
     this.hull.target = 0; this.hull.v -= 2.6; // slammed back by the blast
     this._ring(m.add(dir.scale(1.5)), dir);
     this.lastShot = { start: m.clone(), dir: dir.clone(), t: 0 };
-    this.projectiles.push({ p: m.clone(), v: this._laid(m, SHELL_SPEED).scale(SHELL_SPEED), life: 5, big: true });
+    const shell = { p: m.clone(), v: this._laid(m, SHELL_SPEED).scale(SHELL_SPEED), life: 5, big: true }; this.projectiles.push(shell); window.__game?.rpgLesson?.shot(shell); // the first one in the ambush: in slow motion
     // flash, light, recoil, blast
     this.flashTime = 0.09;
     this.flash.position.copyFrom(m.add(dir.scale(1.2)));
@@ -867,7 +867,7 @@ export class Weapons {
       pr.p = next;
       if (pr.life <= 0) continue;
       live.push(pr);
-      if (pr.big || pr.tracer) {
+      if ((pr.big || pr.tracer) && !pr.film) {
         const len = pr.big ? 8 : 6, w = pr.big ? 0.12 : 0.08;
         const dir = pr.v.normalizeToNew();
         const q = Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly, dir, new Quaternion());
