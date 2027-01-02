@@ -217,6 +217,15 @@ export class Weapons {
   // which way a round leaves: along the gun, or exactly at the man the sight is on (firecontrol.js)
   _laid(from, speed) { const d = this._gunDir(); return layOn(window.__game, this._gunWorld(this.muzzle), d, speed, from) || d; }
 
+  // The machine gun sits beside the cannon and its rounds are slower, so along the gun they pass beside what the sight is on, or fall
+  // short of it. They are laid on the very point the sight shows (Gal 2027-01-02: bursts at the cars on the range went into the sand)
+  _mgLaid(m) {
+    const gun = this._gunDir(), man = layOn(window.__game, this._gunWorld(this.muzzle), gun, MG_SPEED, m); if (man) return man;
+    const p = this.predictImpact(), d = p.subtract(m), far = d.length(); if (p.far || far < 10) return gun;
+    if (p.unit?.kind === "soft") { const c = p.unit.pos.subtract(p), l = c.length(); d.addInPlace(c.scale(Math.min(0.35, l) / (l || 1))); } // at a car's very edge half the burst went past it: a hand's breadth in
+    d.y += 0.5 * G * (far / MG_SPEED) ** 2; return d.normalize();
+  }
+
   // where a shell fired now would land (for the aiming marker)
   predictImpact() {
     let p = this._gunWorld(this.muzzle), v = this._laid(p, SHELL_SPEED).scale(SHELL_SPEED);
@@ -675,7 +684,7 @@ export class Weapons {
 
   // ---------- coaxial machine gun ----------
   _mgShot() {
-    const m = this._gunWorld(this.coax), dir = this._laid(m, MG_SPEED);
+    const m = this._gunWorld(this.coax), dir = this._mgLaid(m);
     // a little spread, like a real machine gun on a moving tank
     const spread = new Vector3((Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006, (Math.random() - 0.5) * 0.006);
     const v = dir.add(spread).normalize().scale(MG_SPEED);

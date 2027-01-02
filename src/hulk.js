@@ -63,12 +63,21 @@ export class Hulk {
     const n = Vector3.Cross(v(tri + 1).subtract(a), v(tri + 2).subtract(a)).normalize();
     return Vector3.Dot(n, d) > 0 ? n.scale(-1) : n;
   }
+  // A scrapped car has no glass: a round aimed at its middle flew in at one window and out of the other, and did nothing at all
+  // (Gal 2027-01-02). With car both above and below the line it is a hit, on the door under the window
+  _window(a, b) {
+    const by = (y) => { const o = new Vector3(0, y, 0); return this._cross(a.add(o), b.add(o)); };
+    if (![0.2, 0.4, 0.6].some((y) => by(y).length)) return [];
+    for (const y of [-0.15, -0.3, -0.45, -0.6]) { const x = by(y); if (x.length) return x; }
+    return [];
+  }
   hitTest(a, b) {
     // quick no: the line passes well clear of it
     const c = this.awake || this.hit ? this.pos : this.c, d = b.subtract(a), L2 = d.lengthSquared(); if (L2 < 1e-9) return null;
     const t = Math.max(0, Math.min(1, Vector3.Dot(c.subtract(a), d) / L2)), m = a.add(d.scale(t));
     if (Vector3.DistanceSquared(m, c) > this.R * this.R) return null;
-    const la = Vector3.TransformCoordinates(a, this.inv), lb = Vector3.TransformCoordinates(b, this.inv), x = this._cross(la, lb);
+    const la = Vector3.TransformCoordinates(a, this.inv), lb = Vector3.TransformCoordinates(b, this.inv); let x = this._cross(la, lb);
+    if (!x.length && this.kind === "soft") x = this._window(la, lb);
     if (!x.length) return null;
     return { hulk: this, t: x[0].k, p: a.add(d.scale(x[0].k)), tri: x[0].tri };
   }
