@@ -22,7 +22,7 @@ import { Hulk } from "./hulk.js";
 import { Patch } from "./debris.js";
 import { loadVehicles } from "./vehicles.js";
 import { FireDrum } from "./firedrum.js";
-import { Barriers, LONG } from "./barriers.js";
+import { Barriers } from "./barriers.js";
 
 const BEHIND = 215; // the same when the player is looking the other way: gone before the ambush begins
 const HIDE_AT = 320; // m from the nearest part of the range
@@ -35,18 +35,19 @@ const SPOTS = [
   { kind: "armor", x: -85, z: 150, yaw: 1.42, model: "m113" }, { kind: "armor", x: -67, z: 155, yaw: -1.05, model: "m113" },
   { kind: "soft", x: -36, z: 119, yaw: 2.2, model: "sedan" }, { kind: "soft", x: -112, z: 117, yaw: -0.9, model: "uno" }, { kind: "armor", x: -104, z: 152, yaw: 1.85, model: "m113" },
 ];
-// Concrete barriers that keep the tank out of the range (Gal 2027-01-02): two across the end of every ramp, one in every dip between the
-// ramps, and on to both sides along the same line: as far as the sand bank (ARM) on the left, and a good way past the last ramp on the right.
+// Concrete barriers that keep the tank out of the range (Gal 2027-01-02): one across the end of every ramp, one in every dip between the
+// ramps, and on to both sides along the same line: as far as the sand bank (ARM) on the left, and some way past the last ramp on the right.
+// Few of them, with room between (Gal): 3.25 m at most, and the tank is 3.8 m wide.
 // The barrel reaches over them, and standing against them it still comes down to every target.
 const BLOCK = RAMP.len - 0.55; // m up the ramp: on the level part, just short of where it drops away
+const APART = 6;               // m from the middle of one to the middle of the next: half the way from ramp to ramp
 function blocks() {
   const list = [], z = RAMPS[0].z + BLOCK, askew = (n) => 0.05 * Math.sin(n * 2.7 + 1); // set down by a crane, not with a ruler
   const put = (x, dz = 0, yaw = 0) => list.push({ x, z: z + dz + 0.12 * Math.sin(list.length * 1.9), yaw: yaw + askew(list.length) });
-  for (const r of RAMPS) { put(r.x - LONG / 2 - 0.04); put(r.x + LONG / 2 + 0.04); }
-  for (let i = 1; i < RAMPS.length; i++) put((RAMPS[i - 1].x + RAMPS[i].x) / 2);
-  const [ex, ez] = ARM[ARM.length - 1], x0 = RAMPS[3].x + 6, n = Math.ceil((ex - 2 - x0) / 3.05); // gaps nobody gets a tank through
-  for (let i = 0; i <= n; i++) put(x0 + ((ex - 2 - x0) * i) / n, (ez - z) * (i / n));
-  for (let i = 0; i < 8; i++) put(RAMPS[0].x - 6 - i * 3, 0.13 * i * i, 0.1 * i); // bending off toward the targets
+  for (let x = RAMPS[0].x; x <= RAMPS[3].x; x += APART) put(x);
+  const [ax, ez] = ARM[ARM.length - 1], ex = ax - 6.2, x0 = RAMPS[3].x, n = Math.ceil((ex - x0) / APART); // the last one ends at the foot of the bank, not on its slope: there it hung in the air (Gal)
+  for (let i = 1; i <= n; i++) put(x0 + ((ex - x0) * i) / n, (ez - z) * (i / n));
+  for (let i = 1; i < 4; i++) put(RAMPS[0].x - i * 5.8, 0.4 * i * i, 0.13 * i); // bending off toward the targets
   return list;
 }
 const FRESH = (x, z) => { const h = Math.min(1, stopHeight(x, z) / STOP_H); return 1 - 0.27 * Math.min(1, h * 5) * (1 - 0.3 * h); }; // dug earth is darker than sand the sun and wind have bleached: in the same tone it could not be told from the desert behind it
