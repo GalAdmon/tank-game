@@ -47,15 +47,16 @@ const lump = (u) => 0.5 * Math.sin(u * 0.21) + 0.3 * Math.sin(u * 0.53 + 1.7) + 
 // the same pile everywhere: s = 0 at the foot, 1 on the crest line. Flattish top (the dozer blade), steep sides, a soft foot where loose sand has slid down
 const pile = (s) => { const sm = s < 0.88 ? s / 0.88 : 1; return sm * sm * (3 - 2 * sm); };
 
+// its pieces, measured once: the tank, the dust and the camera ask for this height hundreds of times in a picture
+const ARM_PIECES = []; for (let i = 1, run = 0; i < ARM.length; i++) { const [x, z] = ARM[i - 1], dx = ARM[i][0] - x, dz = ARM[i][1] - z, L = Math.sqrt(dx * dx + dz * dz); ARM_PIECES.push({ x, z, dx, dz, L, L2: L * L, run }); run += L; }
 export function armHeight(x, z) {
   if (x < ARM_END - ARM_HALF - 1 || x > ARM_X + HALF_BASE + 1 || z < cz1 || z > BERM_BOUNDS.z1) return 0;
-  let near = Infinity, u = 0, run = 0;
-  for (let i = 1; i < ARM.length; i++) {
-    const [ax, az] = ARM[i - 1], dx = ARM[i][0] - ax, dz = ARM[i][1] - az, L = Math.hypot(dx, dz);
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L))), d = Math.hypot(ax + dx * t - x, az + dz * t - z);
-    if (d < near) { near = d; u = run + t * L; }
-    run += L;
+  let near = Infinity, u = 0;
+  for (let i = 0; i < ARM_PIECES.length; i++) {
+    const p = ARM_PIECES[i], t = Math.max(0, Math.min(1, ((x - p.x) * p.dx + (z - p.z) * p.dz) / p.L2)), px = p.x + p.dx * t - x, pz = p.z + p.dz * t - z, d = px * px + pz * pz;
+    if (d < near) { near = d; u = p.run + t * p.L; }
   }
+  near = Math.sqrt(near); if (near > HALF_BASE * 1.03) return 0; // wider than the pile is anywhere
   const k = 1 - sstep(u / 16); // it comes down from the height of the front berm over its first 16 m
   const d = near / ((ARM_HALF + (HALF_BASE - ARM_HALF) * k) * (1 + 0.025 * lump(u + 50)));
   return d >= 1 ? 0 : (ARM_H + (BERM_H - ARM_H) * k) * (1 + 0.06 * lump(u + 20)) * pile(1 - d);
