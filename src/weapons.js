@@ -518,17 +518,19 @@ export class Weapons {
     // the blast pressure blows the powder off the ground in a ring around and in front of the tank
     const ground = new Vector3(m.x, this.terrain.heightAt(m.x, m.z) + 0.3, m.z).add(new Vector3(dir.x, 0, dir.z).scale(-1.5));
     const pd = smokePS("blastDust", 260, s); gusty(pd);
+    // through the enlarged sight of a phone every puff covers the whole picture: fewer and thicker ones hide as much, for less than half the drawing
+    const sight = window.__game?.sight, few = sight?.on && sight.touch, thick = few ? 1.5 : 1;
     pd.emitter = ground;
     pd.minEmitBox = new Vector3(-2.5, 0, -2.5); pd.maxEmitBox = new Vector3(2.5, 0.4, 2.5);
     pd.direction1 = new Vector3(-5, 0.4, -5).add(dir.scale(1)); pd.direction2 = new Vector3(5, 2.2, 5).add(dir.scale(6));
     pd.minEmitPower = 0.7; pd.maxEmitPower = 1.3;
-    pd.addColorGradient(0, new Color4(1.13, 1.05, 0.90, 0.0)); pd.addColorGradient(0.06, new Color4(1.13, 1.05, 0.90, 0.75));
-    pd.addColorGradient(0.5, new Color4(1.17, 1.11, 0.97, 0.45)); pd.addColorGradient(1, new Color4(1.22, 1.16, 1.05, 0));
+    pd.addColorGradient(0, new Color4(1.13, 1.05, 0.90, 0.0)); pd.addColorGradient(0.06, new Color4(1.13, 1.05, 0.90, few ? 0.9 : 0.75));
+    pd.addColorGradient(0.5, new Color4(1.17, 1.11, 0.97, 0.45 * thick)); pd.addColorGradient(1, new Color4(1.22, 1.16, 1.05, 0));
     pd.addSizeGradient(0, 2); pd.addSizeGradient(0.3, 7); pd.addSizeGradient(1, 13);
     pd.minLifeTime = 6; pd.maxLifeTime = 12;
     pd.addDragGradient(0, 0.4); pd.addDragGradient(0.2, 0.9); pd.addDragGradient(1, 0.98);
     pd.gravity = WIND.scale(0.2).add(new Vector3(0, 0.06, 0)).add(dir.scale(-0.9)); // the video: the dust cloud sweeps back along the hull, then drifts off
-    pd.manualEmitCount = Math.round((190) * Q.particles); pd.disposeOnStop = true; pd.targetStopDuration = 0.4;
+    pd.manualEmitCount = Math.round((few ? 80 : 190) * Q.particles); pd.disposeOnStop = true; pd.targetStopDuration = 0.4;
     pd.blendMode = ParticleSystem.BLENDMODE_STANDARD;
     pd.start();
   }
