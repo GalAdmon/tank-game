@@ -78,6 +78,14 @@ export const CREDITS = [
     changes: "Modified: graffiti and stamps removed from the picture, made longer and simpler, colours toned down and sand added.",
   },
   {
+    what: "The two square concrete blocks on the way out of the training area: \"Concrete Barrier\"",
+    by: "Sebastian Webster",
+    source: "https://sketchfab.com/3d-models/concrete-barrier-f475937e750e407d86335a671aff17e2",
+    license: "CC BY 4.0", licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
+    why: "CC BY: the author must be named, with links to the model and the licence, and changes must be stated.",
+    changes: "Modified: resized, its dents drawn into the picture, lightened, and sand added.",
+  },
+  {
     what: "The ambush site: concrete barriers, boulders, stones, tyres, barrels and the wall texture (Concrete Road Barrier, Namaqualand Boulder 02, 03 and 05, Namaqualand Rocks 01, Old Tyre, Barrel 03, Plaster Stone Wall 01)",
     by: "Poly Haven",
     source: "https://polyhaven.com",
