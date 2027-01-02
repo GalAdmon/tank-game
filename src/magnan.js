@@ -6,6 +6,7 @@ import { bermHeight, armHeight, SEGMENTS, ARM, ARM_H, BERM_BOUNDS, BERM_H, remov
 import { sunDirection } from "./lighting.js";
 import { treadMaterial } from "./effects.js";
 
+const SHADY = 0.11;  // the least sunlight a side of the compound is drawn with
 const SPACING = 0.6; // mesh spacing, m: fine enough for a crisp crest
 const WIND = new Vector3(1.6, 0, 0.55); // the same breeze as the dust and smoke
 
@@ -157,7 +158,10 @@ export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING, t
       pos.push(x, G[k] + (h > 0.01 ? h : -0.05), z); uv.push(x / 7, z / 7);
       // normal straight from the shape (smooth, always up-facing)
       const e = 0.3, hx = (bermHeight(x + e, z) - bermHeight(x - e, z)) / (2 * e), hz = (bermHeight(x, z + e) - bermHeight(x, z - e)) / (2 * e);
-      const inv = 1 / Math.hypot(hx, 1, hz); nrm.push(-hx * inv, inv, -hz * inv);
+      let inv = 1 / Math.hypot(hx, 1, hz), n = [-hx * inv, inv, -hz * inv];
+      // the steep sides of the compound, turned away from the sun: bright sand and sky all round light them, they are never black
+      if (tone) { const lit = n[0] * toSun.x + n[1] * toSun.y + n[2] * toSun.z; if (lit < SHADY) { const k = (SHADY - lit) / (toSun.y - lit); n = [n[0] * (1 - k), n[1] * (1 - k) + k, n[2] * (1 - k)]; inv = 1 / Math.hypot(...n); n = n.map((v) => v * inv); } }
+      nrm.push(...n);
       // tone: wind-sorted pale powder on the crest, dozer-blade streaks down the sides, a darker damp-ish foot
       const s = h / BERM_H, streak = 0.5 + 0.5 * Math.sin(x * 2.3 + z * 1.7) * Math.sin(x * 0.7 - z * 2.9);
       const t = 0.96 + 0.06 * s * s - 0.035 * streak * Math.sin(Math.PI * Math.min(1, s * 1.2)) - 0.02 * (1 - s) * (s > 0 ? 1 : 0);
@@ -169,7 +173,9 @@ export function drape(scene, terrain, heightFn, B, name, maxH, STEP = SPACING, t
       if (smap[k] >= 0) return smap[k];
       const i = k % nx, j = (k - i) / nx;
       shPos.push(BOUNDS.x0 + i * STEP, G[k] + H[k] + 0.03, BOUNDS.z0 + j * STEP);
-      shCol.push(0.2, 0.17, 0.12, sh[k] * 0.5); // the same shade as the camp's baked shadows
+      // the same shade as the camp's baked shadows. A steep side turned away from the sun is dark already: shaded twice it came out black
+      const x = BOUNDS.x0 + i * STEP, z = BOUNDS.z0 + j * STEP, hx = (bermHeight(x + 0.3, z) - bermHeight(x - 0.3, z)) / 0.6, hz = (bermHeight(x, z + 0.3) - bermHeight(x, z - 0.3)) / 0.6;
+      shCol.push(0.2, 0.17, 0.12, sh[k] * 0.5 * Math.max(0, Math.min(1, (toSun.y - toSun.x * hx - toSun.z * hz) / Math.hypot(hx, 1, hz) * 2)));
       return (smap[k] = shPos.length / 3 - 1);
     };
     for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {

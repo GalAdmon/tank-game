@@ -7,7 +7,7 @@ import {
 import { Terrain } from "./terrain.js";
 import { Camp } from "./camp.js";
 import { may } from "./cue.js";
-import { RAMPS, FIRST_RAMP, restoreRamps, restoreBerms } from "./berms.js";
+import { RAMPS, FIRST_RAMP, restoreRamps, restoreBerms, stopAtBerm } from "./berms.js";
 import { FiringRange } from "./range.js";
 import { Slalom } from "./slalom.js";
 import { Funnel } from "./funnel.js";
@@ -489,14 +489,14 @@ scene.onBeforeRenderObservable.add(() => {
   const right = new Vector3(-fwd.z, 0, fwd.x); // points to the tank's right (-X local)
   { // over any bank or heap (climb.js): on a slope part of the way goes into height, and leaning too far sideways it slides down
     const step = fwd.scale(state.speed * Math.cos(state.pitch) * dt).addInPlace(right.scale(sideslip(state.roll) * dt));
-    state.pos.addInPlace(step);
+    const was = { x: state.pos.x, z: state.pos.z }; state.pos.addInPlace(step);
     { const lose = camp.bump(state) + range.bump(state) + thief.bump(state) + soldiers.bump(state) + site.bump(state); if (lose) state.speed *= 1 - Math.min(1, lose); }
     const solid = () => camp.blocks(state) || supply.blocks(state) || site.blocks(state);
     if (solid()) { // the tower (standing or wrecked) and piles of ammunition are solid; backing away out of it always works
       state.pos.subtractInPlace(step);
       if (solid()) state.pos.addInPlace(step); else state.speed = 0;
     } // runs things down (Gal 2026-12-22)
-    range.barriers.stop(state); range.gate.stop(state); slalom.stop(state, dt); funnel.stop(state, dt); // the concrete: between the ramps and the targets, and on the way to the ambush
+    stopAtBerm(state, was, dt); range.barriers.stop(state); range.gate.stop(state); slalom.stop(state, dt); funnel.stop(state, dt); // the concrete: between the ramps and the targets, and on the way to the ambush
   }
 
   const slip = site.trap(state, dt, throttle, drive); if (slip) state.turn *= Math.exp(-dt * 12); // nose down in an anti-tank ditch: the tracks turn and it stays where it is
