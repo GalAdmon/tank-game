@@ -353,7 +353,7 @@ export class FiringRange {
 
 // Baked sun shadows of everything on the range, in one mesh: every prop's shape laid down along the sunlight onto the
 // sand. Only the part belonging to a prop that moved is worked out again.
-class Shade {
+export class Shade {
   constructor(scene, sun) {
     this.scene = scene; this.sun = sun; this.items = [];
     const m = this.mat = new StandardMaterial("rangeShadow", scene);
