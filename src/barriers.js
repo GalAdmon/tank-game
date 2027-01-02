@@ -1,6 +1,6 @@
 // Concrete barriers (Gal 2027-01-02), for any place that needs them: give a list of spots, get a row that stops the tank.
 //
-//   const row = new Barriers(scene, terrain, game, [{ x, z, yaw }, ...]);   // yaw: 0 = it lies along X. One is 3 m long, 0.8 m high
+//   const row = new Barriers(scene, terrain, game, [{ x, z, yaw }, ...]);   // yaw: 0 = it lies along X. One is 2.75 m long, 0.8 m high
 //   row.ready      a promise: the model has arrived and the row is drawn (row.mesh)
 //   row.stop(st)   pushes the tank back out of them, as if it had driven into something that does not move
 //   row.dispose()
@@ -9,8 +9,8 @@
 import { Mesh, VertexData, StandardMaterial, Color3, Vector3, Matrix } from "./babylon.js";
 import { open } from "./vehicles.js";
 
-export const LONG = 3, HIGH = 0.78;
-const HALF = LONG / 2, FOOT = 0.31, NECK = 0.15, STEP = 0.36; // m: half its length; half as thick at the foot and above; where it gets thin
+export const LONG = 2.75, HIGH = 0.82;
+const HALF = LONG / 2, FOOT = 0.3, NECK = 0.12, STEP = 0.36; // m: half its length; half as thick at the foot and above; where it gets thin
 const TANK = { w: 1.9, l: 4 };       // m, half the hull (as in site.js)
 const SINK = 0.05;                   // m into the sand
 

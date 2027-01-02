@@ -44,9 +44,9 @@ function blocks() {
   const put = (x, dz = 0, yaw = 0) => list.push({ x, z: z + dz + 0.12 * Math.sin(list.length * 1.9), yaw: yaw + askew(list.length) });
   for (const r of RAMPS) { put(r.x - LONG / 2 - 0.04); put(r.x + LONG / 2 + 0.04); }
   for (let i = 1; i < RAMPS.length; i++) put((RAMPS[i - 1].x + RAMPS[i].x) / 2);
-  const [ex, ez] = ARM[ARM.length - 1], x0 = RAMPS[3].x + 6, n = Math.ceil((ex - 2 - x0) / 3.35); // gaps nobody gets a tank through
+  const [ex, ez] = ARM[ARM.length - 1], x0 = RAMPS[3].x + 6, n = Math.ceil((ex - 2 - x0) / 3.05); // gaps nobody gets a tank through
   for (let i = 0; i <= n; i++) put(x0 + ((ex - 2 - x0) * i) / n, (ez - z) * (i / n));
-  for (let i = 0; i < 7; i++) put(RAMPS[0].x - 6 - i * 3.3, 0.16 * i * i, 0.1 * i); // bending off toward the targets
+  for (let i = 0; i < 8; i++) put(RAMPS[0].x - 6 - i * 3, 0.13 * i * i, 0.1 * i); // bending off toward the targets
   return list;
 }
 const FRESH = (x, z) => { const h = Math.min(1, stopHeight(x, z) / STOP_H); return 1 - 0.27 * Math.min(1, h * 5) * (1 - 0.3 * h); }; // dug earth is darker than sand the sun and wind have bleached: in the same tone it could not be told from the desert behind it

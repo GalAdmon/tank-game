@@ -667,7 +667,7 @@ settleMaterials(scene, quality);
 prepare(scene);
 if (new URLSearchParams(location.search).get("brood") === "0") Object.defineProperty(brood, "wait", { get: () => null, set() {} });
 // ---------- where a game begins: the first time in the compound, with the lessons; after that at the way out of the range ----------
-const CHECKPOINT = [8, 104, 0.5]; // x, z, heading: the range and the compound behind it, open desert ahead
+const CHECKPOINT = [-95, 51, -Math.PI / 2]; // x, z, heading: on the track beside the firing ramps, which leads on to the ambush (story.js)
 let begun = false; // something has been played since the page opened
 const park = ([x, z, yaw]) => {
   state.pos.set(x, 0, z); state.heading = view.yaw = yaw; state.speed = state.turn = state.turretYaw = 0; state.y = terrain.heightAt(x, z);
