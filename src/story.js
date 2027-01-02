@@ -34,7 +34,7 @@ export class Story {
     const el = this.black = document.createElement("div"); el.id = "storyBlack"; document.body.appendChild(el);
     game.hull.onLost.push(() => { this.comms.clear(); this.times.length = 0; this._suspect(null); this.scan.stop(); });
   }
-  _zero() { this.scan.stop(); this.hold = false; this.rock = null; this.warned = this.told = false; this.met = Infinity; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
+  _zero() { this.scan.stop(); this.hold = false; this.rock = null; this.warned = this.told = false; this.clock = 0; this.truck = null; this.full = this.marked = this.low = false; this.spoken = new Set(); }
 
   // ---------- how far the player has come, on this device
   get saved() { return this.kept.stage || 1; }
@@ -60,7 +60,7 @@ export class Story {
     this.black.className = "on"; this.cutting = { t: 0 }; this._zero(); this.on = true; if (n > 1 || !this.kept.stage) this._reach(n); this.stage = n; this.game.kit.from(n);
     if (n === 1 && film) { this.hold = true; this.game.opening(BLACK, () => { this.hold = false; }); }
     else if (n === 1) { this.hold = true; this.cutting.after = () => { this.hold = false; this.comms.say("kod_call", { keep: true }); }; }
-    if (n === 2) this._road(BLACK + 2.5); if (n === 3) this.cutting.after = () => this._ammo();
+    if (n === 2) this._road(BLACK + 1); if (n === 3) this.cutting.after = () => this._ammo();
   }
   _cutting(dt) {
     const c = this.cutting; if (!c) return; c.t += dt;
@@ -72,7 +72,7 @@ export class Story {
     const G = this.game, W = G.weapons; G.training = false;
     G.supply.sent ||= 1; // the desert beside the road has its spiders (wilds.js)
     W.addShells(FULL.shells - W.shellsLeft); W.addMg(FULL.mg - W.mgLeft); G.ambush.level = 0; G.ambush.next(0, ROAD, AMBUSH);
-    this._later(hello, () => this.comms.say("kar_hello", { keep: true, then: () => { this.met = this.clock; } }));
+    this._later(hello, () => this.comms.say("kar_hello", { keep: true }));
   }
   _later(s, f) { this.times.push({ s, f }); }
   _point(at) { if (at || this.pointing) this.game.pointer?.aim(at, true); this.pointing = !!at; document.body.classList.toggle("suspect", this.pointing); } // (meanwhile the goal's own marker is away: two green signs on top of each other say nothing)
@@ -121,18 +121,18 @@ export class Story {
     if (r !== this.rock) { this.rock = r; this.warned = this.told = false; this._suspect(null); } if (!r || this.told) return;
     const d = Math.hypot(r.x - st.pos.x, r.z - st.pos.z);
     if (!r.live) {
-      this.told = true; this._suspect(null); if (d > SAFE && A.phase === "set") this.scan.start(); return;
+      this.told = true; this._suspect(null); C.drop("kar_object"); if (d > SAFE && A.phase === "set") this.scan.start(); return;
     }
     const me = X.local(st.pos.x, st.pos.z).v, at = X.local(r.x, r.z).v; if (me > at + 12 || A.fighting) { this.told = true; this._suspect(null); return; } // driven past it
     if (this.warned || d > NEAR || A.phase !== "set") return; this.warned = true;
-    this._suspect(r); C.say("kar_object", { keep: true });
+    this._suspect(r); this.scan.look(r); C.say("kar_object", { keep: true });
   }
   _suspect(r) { this._point(r && above(r.x, r.y + 1.1, r.z)); this.game.miniMap.suspect = r; }
   // ---------- any fight, from the first ambush on: what קרני sees on her map and on the tank
   _watchFight() {
     const G = this.game, C = this.comms, H = G.hull; if (G.rpgLesson?.on) return; if (!G.ambush.fighting && !G.squad.on) this.spoken.clear();
     if (G.trophy.lock && this.stage === 2 && G.ambush.fighting && !this.spoken.has("kar_trophy")) this._once("kar_trophy", { now: true });
-    if (!this.marked && !C.busy && G.miniMap.box && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
+    if (!this.marked && !C.busy && (G.miniMap.box || G.miniMap.found.size) && G.miniMap.marks) { this.marked = true; C.say("kar_marked"); } // how enemies come to be on the map: once is enough
     if (H.strength > WELL) this.low = false; else if (H.strength < LOW && !this.low && !H.covered && !(G.spider?.visible && G.spider.aggro) && !G.brood?.alive.length) { this.low = true; C.say("kar_low", { now: true }); } // it cannot wait behind other news. In cover already: no need. No wall keeps spiders out
   }
 

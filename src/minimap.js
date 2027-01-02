@@ -24,6 +24,7 @@
 //
 // It comes up as the tank first drives off to leave its compound, like an old television finding a channel (Gal 2027-01-01): snow,
 // then the picture rolling past and torn sideways, then it locks. Clear well before the ramps, so the player sees the systems come up.
+import { Vector3 } from "./babylon.js";
 import { ICONS } from "./icons.js";
 import { smokeBetween } from "./spider.js";
 import { extraHeight } from "./berms.js";
@@ -148,7 +149,7 @@ export class MiniMap {
       const o = G.weapons._gunWorld(G.weapons.coax), d = G.weapons._gunDir(), at = Math.atan2(d.x, d.z);
       for (const { u } of A.men) {
         if (u.down || F.has(u) || G.soldiers.low(u)) continue; const dx = u.x - o.x, dz = u.z - o.z, far = Math.hypot(dx, dz), a = Math.atan2(dx, dz) - at;
-        if (far < SPOT_FAR && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < SPOT * Math.PI / 180 && this._sees(u.x, u.y + 1.5, u.z)) F.add(u);
+        if (far < SPOT_FAR && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < SPOT * Math.PI / 180 && this._sees(u.x, u.y + 1.5, u.z) && !G.slalom?.rows.some((r) => r.hitTest(o, new Vector3(u.x, u.y + 1.5, u.z)))) F.add(u);
       }
     }
     for (const u of F) if (u.down) F.delete(u); else this.known.set(u, this.t);
